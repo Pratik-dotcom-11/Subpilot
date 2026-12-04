@@ -12,7 +12,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CategoryBreakdownChart, SpendTrendChart } from '@/components/charts'
-import { DropdownSelect, EmptyState, ServiceAvatar, StatCard } from '@/components/common'
+import { DropdownSelect, EmptyState, SectionAmbientGlow, ServiceAvatar, StatCard } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -246,7 +246,8 @@ export function InsightsPage() {
         </div>
 
         {/* Charts */}
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="relative grid gap-5 lg:grid-cols-2">
+          <SectionAmbientGlow tone="neutral" withDots />
           <SpendTrendChart
             data={trajectoryData}
             currency={summary.currency}
@@ -264,7 +265,9 @@ export function InsightsPage() {
         </div>
 
         {/* Subscription Value Engine */}
-        <Card>
+        <div className="relative">
+          <SectionAmbientGlow tone="dual" />
+          <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -475,6 +478,7 @@ export function InsightsPage() {
             )}
           </CardContent>
         </Card>
+        </div>
 
         {/* Most Expensive Subscriptions & Historical Price Changes */}
         <div className="grid gap-5 lg:grid-cols-2">

@@ -1,7 +1,7 @@
 import { ArrowRight, Info, Send, ShieldCheck, Sparkles, User, Zap } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { EmptyState, Spinner } from '@/components/common'
+import { EmptyState, SectionAmbientGlow, Spinner } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -100,7 +100,9 @@ export function AdvisorPage() {
         </div>
 
         {/* Conversational Ledger Console */}
-        <Card>
+        <div className="relative">
+          <SectionAmbientGlow tone="dual" withDots />
+          <Card>
           <CardHeader className="border-b border-border pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -220,6 +222,7 @@ export function AdvisorPage() {
             </p>
           </CardContent>
         </Card>
+        </div>
 
         {/* Rule-Based Proactive Recommendations */}
         {recommendations.length === 0 ? (

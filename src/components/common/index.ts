@@ -1,4 +1,8 @@
-export { AmbientBackground, type AmbientVariant } from './AmbientBackground'
+export {
+  AmbientBackground,
+  SectionAmbientGlow,
+  type AmbientVariant,
+} from './AmbientBackground'
 export { BrandLogo } from './BrandLogo'
 export { DataTable, type DataTableColumn } from './DataTable'
 export { DropdownSelect } from './DropdownSelect'

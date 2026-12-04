@@ -116,13 +116,14 @@
   --sidebar-border: #E7E5E2;
   --sidebar-ring: #FF641C;
 
-  --ambient-orange-soft: rgba(255, 100, 28, 0.075);
-  --ambient-peach-soft: rgba(255, 174, 128, 0.11);
-  --ambient-ivory-soft: rgba(255, 253, 249, 0.85);
+  --ambient-orange-soft: rgba(255, 100, 28, 0.085);
+  --ambient-peach-soft: rgba(255, 174, 128, 0.12);
+  --ambient-warmgrey-soft: rgba(166, 159, 149, 0.15);
+  --ambient-ivory-soft: rgba(255, 253, 249, 0.88);
   --ambient-sage-soft: rgba(22, 163, 74, 0.045);
-  --ambient-grid-line: rgba(25, 25, 25, 0.042);
-  --ambient-dot-color: rgba(25, 25, 25, 0.065);
-  --ambient-grain-opacity: 0.026;
+  --ambient-grid-line: rgba(25, 25, 25, 0.045);
+  --ambient-dot-color: rgba(25, 25, 25, 0.075);
+  --ambient-grain-opacity: 0.036;
 }
 
 /* Charcoal Dark Mode with Orange Brand Accents */
@@ -173,13 +174,14 @@
   --sidebar-border: #26272C;
   --sidebar-ring: #FF641C;
 
-  --ambient-orange-soft: rgba(255, 100, 28, 0.085);
-  --ambient-peach-soft: rgba(255, 125, 64, 0.05);
-  --ambient-ivory-soft: rgba(255, 255, 255, 0.028);
+  --ambient-orange-soft: rgba(255, 100, 28, 0.095);
+  --ambient-peach-soft: rgba(255, 125, 64, 0.055);
+  --ambient-warmgrey-soft: rgba(128, 124, 118, 0.085);
+  --ambient-ivory-soft: rgba(255, 255, 255, 0.032);
   --ambient-sage-soft: rgba(34, 197, 94, 0.04);
-  --ambient-grid-line: rgba(255, 255, 255, 0.04);
-  --ambient-dot-color: rgba(255, 255, 255, 0.06);
-  --ambient-grain-opacity: 0.032;
+  --ambient-grid-line: rgba(255, 255, 255, 0.042);
+  --ambient-dot-color: rgba(255, 255, 255, 0.065);
+  --ambient-grain-opacity: 0.042;
 }
 
 @layer base {
@@ -446,17 +448,17 @@
 }
 
 .bg-ambient-dots {
-  background-image: radial-gradient(var(--ambient-dot-color) 1px, transparent 1px);
-  background-size: 24px 24px;
-  mask-image: radial-gradient(ellipse 85% 70% at 50% 24%, black 15%, transparent 82%);
+  background-image: radial-gradient(var(--ambient-dot-color) 1.05px, transparent 1.05px);
+  background-size: 20px 20px;
+  mask-image: radial-gradient(ellipse 88% 72% at 50% 24%, black 18%, transparent 84%);
 }
 
 .bg-ambient-grid {
   background-image:
     linear-gradient(to right, var(--ambient-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--ambient-grid-line) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(ellipse 85% 72% at 50% 26%, black 18%, transparent 82%);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse 86% 74% at 50% 26%, black 18%, transparent 82%);
 }
 
 .animate-ambient-slow {

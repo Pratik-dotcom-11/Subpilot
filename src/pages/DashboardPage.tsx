@@ -14,7 +14,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MotionStaggerGroup, MotionStaggerItem } from '@/animations'
 import { CategoryBreakdownChart, SpendTrendChart } from '@/components/charts'
-import { EmptyState, ServiceAvatar, StatCard } from '@/components/common'
+import { EmptyState, SectionAmbientGlow, ServiceAvatar, StatCard } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -268,7 +268,8 @@ export function DashboardPage() {
         </section>
 
         {/* A. Spending Overview + C. Subscription Breakdown */}
-        <section aria-label="Spend analytics" className="grid gap-5 lg:grid-cols-2">
+        <section aria-label="Spend analytics" className="relative grid gap-5 lg:grid-cols-2">
+          <SectionAmbientGlow tone="dual" withDots />
           <SpendTrendChart
             data={trajectoryData}
             currency={summary.currency}
@@ -286,7 +287,8 @@ export function DashboardPage() {
         </section>
 
         {/* B. Upcoming Renewals + D. Subscription Health + E. Recent Activity */}
-        <section aria-label="Workspace feeds" className="grid gap-5 lg:grid-cols-3">
+        <section aria-label="Workspace feeds" className="relative grid gap-5 lg:grid-cols-3">
+          <SectionAmbientGlow tone="orange" />
           {/* B. Upcoming Renewals */}
           <Card className="flex flex-col">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">

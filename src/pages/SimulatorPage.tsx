@@ -1,7 +1,7 @@
 import { BookmarkPlus, Info, RotateCcw, SlidersHorizontal, Trash2, TrendingDown } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { EmptyState, ServiceAvatar, StatCard } from '@/components/common'
+import { EmptyState, SectionAmbientGlow, ServiceAvatar, StatCard } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -173,44 +173,47 @@ export function SimulatorPage() {
         </div>
 
         {/* Current Spending vs Potential Spending Comparison */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Current Spending vs. Potential Spending</CardTitle>
-            <CardDescription>
-              Immediate visual comparison as you toggle subscriptions below.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-border bg-background/60 p-4">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Current Spending</span>
-                  <span className="font-numeric">100%</span>
+        <div className="relative">
+          <SectionAmbientGlow tone="orange" withDots />
+          <Card>
+            <CardHeader>
+              <CardTitle>Current Spending vs. Potential Spending</CardTitle>
+              <CardDescription>
+                Immediate visual comparison as you toggle subscriptions below.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-border bg-background/60 p-4">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Current Spending</span>
+                    <span className="font-numeric">100%</span>
+                  </div>
+                  <p className="font-numeric mt-1 text-xl font-bold text-foreground">
+                    {formatCurrencyFromCents(baseline.monthlySpendCents, baseline.currency)}/mo
+                  </p>
+                  <div className="mt-2 h-2 w-full rounded-full bg-foreground/85" />
                 </div>
-                <p className="font-numeric mt-1 text-xl font-bold text-foreground">
-                  {formatCurrencyFromCents(baseline.monthlySpendCents, baseline.currency)}/mo
-                </p>
-                <div className="mt-2 h-2 w-full rounded-full bg-foreground/85" />
-              </div>
 
-              <div className="rounded-xl border border-success/30 bg-success/[0.06] p-4">
-                <div className="flex items-center justify-between text-xs text-success">
-                  <span>Potential Spending</span>
-                  <span className="font-numeric font-semibold">{retentionPct}%</span>
-                </div>
-                <p className="font-numeric mt-1 text-xl font-bold text-success">
-                  {formatCurrencyFromCents(potentialMonthlySpendCents, baseline.currency)}/mo
-                </p>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-success transition-all duration-300"
-                    style={{ width: `${retentionPct}%` }}
-                  />
+                <div className="rounded-xl border border-success/30 bg-success/[0.06] p-4">
+                  <div className="flex items-center justify-between text-xs text-success">
+                    <span>Potential Spending</span>
+                    <span className="font-numeric font-semibold">{retentionPct}%</span>
+                  </div>
+                  <p className="font-numeric mt-1 text-xl font-bold text-success">
+                    {formatCurrencyFromCents(potentialMonthlySpendCents, baseline.currency)}/mo
+                  </p>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-success transition-all duration-300"
+                      style={{ width: `${retentionPct}%` }}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Interactive Toggle Canvas */}
         <Card>
