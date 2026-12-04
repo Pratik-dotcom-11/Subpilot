@@ -201,6 +201,7 @@ interface BrandMarqueeProps {
 interface MarqueeTrackProps {
   children: ReactNode
   speedSeconds?: number
+  direction?: 'left' | 'right'
   pauseOnHover?: boolean
   className?: string
 }
@@ -208,6 +209,7 @@ interface MarqueeTrackProps {
 export function MarqueeTrack({
   children,
   speedSeconds = 64,
+  direction = 'left',
   pauseOnHover = true,
   className,
 }: MarqueeTrackProps) {
@@ -230,7 +232,8 @@ export function MarqueeTrack({
     >
       <div
         className={cn(
-          'animate-marquee flex w-max items-stretch gap-5 py-2',
+          'flex w-max items-stretch py-2',
+          direction === 'right' ? 'animate-marquee-reverse' : 'animate-marquee',
           pauseOnHover && 'group-hover:[animation-play-state:paused]',
         )}
         style={{ animationDuration: `${speedSeconds}s` }}

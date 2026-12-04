@@ -6,6 +6,7 @@ import {
   LandingHeroSection,
   LandingNavbar,
   ProblemSolutionSection,
+  TechnologyMarquee,
 } from '@/features/landing'
 
 export function LandingPage() {
@@ -15,6 +16,8 @@ export function LandingPage() {
       <LandingNavbar />
       <main className="w-full animate-page-enter">
         <LandingHeroSection />
+        {/* Technology Stack Infinite Marquee */}
+        <TechnologyMarquee />
         {/* Section 2 — The Problem + The Solution */}
         <ProblemSolutionSection />
         {/* Section 3 — Everything You Need, In One Place */}
