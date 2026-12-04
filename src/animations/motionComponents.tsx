@@ -135,7 +135,7 @@ export function AnimatedCounter({
   value,
   prefix = '',
   suffix = '',
-  durationMs = 560,
+  durationMs = 1150,
   className,
 }: AnimatedCounterProps) {
   const ref = useRef<HTMLSpanElement>(null)
@@ -198,9 +198,55 @@ interface BrandMarqueeProps {
   itemClassName?: string
 }
 
+interface MarqueeTrackProps {
+  children: ReactNode
+  speedSeconds?: number
+  pauseOnHover?: boolean
+  className?: string
+}
+
+export function MarqueeTrack({
+  children,
+  speedSeconds = 64,
+  pauseOnHover = true,
+  className,
+}: MarqueeTrackProps) {
+  const prefersReduced = useReducedMotion()
+
+  if (prefersReduced) {
+    return (
+      <div className={cn('mx-auto flex max-w-[1200px] flex-wrap justify-center gap-4 px-5', className)}>
+        {children}
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={cn(
+        'group relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]',
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          'animate-marquee flex w-max items-stretch gap-5 py-2',
+          pauseOnHover && 'group-hover:[animation-play-state:paused]',
+        )}
+        style={{ animationDuration: `${speedSeconds}s` }}
+      >
+        <div className="flex shrink-0 items-stretch gap-5 pr-5">{children}</div>
+        <div aria-hidden="true" className="flex shrink-0 items-stretch gap-5 pr-5">
+          {children}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function BrandMarquee({
   items,
-  speedSeconds = 28,
+  speedSeconds = 56,
   pauseOnHover = true,
   className,
   itemClassName,

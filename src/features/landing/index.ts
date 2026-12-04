@@ -1,3 +1,4 @@
+export { AppShowcaseMarquee } from './components/AppShowcaseMarquee'
 export { ClosingSection } from './components/ClosingSection'
 export { DifferentiatorSection } from './components/DifferentiatorSection'
 export { FeaturesBentoSection } from './components/FeaturesBentoSection'

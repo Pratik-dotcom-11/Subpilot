@@ -93,7 +93,7 @@ export function LandingHeroSection() {
           animate={{ opacity: 1, scale: 1, rotate: 14 }}
           whileHover={prefersReduced ? undefined : { scale: 1.05 }}
           whileTap={prefersReduced ? undefined : { scale: 0.96 }}
-          transition={{ duration: 0.42, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.72, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
           className="mb-6 inline-flex rounded-full bg-white p-[5px] shadow-[0_14px_32px_rgba(0,0,0,0.12)] md:absolute md:right-12 md:top-8 md:z-30 md:mb-0"
         >
           <span
@@ -117,7 +117,7 @@ export function LandingHeroSection() {
           <motion.span
             initial={prefersReduced ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.68, ease: [0.16, 1, 0.3, 1] }}
             className="block"
           >
             Subscriptions
@@ -129,7 +129,7 @@ export function LandingHeroSection() {
             <motion.span
               initial={prefersReduced ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.76, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
               className="relative order-2 mt-18 inline-block h-[96px] w-[290px] shrink-0 scale-[0.76] origin-center sm:w-[300px] sm:scale-95 md:order-1 md:mt-2 md:-ml-6 md:scale-100"
             >
               <span className="relative block h-full w-full overflow-visible rounded-[16px] border-[3px] border-[#18191B] bg-[#EFEFF1] shadow-[0_14px_32px_rgba(0,0,0,0.1)]">
@@ -140,10 +140,10 @@ export function LandingHeroSection() {
                     key={card.name}
                     type="button"
                     onClick={() => navigate(ROUTES.subscriptions)}
-                    animate={prefersReduced ? undefined : { y: [0, -3.5, 0] }}
+                    animate={prefersReduced ? undefined : { y: [0, -4, 0] }}
                     transition={{
                       repeat: Infinity,
-                      duration: 4.2,
+                      duration: 6.8,
                       delay: card.floatDelay,
                       ease: 'easeInOut',
                     }}
@@ -185,7 +185,7 @@ export function LandingHeroSection() {
             <motion.span
               initial={prefersReduced ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ duration: 0.66, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
               className="order-1 block md:order-2 md:pl-2"
             >
               that feel
@@ -196,7 +196,7 @@ export function LandingHeroSection() {
           <motion.span
             initial={prefersReduced ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.42, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.72, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
             className="mt-1 block text-[#FF6B1A] md:-mt-0.5"
           >
             effortless
@@ -207,7 +207,7 @@ export function LandingHeroSection() {
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.45, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.78, delay: 0.34, ease: [0.16, 1, 0.3, 1] }}
           className="mt-10 flex items-center justify-center md:absolute md:-bottom-10 md:right-2 md:z-30 md:mt-0"
         >
           <div className="relative flex h-28 w-44 items-center justify-center">
@@ -245,7 +245,7 @@ export function LandingHeroSection() {
       <motion.p
         initial={prefersReduced ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.68, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
         className="mt-10 max-w-lg text-sm leading-relaxed text-[#52525B] sm:mt-12 sm:text-[15px]"
       >
         Too many subscriptions. Too many renewal dates. Too much money slipping through the cracks.
@@ -256,7 +256,7 @@ export function LandingHeroSection() {
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.68, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
         className="mt-7 flex flex-wrap items-center justify-center gap-3.5"
       >
         <Link

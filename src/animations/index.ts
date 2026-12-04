@@ -31,6 +31,7 @@ export {
   AnimatedCounter,
   BrandMarquee,
   type MarqueeItem,
+  MarqueeTrack,
   MotionPage,
   MotionReveal,
   MotionStaggerGroup,

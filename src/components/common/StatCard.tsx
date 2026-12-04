@@ -55,7 +55,7 @@ export function StatCard({
     const startTime = performance.now()
     let frameId = 0
     const tick = (now: number) => {
-      const progress = Math.min(1, (now - startTime) / 520)
+      const progress = Math.min(1, (now - startTime) / 1050)
       const eased = 1 - Math.pow(1 - progress, 3)
       setAnimatedNumber(Math.round(startValue + (numericValue - startValue) * eased))
       if (progress < 1) {

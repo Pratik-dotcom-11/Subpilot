@@ -83,7 +83,7 @@ export function CategoryBreakdownChart({
             radius={[6, 6, 0, 0]}
             maxBarSize={42}
             isAnimationActive
-            animationDuration={650}
+            animationDuration={1150}
             animationEasing="ease-out"
           />
         </BarChart>

@@ -1,14 +1,14 @@
 import type { Transition } from 'framer-motion'
 
 export const ANIMATION_TIMING = {
-  micro: 0.16,
-  button: 0.18,
-  dropdown: 0.2,
-  pop: 0.26,
-  card: 0.36,
-  page: 0.42,
-  startup: 0.55,
-  staggerStep: 0.065,
+  micro: 0.26,
+  button: 0.28,
+  dropdown: 0.32,
+  pop: 0.42,
+  card: 0.62,
+  page: 0.68,
+  startup: 0.85,
+  staggerStep: 0.11,
 } as const
 
 export const ANIMATION_EASING = {
@@ -19,15 +19,15 @@ export const ANIMATION_EASING = {
 
 export const SPRING_SNAPPY: Transition = {
   type: 'spring',
-  stiffness: 420,
-  damping: 30,
-  mass: 0.8,
+  stiffness: 260,
+  damping: 26,
+  mass: 1,
 }
 
 export const SPRING_TOGGLE: Transition = {
   type: 'spring',
-  stiffness: 460,
-  damping: 28,
+  stiffness: 280,
+  damping: 26,
 }
 
 export const VIEWPORT_ONCE = {

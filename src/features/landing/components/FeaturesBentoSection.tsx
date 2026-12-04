@@ -1,29 +1,14 @@
 import { ArrowRight, Bell, CalendarClock, CreditCard, MessageSquare, Sparkles, TrendingUp } from 'lucide-react'
-import { BrandMarquee, type MarqueeItem } from '@/animations'
+import { AppShowcaseMarquee } from './AppShowcaseMarquee'
 import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSection'
-
-const SUPPORTED_SERVICES_MARQUEE: readonly MarqueeItem[] = [
-  { label: 'Spotify', badge: 'Music', dotColor: '#16A34A' },
-  { label: 'Netflix', badge: 'Streaming', dotColor: '#EF4444' },
-  { label: 'YouTube Premium', badge: 'Video', dotColor: '#DC2626' },
-  { label: 'Apple One', badge: 'Bundle', dotColor: '#18191B' },
-  { label: 'Amazon Prime', badge: 'Membership', dotColor: '#2563EB' },
-  { label: 'Google One', badge: 'Cloud', dotColor: '#3B82F6' },
-  { label: 'Figma', badge: 'Design', dotColor: '#7C3AED' },
-  { label: 'Adobe Creative Cloud', badge: 'Creative', dotColor: '#FF6B1A' },
-  { label: 'ChatGPT Plus', badge: 'AI', dotColor: '#10B981' },
-  { label: 'GitHub Pro', badge: 'Developer', dotColor: '#18191B' },
-  { label: 'Notion', badge: 'Workspace', dotColor: '#52525B' },
-  { label: 'iCloud+', badge: 'Storage', dotColor: '#2563EB' },
-] as const
 
 export function FeaturesBentoSection() {
   return (
     <MotionSection
       id="features"
-      className="border-t border-black/[0.06] px-5 py-16 sm:px-8 sm:py-20"
+      className="border-t border-black/[0.06] py-16 sm:py-20"
     >
-      <div className="mx-auto max-w-[1200px]">
+      <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-xl">
             <span className="font-heading inline-flex items-center rounded-full border border-black/10 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
@@ -185,15 +170,10 @@ export function FeaturesBentoSection() {
             </div>
           </MotionStaggerItem>
         </MotionStaggerGroup>
-
-        {/* Seamless Subscription Brand Marquee */}
-        <div className="mt-8 space-y-2.5">
-          <p className="text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            Organize every recurring service in one place
-          </p>
-          <BrandMarquee items={SUPPORTED_SERVICES_MARQUEE} speedSeconds={32} />
-        </div>
       </div>
+
+      {/* Full-Viewport-Width Graphical Application Presentation Marquee */}
+      <AppShowcaseMarquee />
     </MotionSection>
   )
 }

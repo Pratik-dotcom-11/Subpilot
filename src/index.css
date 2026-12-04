@@ -309,40 +309,40 @@
 }
 
 .animate-page-enter {
-  animation: page-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: page-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-overlay-in {
-  animation: overlay-in 160ms ease-out both;
+  animation: overlay-in 260ms ease-out both;
 }
 
 .animate-overlay-out {
-  animation: overlay-out 140ms ease-in both;
+  animation: overlay-out 200ms ease-in both;
 }
 
 .animate-modal-in {
-  animation: modal-in 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: modal-in 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-modal-out {
-  animation: modal-out 150ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: modal-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .animate-dropdown-in {
-  animation: dropdown-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: dropdown-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-dropdown-out {
-  animation: dropdown-out 130ms cubic-bezier(0.4, 0, 1, 1) both;
+  animation: dropdown-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .animate-marquee {
-  animation: marquee 28s linear infinite;
+  animation: marquee 58s linear infinite;
   will-change: transform;
 }
 
 .animate-toast-in {
-  animation: toast-in 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: toast-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-shimmer {
