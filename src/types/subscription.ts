@@ -1,4 +1,10 @@
-export type BillingCycle = 'weekly' | 'monthly' | 'quarterly' | 'annual' | 'one_time'
+export type BillingCycle =
+  | 'weekly'
+  | 'monthly'
+  | 'quarterly'
+  | 'half_yearly'
+  | 'annual'
+  | 'one_time'
 
 export type SubscriptionStatus = 'active' | 'trial' | 'paused' | 'canceled'
 

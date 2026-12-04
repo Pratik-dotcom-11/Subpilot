@@ -1,3 +1,5 @@
 export { CategoryBreakdownChart, type CategorySpendPoint } from './CategoryBreakdownChart'
+export { CategoryDonutChart } from './CategoryDonutChart'
 export { ChartCard } from './ChartCard'
+export { MonthlySpendingBarChart } from './MonthlySpendingBarChart'
 export { SpendTrendChart, type SpendTrendPoint } from './SpendTrendChart'

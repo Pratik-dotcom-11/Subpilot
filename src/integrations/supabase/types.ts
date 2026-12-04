@@ -57,7 +57,7 @@ export interface Database {
           category: string
           amount_cents: number
           currency: string
-          billing_cycle: 'weekly' | 'monthly' | 'quarterly' | 'annual' | 'one_time'
+          billing_cycle: 'weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'annual' | 'one_time'
           status: 'active' | 'trial' | 'paused' | 'canceled'
           next_billing_date: string
           started_at: string | null
@@ -79,7 +79,7 @@ export interface Database {
           category?: string
           amount_cents: number
           currency?: string
-          billing_cycle?: 'weekly' | 'monthly' | 'quarterly' | 'annual' | 'one_time'
+          billing_cycle?: 'weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'annual' | 'one_time'
           status?: 'active' | 'trial' | 'paused' | 'canceled'
           next_billing_date: string
           started_at?: string | null
@@ -101,7 +101,7 @@ export interface Database {
           category?: string
           amount_cents?: number
           currency?: string
-          billing_cycle?: 'weekly' | 'monthly' | 'quarterly' | 'annual' | 'one_time'
+          billing_cycle?: 'weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'annual' | 'one_time'
           status?: 'active' | 'trial' | 'paused' | 'canceled'
           next_billing_date?: string
           started_at?: string | null

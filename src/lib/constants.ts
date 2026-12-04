@@ -41,7 +41,8 @@ export const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {
   weekly: 'Weekly',
   monthly: 'Monthly',
   quarterly: 'Quarterly',
-  annual: 'Annual',
+  half_yearly: 'Half-yearly',
+  annual: 'Yearly',
   one_time: 'One-time',
 }
 

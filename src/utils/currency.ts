@@ -35,6 +35,8 @@ export function normalizeToMonthlyCents(
       return amountCents
     case 'quarterly':
       return Math.round(amountCents / 3)
+    case 'half_yearly':
+      return Math.round(amountCents / 6)
     case 'annual':
       return Math.round(amountCents / 12)
     case 'one_time':
@@ -56,6 +58,8 @@ export function normalizeToAnnualCents(
       return amountCents * 12
     case 'quarterly':
       return amountCents * 4
+    case 'half_yearly':
+      return amountCents * 2
     case 'annual':
       return amountCents
     case 'one_time':

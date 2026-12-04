@@ -239,6 +239,13 @@ export function computeSpendTrajectory(
           (target.getUTCMonth() - nextDate.getUTCMonth())
         return monthDiff >= 0 && monthDiff % 3 === 0 ? sum + sub.amountCents : sum
       }
+      if (sub.billingCycle === 'half_yearly') {
+        const nextDate = new Date(sub.nextBillingDate)
+        const monthDiff =
+          (target.getUTCFullYear() - nextDate.getUTCFullYear()) * 12 +
+          (target.getUTCMonth() - nextDate.getUTCMonth())
+        return monthDiff >= 0 && monthDiff % 6 === 0 ? sum + sub.amountCents : sum
+      }
       if (sub.billingCycle === 'annual') {
         const nextDate = new Date(sub.nextBillingDate)
         return target.getUTCMonth() === nextDate.getUTCMonth() ? sum + sub.amountCents : sum
