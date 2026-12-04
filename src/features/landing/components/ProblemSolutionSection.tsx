@@ -1,5 +1,6 @@
 import { BellOff, CalendarClock, CalendarX2, CreditCard, DollarSign, HeartPulse, Layers, TrendingDown, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { MotionReveal } from '@/animations'
 import { ROUTES } from '@/lib/constants'
 import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSection'
 
@@ -88,7 +89,10 @@ export function ProblemSolutionSection() {
         </div>
 
         {/* RIGHT: Clean Subpilot Dashboard Preview */}
-        <div className="rounded-2xl border border-black/10 bg-white p-5 shadow-[0_12px_36px_rgba(0,0,0,0.06)] sm:p-6 lg:col-span-6">
+        <MotionReveal
+          variant="fadeRight"
+          className="rounded-2xl border border-black/10 bg-white p-5 shadow-[0_12px_36px_rgba(0,0,0,0.06)] transition-shadow duration-200 hover:shadow-[0_16px_44px_rgba(0,0,0,0.08)] sm:p-6 lg:col-span-6"
+        >
           <div className="flex items-center justify-between border-b border-zinc-200 pb-3.5">
             <div className="flex items-center gap-2">
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -168,7 +172,7 @@ export function ProblemSolutionSection() {
               ))}
             </div>
           </div>
-        </div>
+        </MotionReveal>
       </div>
     </MotionSection>
   )

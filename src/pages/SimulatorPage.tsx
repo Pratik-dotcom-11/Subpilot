@@ -59,6 +59,8 @@ export function SimulatorPage() {
           <StatCard
             label="Current Monthly Baseline"
             value={formatCurrencyFromCents(baseline.monthlySpendCents, baseline.currency)}
+            numericValue={baseline.monthlySpendCents}
+            formatNumericValue={(cents) => formatCurrencyFromCents(cents, baseline.currency)}
             description="Active recurring spend"
             icon={SlidersHorizontal}
             isLoading={isLoading}
@@ -69,6 +71,8 @@ export function SimulatorPage() {
               Math.max(0, baseline.monthlySpendCents - simulatedMonthlySavingsCents),
               baseline.currency,
             )}
+            numericValue={Math.max(0, baseline.monthlySpendCents - simulatedMonthlySavingsCents)}
+            formatNumericValue={(cents) => formatCurrencyFromCents(cents, baseline.currency)}
             description={`${excludedIds.size} plan(s) toggled off`}
             icon={SlidersHorizontal}
             isLoading={isLoading}
@@ -76,6 +80,8 @@ export function SimulatorPage() {
           <StatCard
             label="Projected Annual Savings"
             value={formatCurrencyFromCents(simulatedAnnualSavingsCents, baseline.currency)}
+            numericValue={simulatedAnnualSavingsCents}
+            formatNumericValue={(cents) => formatCurrencyFromCents(cents, baseline.currency)}
             description="12-month cashflow reclaimed"
             icon={TrendingDown}
             trend={

@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { MotionReveal } from '@/animations'
 import { Modal } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { PRODUCT_IDENTITY, ROUTES } from '@/lib/constants'
@@ -18,7 +19,10 @@ export function ClosingSection() {
     <div className="border-t border-black/[0.06]">
       {/* Final CTA */}
       <MotionSection className="px-5 py-14 sm:px-8 sm:py-16">
-        <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 rounded-2xl border border-black/[0.08] bg-white px-6 py-10 text-center shadow-[0_12px_36px_rgba(0,0,0,0.04)] sm:px-10 lg:flex-row lg:text-left">
+        <MotionReveal
+          variant="fadeScale"
+          className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 rounded-2xl border border-black/[0.08] bg-white px-6 py-10 text-center shadow-[0_12px_36px_rgba(0,0,0,0.04)] sm:px-10 lg:flex-row lg:text-left"
+        >
           <div className="max-w-xl">
             <h2 className="text-3xl font-black leading-[1.02] tracking-[-0.035em] text-[#18191B] sm:text-4xl">
               Take control of every <span className="text-[#FF6B1A]">subscription.</span>
@@ -51,7 +55,7 @@ export function ClosingSection() {
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
-        </div>
+        </MotionReveal>
       </MotionSection>
 
       {/* Minimal Footer */}

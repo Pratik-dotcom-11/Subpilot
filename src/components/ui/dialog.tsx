@@ -15,7 +15,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-black/65 animate-overlay-in',
+      'fixed inset-0 z-50 bg-black/65 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out',
       className,
     )}
     {...props}
@@ -32,7 +32,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg gap-4 rounded-xl border border-border-strong bg-popover p-6 text-popover-foreground shadow-2xl animate-modal-in focus:outline-none',
+        'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg gap-4 rounded-xl border border-border-strong bg-popover p-6 text-popover-foreground shadow-2xl data-[state=open]:animate-modal-in data-[state=closed]:animate-modal-out focus:outline-none',
         className,
       )}
       {...props}

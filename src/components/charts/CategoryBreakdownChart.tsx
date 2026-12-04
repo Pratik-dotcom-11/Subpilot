@@ -77,7 +77,15 @@ export function CategoryBreakdownChart({
               'Monthly Equivalent',
             ]}
           />
-          <Bar dataKey="amountCents" fill="var(--chart-2)" radius={[6, 6, 0, 0]} maxBarSize={42} />
+          <Bar
+            dataKey="amountCents"
+            fill="var(--chart-2)"
+            radius={[6, 6, 0, 0]}
+            maxBarSize={42}
+            isAnimationActive
+            animationDuration={650}
+            animationEasing="ease-out"
+          />
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>

@@ -88,6 +88,9 @@ export function SpendTrendChart({
             dataKey="amountCents"
             stroke="var(--chart-1)"
             strokeWidth={2}
+            isAnimationActive
+            animationDuration={650}
+            animationEasing="ease-out"
             activeDot={{ r: 4, strokeWidth: 2, stroke: 'var(--background)', fill: 'var(--chart-1)' }}
             fill="url(#subpilotSpendGradient)"
           />

@@ -1,6 +1,8 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, ShieldCheck, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
+import { ANIMATION_EASING, ANIMATION_TIMING, SPRING_SNAPPY } from '@/animations'
 import { BrandLogo } from '@/components/common/BrandLogo'
 import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/lib/constants'
@@ -25,6 +27,8 @@ export function Sidebar({
   onCloseMobile,
   isSupabaseConfigured,
 }: SidebarProps) {
+  const prefersReduced = useReducedMotion()
+
   useEffect(() => {
     if (!mobileOpen) return
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -46,7 +50,7 @@ export function Sidebar({
             isCollapsed ? 'justify-center' : 'justify-between',
           )}
         >
-          <BrandLogo collapsed={isCollapsed} />
+          <BrandLogo collapsed={isCollapsed} animateOnMount={!isMobile} />
           {isMobile ? (
             <Button
               variant="ghost"
@@ -94,9 +98,9 @@ export function Sidebar({
                       title={isCollapsed ? item.label : undefined}
                       className={({ isActive }) =>
                         cn(
-                          'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all duration-150',
+                          'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150',
                           isActive
-                            ? 'bg-primary/12 text-foreground shadow-[inset_0_0_0_1px_rgba(99,102,241,0.22)]'
+                            ? 'text-foreground'
                             : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                           isCollapsed && 'justify-center px-2',
                         )
@@ -104,22 +108,32 @@ export function Sidebar({
                     >
                       {({ isActive }) => (
                         <>
+                          {isActive && (
+                            <motion.span
+                              layoutId={isMobile ? 'sidebarActiveMobile' : 'sidebarActiveDesktop'}
+                              transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-lg bg-primary/12 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.24)]"
+                            />
+                          )}
                           {isActive && !isCollapsed && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-primary"
+                              className="relative z-10 -ml-2.5 mr-0.5 h-4 w-[3px] rounded-r-full bg-primary"
                             />
                           )}
                           <Icon
                             className={cn(
-                              'h-4 w-4 shrink-0 transition-colors',
+                              'relative z-10 h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5',
                               isActive
                                 ? 'text-primary'
                                 : 'text-muted-foreground group-hover:text-foreground',
                             )}
                             aria-hidden="true"
                           />
-                          {!isCollapsed && <span className="truncate">{item.label}</span>}
+                          {!isCollapsed && (
+                            <span className="relative z-10 truncate">{item.label}</span>
+                          )}
                         </>
                       )}
                     </NavLink>
@@ -145,7 +159,7 @@ export function Sidebar({
 
           <div
             className={cn(
-              'flex items-center gap-2.5 rounded-lg border border-border bg-card/70 px-2.5 py-2 text-xs',
+              'flex items-center gap-2.5 rounded-lg border border-border bg-card/70 px-2.5 py-2 text-xs transition-colors',
               isCollapsed && 'justify-center px-2',
             )}
             title={
@@ -190,18 +204,30 @@ export function Sidebar({
         {renderNavContent(false)}
       </aside>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
-          <div
-            className="fixed inset-0 bg-black/65 animate-overlay-in"
-            onClick={onCloseMobile}
-            aria-hidden="true"
-          />
-          <aside className="relative z-10 w-68 max-w-[85vw] border-r border-sidebar-border shadow-2xl">
-            {renderNavContent(true)}
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: ANIMATION_TIMING.micro }}
+              className="fixed inset-0 bg-black/65"
+              onClick={onCloseMobile}
+              aria-hidden="true"
+            />
+            <motion.aside
+              initial={prefersReduced ? false : { x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={prefersReduced ? { opacity: 0 } : { x: '-100%' }}
+              transition={{ duration: ANIMATION_TIMING.pop, ease: ANIMATION_EASING.easeOut }}
+              className="relative z-10 w-68 max-w-[85vw] border-r border-sidebar-border shadow-2xl"
+            >
+              {renderNavContent(true)}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
     </>
   )
 }

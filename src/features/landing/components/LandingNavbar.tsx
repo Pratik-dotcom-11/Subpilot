@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   BellRing,
   ChevronDown,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { startupLogo } from '@/animations'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,6 +28,7 @@ import { scrollToSection } from '../utils/scroll'
 
 export function LandingNavbar() {
   const { user } = useAuth()
+  const prefersReduced = useReducedMotion()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
@@ -46,15 +49,21 @@ export function LandingNavbar() {
     <header className="sticky top-0 z-40 w-full border-b border-black/[0.06] bg-[#F4F4F5]/95 backdrop-blur-xs">
       <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
         {/* LEFT: Subpilot logo & brand name */}
-        <Link
-          to={ROUTES.landing}
-          className="font-heading flex items-center gap-2 text-lg font-extrabold tracking-tight text-[#18191B] focus-visible:outline-none"
+        <motion.div
+          initial={prefersReduced ? false : 'hidden'}
+          animate="visible"
+          variants={startupLogo}
         >
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M2 3.5H16.5L9.5 17.5L2 3.5Z" fill="#FF6B1A" />
-          </svg>
-          <span>{PRODUCT_IDENTITY.name}</span>
-        </Link>
+          <Link
+            to={ROUTES.landing}
+            className="font-heading flex items-center gap-2 text-lg font-extrabold tracking-tight text-[#18191B] focus-visible:outline-none"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M2 3.5H16.5L9.5 17.5L2 3.5Z" fill="#FF6B1A" />
+            </svg>
+            <span>{PRODUCT_IDENTITY.name}</span>
+          </Link>
+        </motion.div>
 
         {/* CENTER: Subscriptions, Product, Intelligence, Open App */}
         <nav

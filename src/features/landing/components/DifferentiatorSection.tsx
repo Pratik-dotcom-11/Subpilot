@@ -1,6 +1,8 @@
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, Check, Info, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { ANIMATION_EASING, ANIMATION_TIMING, MotionReveal } from '@/animations'
 import { useAuth } from '@/hooks/useAuth'
 import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -44,6 +46,7 @@ const SAMPLE_PLANS = [
 
 export function DifferentiatorSection() {
   const { user } = useAuth()
+  const prefersReduced = useReducedMotion()
   const [selectedExampleId, setSelectedExampleId] = useState<'spotify' | 'review'>('spotify')
   const [reconsideredIds, setReconsideredIds] = useState<string[]>(['p1'])
 
@@ -90,7 +93,10 @@ export function DifferentiatorSection() {
 
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
           {/* LEFT: Subscription Value Engine Showcase */}
-          <div className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] lg:col-span-6">
+          <MotionReveal
+            variant="fadeLeft"
+            className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-shadow duration-200 hover:shadow-md lg:col-span-6"
+          >
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#18191B]">
@@ -143,9 +149,11 @@ export function DifferentiatorSection() {
                   </span>
                 </div>
                 <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-200">
-                  <div
-                    className={cn('h-full rounded-full transition-all duration-300', activeExample.bar)}
-                    style={{ width: `${activeExample.pct}%` }}
+                  <motion.div
+                    className={cn('h-full rounded-full', activeExample.bar)}
+                    initial={prefersReduced ? false : { width: 0 }}
+                    animate={{ width: `${activeExample.pct}%` }}
+                    transition={{ duration: ANIMATION_TIMING.startup, ease: ANIMATION_EASING.easeOut }}
                   />
                 </div>
 
@@ -177,10 +185,13 @@ export function DifferentiatorSection() {
                 automatically track your service usage.
               </p>
             </div>
-          </div>
+          </MotionReveal>
 
           {/* RIGHT: Compact Interactive Savings Simulator Preview */}
-          <div className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] lg:col-span-6">
+          <MotionReveal
+            variant="fadeRight"
+            className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-shadow duration-200 hover:shadow-md lg:col-span-6"
+          >
             <div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#18191B]">
@@ -281,7 +292,7 @@ export function DifferentiatorSection() {
                 </Link>
               </div>
             </div>
-          </div>
+          </MotionReveal>
         </div>
       </div>
     </MotionSection>

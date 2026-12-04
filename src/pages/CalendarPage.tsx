@@ -1,5 +1,7 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ANIMATION_EASING, ANIMATION_TIMING } from '@/animations'
 import { DataTable, type DataTableColumn, EmptyState } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,6 +17,7 @@ import { daysUntilDate, formatShortDate } from '@/utils/date'
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
 export function CalendarPage() {
+  const prefersReduced = useReducedMotion()
   const { subscriptions, isLoading, error, refresh } = useSubscriptions()
   const [cursorDate, setCursorDate] = useState(() => {
     const now = new Date()
@@ -153,49 +156,58 @@ export function CalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-1 grid grid-cols-7 gap-1.5">
-              {calendarCells.map((cell, index) => {
-                if (!cell.day || !cell.isoDate) {
-                  return <div key={`blank-${index}`} className="min-h-20 rounded-lg bg-muted/20" />
-                }
-                const daySubs = subsByDate.get(cell.isoDate) ?? []
-                const isToday = cell.isoDate === todayIso
-                return (
-                  <div
-                    key={cell.isoDate}
-                    className={cn(
-                      'flex min-h-20 flex-col gap-1 rounded-lg border border-border bg-card p-1.5 text-left transition-colors',
-                      isToday && 'border-primary bg-primary/5',
-                    )}
-                  >
-                    <span
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={monthLabel}
+                initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReduced ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: ANIMATION_TIMING.micro, ease: ANIMATION_EASING.easeOut }}
+                className="mt-1 grid grid-cols-7 gap-1.5"
+              >
+                {calendarCells.map((cell, index) => {
+                  if (!cell.day || !cell.isoDate) {
+                    return <div key={`blank-${index}`} className="min-h-20 rounded-lg bg-muted/20" />
+                  }
+                  const daySubs = subsByDate.get(cell.isoDate) ?? []
+                  const isToday = cell.isoDate === todayIso
+                  return (
+                    <div
+                      key={cell.isoDate}
                       className={cn(
-                        'font-mono text-[11px] font-medium',
-                        isToday ? 'text-primary' : 'text-muted-foreground',
+                        'flex min-h-20 flex-col gap-1 rounded-lg border border-border bg-card p-1.5 text-left transition-all duration-150 hover:border-border-strong',
+                        isToday && 'border-primary bg-primary/5',
                       )}
                     >
-                      {cell.day}
-                    </span>
-                    <div className="space-y-1">
-                      {daySubs.slice(0, 2).map((sub) => (
-                        <div
-                          key={sub.id}
-                          className="truncate rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-                          title={`${sub.name} — ${formatCurrencyFromCents(sub.amountCents, sub.currency)}`}
-                        >
-                          {sub.name}
-                        </div>
-                      ))}
-                      {daySubs.length > 2 && (
-                        <span className="block text-[10px] text-muted-foreground">
-                          +{daySubs.length - 2} more
-                        </span>
-                      )}
+                      <span
+                        className={cn(
+                          'font-mono text-[11px] font-medium',
+                          isToday ? 'text-primary' : 'text-muted-foreground',
+                        )}
+                      >
+                        {cell.day}
+                      </span>
+                      <div className="space-y-1">
+                        {daySubs.slice(0, 2).map((sub) => (
+                          <div
+                            key={sub.id}
+                            className="truncate rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
+                            title={`${sub.name} — ${formatCurrencyFromCents(sub.amountCents, sub.currency)}`}
+                          >
+                            {sub.name}
+                          </div>
+                        ))}
+                        {daySubs.length > 2 && (
+                          <span className="block text-[10px] text-muted-foreground">
+                            +{daySubs.length - 2} more
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
-            </div>
+                  )
+                })}
+              </motion.div>
+            </AnimatePresence>
           </CardContent>
         </Card>
 

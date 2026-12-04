@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { MotionPage } from '@/animations'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { Navbar } from '@/components/navigation/Navbar'
 import { Sidebar } from '@/components/navigation/Sidebar'
@@ -33,12 +34,9 @@ export function AppLayout({ title, subtitle, children }: AppLayoutProps) {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div
-            key={location.pathname}
-            className="mx-auto w-full max-w-7xl animate-page-enter"
-          >
+          <MotionPage key={location.pathname} className="mx-auto w-full max-w-7xl">
             <ErrorBoundary>{children}</ErrorBoundary>
-          </div>
+          </MotionPage>
         </main>
       </div>
     </div>

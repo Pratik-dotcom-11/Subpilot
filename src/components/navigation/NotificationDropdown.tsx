@@ -32,8 +32,11 @@ export function NotificationDropdown() {
           {unreadCount > 0 && (
             <span
               aria-hidden="true"
-              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary ring-2 ring-background"
-            />
+              className="absolute right-1.5 top-1.5 flex h-2 w-2"
+            >
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary ring-2 ring-background" />
+            </span>
           )}
         </Button>
       </DropdownMenuTrigger>

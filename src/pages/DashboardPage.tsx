@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { MotionStaggerGroup, MotionStaggerItem } from '@/animations'
 import { CategoryBreakdownChart, SpendTrendChart } from '@/components/charts'
 import { DataTable, type DataTableColumn, StatCard } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
@@ -156,35 +157,53 @@ export function DashboardPage() {
           </Card>
         )}
 
-        <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            label="Monthly Burn"
-            value={formatCurrencyFromCents(summary.monthlySpendCents, summary.currency)}
-            description="Normalized recurring monthly total"
-            icon={DollarSign}
-            isLoading={isLoading}
-          />
-          <StatCard
-            label="Annual Projection"
-            value={formatCurrencyFromCents(summary.annualProjectedCents, summary.currency)}
-            description="Estimated 12-month commitment"
-            icon={TrendingUp}
-            isLoading={isLoading}
-          />
-          <StatCard
-            label="Active Plans"
-            value={String(summary.activeCount)}
-            description="Active and trial subscriptions"
-            icon={CreditCard}
-            isLoading={isLoading}
-          />
-          <StatCard
-            label="Renewing in 14d"
-            value={String(summary.upcomingRenewalsCount)}
-            description="Upcoming billing events"
-            icon={CalendarClock}
-            isLoading={isLoading}
-          />
+        <section aria-label="Key metrics">
+          <MotionStaggerGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MotionStaggerItem>
+              <StatCard
+                label="Monthly Burn"
+                value={formatCurrencyFromCents(summary.monthlySpendCents, summary.currency)}
+                numericValue={summary.monthlySpendCents}
+                formatNumericValue={(cents) => formatCurrencyFromCents(cents, summary.currency)}
+                description="Normalized recurring monthly total"
+                icon={DollarSign}
+                isLoading={isLoading}
+              />
+            </MotionStaggerItem>
+            <MotionStaggerItem>
+              <StatCard
+                label="Annual Projection"
+                value={formatCurrencyFromCents(summary.annualProjectedCents, summary.currency)}
+                numericValue={summary.annualProjectedCents}
+                formatNumericValue={(cents) => formatCurrencyFromCents(cents, summary.currency)}
+                description="Estimated 12-month commitment"
+                icon={TrendingUp}
+                isLoading={isLoading}
+              />
+            </MotionStaggerItem>
+            <MotionStaggerItem>
+              <StatCard
+                label="Active Plans"
+                value={String(summary.activeCount)}
+                numericValue={summary.activeCount}
+                formatNumericValue={(count) => String(count)}
+                description="Active and trial subscriptions"
+                icon={CreditCard}
+                isLoading={isLoading}
+              />
+            </MotionStaggerItem>
+            <MotionStaggerItem>
+              <StatCard
+                label="Renewing in 14d"
+                value={String(summary.upcomingRenewalsCount)}
+                numericValue={summary.upcomingRenewalsCount}
+                formatNumericValue={(count) => String(count)}
+                description="Upcoming billing events"
+                icon={CalendarClock}
+                isLoading={isLoading}
+              />
+            </MotionStaggerItem>
+          </MotionStaggerGroup>
         </section>
 
         <section aria-label="Spend analytics" className="grid gap-6 lg:grid-cols-2">
