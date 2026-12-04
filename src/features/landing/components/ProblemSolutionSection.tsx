@@ -44,8 +44,11 @@ export function ProblemSolutionSection() {
             <span className="font-heading inline-flex items-center rounded-full border border-[#FF6B1A]/25 bg-[#FF6B1A]/8 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#FF6B1A]">
               The Problem
             </span>
-            <h2 className="mt-3 text-3xl font-extrabold leading-[1.06] tracking-[-0.03em] text-[#18191B] sm:text-4xl">
-              Small subscriptions. <span className="text-[#FF6B1A]">Bigger problems.</span>
+            <h2 className="type-h2 mt-3 text-[#18191B]">
+              Small subscriptions.{' '}
+              <span className="font-editorial font-semibold italic text-[#FF6B1A]">
+                Bigger problems.
+              </span>
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#52525B]">
               People subscribe to multiple digital services, forget about recurring payments, miss
@@ -78,8 +81,9 @@ export function ProblemSolutionSection() {
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#16A34A]">
               The Solution
             </span>
-            <h3 className="mt-1 text-xl font-black tracking-tight text-[#18191B]">
-              One place to take control.
+            <h3 className="type-h3 mt-1 text-[#18191B]">
+              One place to take{' '}
+              <span className="font-editorial font-semibold italic text-[#16A34A]">control.</span>
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-[#52525B]">
               Subpilot brings your subscriptions together, gives you a clear view of recurring
@@ -111,7 +115,7 @@ export function ProblemSolutionSection() {
                 <span>Monthly Spending</span>
                 <DollarSign className="h-3.5 w-3.5 text-[#FF6B1A]" />
               </div>
-              <p className="mt-1.5 font-mono text-xl font-bold text-[#18191B]">₹1,846</p>
+              <p className="font-numeric mt-1.5 text-xl font-bold text-[#18191B]">₹1,846</p>
               <p className="text-[10px] text-zinc-500">₹22,152 annualized</p>
             </div>
 
@@ -120,7 +124,7 @@ export function ProblemSolutionSection() {
                 <span>Active Subscriptions</span>
                 <CreditCard className="h-3.5 w-3.5 text-[#2563EB]" />
               </div>
-              <p className="mt-1.5 font-mono text-xl font-bold text-[#18191B]">5</p>
+              <p className="font-numeric mt-1.5 text-xl font-bold text-[#18191B]">5</p>
               <p className="text-[10px] text-zinc-500">4 active · 1 trial</p>
             </div>
 
@@ -129,7 +133,7 @@ export function ProblemSolutionSection() {
                 <span>Upcoming Renewals</span>
                 <CalendarClock className="h-3.5 w-3.5 text-[#FF6B1A]" />
               </div>
-              <p className="mt-1.5 font-mono text-xl font-bold text-[#18191B]">2</p>
+              <p className="font-numeric mt-1.5 text-xl font-bold text-[#18191B]">2</p>
               <p className="text-[10px] text-[#FF6B1A]">Trial expires in 2d</p>
             </div>
 
@@ -138,7 +142,7 @@ export function ProblemSolutionSection() {
                 <span>Potential Savings</span>
                 <TrendingDown className="h-3.5 w-3.5 text-[#16A34A]" />
               </div>
-              <p className="mt-1.5 font-mono text-xl font-bold text-[#16A34A]">₹9,576/yr</p>
+              <p className="font-numeric mt-1.5 text-xl font-bold text-[#16A34A]">₹9,576/yr</p>
               <p className="text-[10px] text-zinc-500">2 low-value candidates</p>
             </div>
           </div>
@@ -164,7 +168,7 @@ export function ProblemSolutionSection() {
                     <p className="font-semibold text-[#18191B]">{row.name}</p>
                     <p className="text-[10px] text-zinc-500">{row.meta}</p>
                   </div>
-                  <div className="flex items-center gap-3 font-mono">
+                  <div className="font-numeric flex items-center gap-3">
                     <span className={`text-[11px] font-semibold ${row.tone}`}>{row.score}</span>
                     <span className="font-semibold text-[#18191B]">{row.price}</span>
                   </div>

@@ -112,8 +112,8 @@ export function LandingHeroSection() {
           </span>
         </motion.button>
 
-        {/* Manrope Extra-Bold Display Headline */}
-        <h1 className="font-heading text-[3rem] font-extrabold leading-[0.94] tracking-[-0.04em] text-[#18191B] sm:text-[4.75rem] md:text-[5.5rem]">
+        {/* Manrope Extra-Bold Display Headline with Allura Script Accent */}
+        <h1 className="type-display text-[#18191B]">
           <motion.span
             initial={prefersReduced ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
@@ -192,12 +192,12 @@ export function LandingHeroSection() {
             </motion.span>
           </span>
 
-          {/* Line 3: "effortless" in vibrant orange */}
+          {/* Line 3: "effortless" in Allura handwritten script & vibrant orange */}
           <motion.span
             initial={prefersReduced ? false : { opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.72, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-1 block text-[#FF6B1A] md:-mt-0.5"
+            className="font-script mt-0.5 block text-[clamp(3.9rem,8.4vw,7.25rem)] leading-[1.02] text-[#FF6B1A] md:-mt-1"
           >
             effortless
           </motion.span>
@@ -246,7 +246,7 @@ export function LandingHeroSection() {
         initial={prefersReduced ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.68, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
-        className="mt-10 max-w-lg text-sm leading-relaxed text-[#52525B] sm:mt-12 sm:text-[15px]"
+        className="type-body-lg mt-10 max-w-lg text-[#52525B] sm:mt-12"
       >
         Too many subscriptions. Too many renewal dates. Too much money slipping through the cracks.
         Bring everything together with Subpilot.

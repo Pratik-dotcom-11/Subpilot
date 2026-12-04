@@ -71,7 +71,7 @@ export function CalendarPage() {
       header: 'Billing Date',
       sortAccessor: (row) => row.nextBillingDate,
       cell: (row) => (
-        <span className="font-mono text-xs text-foreground">
+        <span className="font-numeric text-xs text-foreground">
           {formatShortDate(row.nextBillingDate)}
         </span>
       ),
@@ -103,7 +103,7 @@ export function CalendarPage() {
       align: 'right',
       sortAccessor: (row) => row.amountCents,
       cell: (row) => (
-        <span className="font-mono font-medium tabular-nums">
+        <span className="font-numeric font-medium">
           {formatCurrencyFromCents(row.amountCents, row.currency)}
         </span>
       ),
@@ -181,7 +181,7 @@ export function CalendarPage() {
                     >
                       <span
                         className={cn(
-                          'font-mono text-[11px] font-medium',
+                          'font-numeric text-[11px] font-medium',
                           isToday ? 'text-primary' : 'text-muted-foreground',
                         )}
                       >

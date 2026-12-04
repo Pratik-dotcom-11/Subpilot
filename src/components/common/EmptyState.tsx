@@ -6,6 +6,7 @@ interface EmptyStateProps {
   icon: LucideIcon
   title: string
   description: string
+  scriptAccent?: string
   action?: ReactNode
   secondaryAction?: ReactNode
   className?: string
@@ -15,6 +16,7 @@ export function EmptyState({
   icon: Icon,
   title,
   description,
+  scriptAccent = 'clear & calm',
   action,
   secondaryAction,
   className,
@@ -26,10 +28,15 @@ export function EmptyState({
         className,
       )}
     >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform duration-200 hover:scale-105">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform duration-200 hover:scale-105">
         <Icon className="h-6 w-6" aria-hidden="true" />
       </div>
-      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+      {scriptAccent && (
+        <span className="font-script mb-0.5 text-xl leading-none text-[#FF6B1A]">
+          {scriptAccent}
+        </span>
+      )}
+      <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
       <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{description}</p>
       {(action || secondaryAction) && (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">

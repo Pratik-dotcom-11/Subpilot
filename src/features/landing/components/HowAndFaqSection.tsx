@@ -80,6 +80,10 @@ export function HowAndFaqSection() {
           <span className="font-heading inline-flex items-center rounded-full border border-black/10 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
             How It Works
           </span>
+          <h2 className="type-h2 mt-3 text-[#18191B]">
+            Three steps to{' '}
+            <span className="font-editorial font-semibold italic text-[#FF6B1A]">clarity.</span>
+          </h2>
           <MotionStaggerGroup className="mt-5 grid gap-4 md:grid-cols-3">
             {STEPS.map((step) => (
               <MotionStaggerItem
@@ -102,8 +106,9 @@ export function HowAndFaqSection() {
             <span className="inline-flex items-center rounded-full border border-[#FF6B1A]/25 bg-[#FF6B1A]/8 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#FF6B1A]">
               FAQ
             </span>
-            <h2 className="mt-3 text-3xl font-black leading-[1.04] tracking-[-0.035em] text-[#18191B]">
-              Common questions, clear answers.
+            <h2 className="type-h2 mt-3 text-[#18191B]">
+              Common questions,{' '}
+              <span className="font-editorial font-semibold italic">clear answers.</span>
             </h2>
             <p className="mt-2.5 text-xs leading-relaxed text-[#52525B] sm:text-sm">
               Everything you need to know about tracking subscriptions, scoring value, and keeping

@@ -10,6 +10,7 @@ export function NotFoundPage() {
     <AppLayout title="Page Not Found">
       <EmptyState
         icon={Compass}
+        scriptAccent="off course"
         title="Route not found"
         description="The page you requested does not exist in this Subpilot workspace."
         action={

@@ -147,7 +147,7 @@ export function SimulatorPage() {
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="font-mono text-xs font-semibold tabular-nums">
+                        <span className="font-numeric text-xs font-semibold">
                           {formatCurrencyFromCents(sub.amountCents, sub.currency)}
                         </span>
                         <Badge variant={isExcluded ? 'destructive' : 'success'}>

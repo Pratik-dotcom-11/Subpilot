@@ -79,13 +79,20 @@ export function DifferentiatorSection() {
     >
       <div className="mx-auto max-w-[1200px]">
         <div className="max-w-2xl">
-          <span className="inline-flex items-center rounded-full border border-[#16A34A]/25 bg-[#16A34A]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
-            What Makes Subpilot Different
-          </span>
-          <h2 className="mt-3 text-3xl font-black leading-[1.04] tracking-[-0.035em] text-[#18191B] sm:text-4xl">
-            Know what you pay. Understand what you get.
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center rounded-full border border-[#16A34A]/25 bg-[#16A34A]/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+              What Makes Subpilot Different
+            </span>
+            <span className="font-script text-[1.45rem] leading-none text-[#FF6B1A]">
+              intentional spending
+            </span>
+          </div>
+          <h2 className="type-h2 mt-3 text-[#18191B]">
+            Know what you pay.{' '}
+            <span className="font-editorial font-semibold italic text-[#FF6B1A]">Understand</span>{' '}
+            what you get.
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#52525B] sm:text-base">
+          <p className="type-body-lg mt-3 text-[#52525B]">
             Subpilot doesn&apos;t just show you what you spend. It helps you understand whether your
             subscriptions are worth keeping.
           </p>
@@ -126,7 +133,7 @@ export function DifferentiatorSection() {
                     >
                       <p className="text-xs font-semibold text-[#18191B]">{item.name}</p>
                       <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                        <span className="font-mono text-lg font-black text-[#18191B]">
+                        <span className="font-numeric text-lg font-extrabold text-[#18191B]">
                           {item.score}/100
                         </span>
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.tone}`}>
@@ -144,7 +151,7 @@ export function DifferentiatorSection() {
                   <span className="font-semibold text-[#18191B]">
                     {activeExample.name} — {activeExample.status}
                   </span>
-                  <span className="font-mono font-bold text-[#18191B]">
+                  <span className="font-numeric font-bold text-[#18191B]">
                     <AnimatedCounter value={activeExample.score} />/100
                   </span>
                 </div>
@@ -246,7 +253,7 @@ export function DifferentiatorSection() {
                           {plan.name}
                         </span>
                       </div>
-                      <span className="font-mono text-xs font-semibold text-[#18191B]">
+                      <span className="font-numeric text-xs font-semibold text-[#18191B]">
                         ₹{plan.monthly}/mo
                       </span>
                     </label>
@@ -259,19 +266,19 @@ export function DifferentiatorSection() {
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <p className="text-[10px] uppercase text-zinc-400">Monthly</p>
-                  <p className="mt-0.5 font-mono text-base font-bold">
+                  <p className="font-numeric mt-0.5 text-base font-bold">
                     <AnimatedCounter value={projectedMonthly} prefix="₹" />
                   </p>
                 </div>
                 <div>
                   <p className="text-[10px] uppercase text-zinc-400">Annual</p>
-                  <p className="mt-0.5 font-mono text-base font-bold text-zinc-200">
+                  <p className="font-numeric mt-0.5 text-base font-bold text-zinc-200">
                     <AnimatedCounter value={projectedMonthly * 12} prefix="₹" />
                   </p>
                 </div>
                 <div>
                   <p className="text-[10px] uppercase text-[#4ADE80]">Potential Savings</p>
-                  <p className="mt-0.5 font-mono text-base font-black text-[#4ADE80]">
+                  <p className="font-numeric mt-0.5 text-base font-extrabold text-[#4ADE80]">
                     <AnimatedCounter value={annualSavings} prefix="₹" suffix="/yr" />
                   </p>
                 </div>

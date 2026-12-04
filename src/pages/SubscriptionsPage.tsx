@@ -189,7 +189,7 @@ export function SubscriptionsPage() {
       align: 'right',
       sortAccessor: (row) => row.amountCents,
       cell: (row) => (
-        <span className="font-mono font-medium tabular-nums">
+        <span className="font-numeric font-medium">
           {formatCurrencyFromCents(row.amountCents, row.currency)}
         </span>
       ),

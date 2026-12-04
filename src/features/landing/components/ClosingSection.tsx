@@ -24,8 +24,11 @@ export function ClosingSection() {
           className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 rounded-2xl border border-black/[0.08] bg-white px-6 py-10 text-center shadow-[0_12px_36px_rgba(0,0,0,0.04)] sm:px-10 lg:flex-row lg:text-left"
         >
           <div className="max-w-xl">
-            <h2 className="text-3xl font-black leading-[1.02] tracking-[-0.035em] text-[#18191B] sm:text-4xl">
-              Take control of every <span className="text-[#FF6B1A]">subscription.</span>
+            <h2 className="type-h2 text-[#18191B]">
+              Take control of every{' '}
+              <span className="font-script text-[1.4em] font-normal leading-none text-[#FF6B1A]">
+                subscription.
+              </span>
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[#52525B]">
               Stop losing track of recurring payments. Start understanding where your money goes.
@@ -72,7 +75,10 @@ export function ClosingSection() {
               <span>{PRODUCT_IDENTITY.name}</span>
             </Link>
             <p className="mt-2 text-xs leading-relaxed text-[#52525B]">
-              Subscription management and intelligence platform. {PRODUCT_IDENTITY.tagline}
+              Subscription management and intelligence platform.{' '}
+              <span className="font-editorial text-sm italic text-[#18191B]">
+                {PRODUCT_IDENTITY.tagline}
+              </span>
             </p>
           </div>
 

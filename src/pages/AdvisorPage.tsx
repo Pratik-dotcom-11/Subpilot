@@ -112,7 +112,7 @@ export function AdvisorPage() {
                         <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                           Est. Annual Impact
                         </p>
-                        <p className="font-mono text-sm font-semibold text-success tabular-nums">
+                        <p className="font-numeric text-sm font-semibold text-success">
                           {formatCurrencyFromCents(
                             rec.estimatedAnnualSavingsCents,
                             DEFAULT_CURRENCY,
