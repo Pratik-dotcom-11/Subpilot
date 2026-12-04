@@ -17,6 +17,8 @@ export interface Database {
           default_currency: string
           monthly_budget_cents: number | null
           timezone: string
+          onboarding_completed: boolean
+          onboarding_completed_at: string | null
           created_at: string
           updated_at: string
         }
@@ -27,6 +29,8 @@ export interface Database {
           default_currency?: string
           monthly_budget_cents?: number | null
           timezone?: string
+          onboarding_completed?: boolean
+          onboarding_completed_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -37,6 +41,8 @@ export interface Database {
           default_currency?: string
           monthly_budget_cents?: number | null
           timezone?: string
+          onboarding_completed?: boolean
+          onboarding_completed_at?: string | null
           created_at?: string
           updated_at?: string
         }

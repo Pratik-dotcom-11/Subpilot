@@ -11,7 +11,7 @@ import { useNotifications } from '@/hooks/useNotifications'
 import { useTheme } from '@/hooks/useTheme'
 import { requireSupabaseClient, supabase } from '@/integrations/supabase'
 import { AppLayout } from '@/layouts/AppLayout'
-import { DEFAULT_CURRENCY, SUPPORTED_CURRENCIES } from '@/lib/constants'
+import { COMMON_TIMEZONES, DEFAULT_CURRENCY, SUPPORTED_CURRENCIES } from '@/lib/constants'
 import { env } from '@/lib/env'
 import { intelligenceService } from '@/services'
 import type { DateFormatOption, SelectOption, WorkspacePreferences } from '@/types'
@@ -34,6 +34,11 @@ const DATE_FORMAT_OPTIONS: readonly SelectOption<DateFormatOption>[] = [
   { label: 'yyyy-MM-dd (2026-12-15)', value: 'yyyy-MM-dd' },
 ]
 
+const TIMEZONE_OPTIONS: readonly SelectOption<string>[] = COMMON_TIMEZONES.map((tz) => ({
+  label: tz,
+  value: tz,
+}))
+
 export function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { isConfigured, user, signOut } = useAuth()
@@ -45,6 +50,7 @@ export function SettingsPage() {
     email: user?.email ?? '',
     defaultCurrency: DEFAULT_CURRENCY,
     monthlyBudgetCents: null,
+    timezone: 'Asia/Kolkata',
     dateFormat: 'MMM d, yyyy',
     defaultReminderDays: 3,
     renewalRemindersEnabled: true,
@@ -113,7 +119,7 @@ export function SettingsPage() {
     setIsSendingReset(true)
     const client = requireSupabaseClient()
     const { error } = await client.auth.resetPasswordForEmail(user.email, {
-      redirectTo: `${window.location.origin}/auth`,
+      redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
     })
     setIsSendingReset(false)
     if (error) {
@@ -275,6 +281,19 @@ export function SettingsPage() {
                     ariaLabel="Date format"
                   />
                 </div>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-sm font-medium text-foreground">Time Zone</span>
+                <DropdownSelect
+                  value={prefs.timezone}
+                  onValueChange={(val) => setPrefs((p) => ({ ...p, timezone: val }))}
+                  options={
+                    TIMEZONE_OPTIONS.some((o) => o.value === prefs.timezone)
+                      ? TIMEZONE_OPTIONS
+                      : [{ value: prefs.timezone, label: prefs.timezone }, ...TIMEZONE_OPTIONS]
+                  }
+                  ariaLabel="Time zone"
+                />
               </div>
             </CardContent>
           </Card>

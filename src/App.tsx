@@ -3,15 +3,18 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { StartupShell } from '@/animations'
 import { ErrorBoundary, NotificationContainer } from '@/components/common'
 import { AuthProvider, NotificationProvider, ThemeProvider } from '@/contexts'
+import { ProtectedRoute } from '@/features/auth'
 import { ROUTES } from '@/lib/constants'
 import {
   AdvisorPage,
+  AuthCallbackPage,
   AuthPage,
   CalendarPage,
   DashboardPage,
   InsightsPage,
   LandingPage,
   NotFoundPage,
+  OnboardingPage,
   SettingsPage,
   SimulatorPage,
   SubscriptionsPage,
@@ -28,14 +31,72 @@ export default function App() {
                 <StartupShell>
                   <Routes>
                     <Route path={ROUTES.landing} element={<LandingPage />} />
-                    <Route path={ROUTES.dashboard} element={<DashboardPage />} />
-                    <Route path={ROUTES.subscriptions} element={<SubscriptionsPage />} />
-                    <Route path={ROUTES.calendar} element={<CalendarPage />} />
-                    <Route path={ROUTES.insights} element={<InsightsPage />} />
-                    <Route path={ROUTES.simulator} element={<SimulatorPage />} />
-                    <Route path={ROUTES.advisor} element={<AdvisorPage />} />
-                    <Route path={ROUTES.settings} element={<SettingsPage />} />
                     <Route path={ROUTES.auth} element={<AuthPage />} />
+                    <Route path={ROUTES.authCallback} element={<AuthCallbackPage />} />
+                    <Route
+                      path={ROUTES.onboarding}
+                      element={
+                        <ProtectedRoute requireOnboarded={false}>
+                          <OnboardingPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.dashboard}
+                      element={
+                        <ProtectedRoute>
+                          <DashboardPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.subscriptions}
+                      element={
+                        <ProtectedRoute>
+                          <SubscriptionsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.calendar}
+                      element={
+                        <ProtectedRoute>
+                          <CalendarPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.insights}
+                      element={
+                        <ProtectedRoute>
+                          <InsightsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.simulator}
+                      element={
+                        <ProtectedRoute>
+                          <SimulatorPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.advisor}
+                      element={
+                        <ProtectedRoute>
+                          <AdvisorPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.settings}
+                      element={
+                        <ProtectedRoute>
+                          <SettingsPage />
+                        </ProtectedRoute>
+                      }
+                    />
                     <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                 </StartupShell>

@@ -136,9 +136,11 @@ export interface WorkspacePreferences {
   email: string
   defaultCurrency: string
   monthlyBudgetCents: number | null
+  timezone: string
   dateFormat: DateFormatOption
   defaultReminderDays: number
   renewalRemindersEnabled: boolean
   trialRemindersEnabled: boolean
   weeklyDigestEnabled: boolean
+  onboardingCompleted?: boolean
 }

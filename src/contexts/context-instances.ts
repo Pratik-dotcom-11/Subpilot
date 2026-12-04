@@ -1,6 +1,10 @@
 import type { Session, User } from '@supabase/supabase-js'
 import { createContext } from 'react'
-import type { SignInCredentials, SignUpCredentials } from '@/services/authService'
+import type {
+  SignInCredentials,
+  SignUpCredentials,
+  SignUpOutcome,
+} from '@/services/authService'
 import type { AppErrorShape, CreateNotificationInput, NotificationItem } from '@/types'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
@@ -20,15 +24,33 @@ export interface NotificationContextValue {
   clearAll: () => void
 }
 
+export interface OnboardingPayload {
+  fullName: string
+  defaultCurrency: string
+  monthlyBudgetCents: number | null
+  timezone: string
+  renewalRemindersEnabled: boolean
+  trialRemindersEnabled: boolean
+  defaultReminderDays: number
+}
+
 export interface AuthContextValue {
   user: User | null
   session: Session | null
   isLoading: boolean
+  profileLoading: boolean
+  needsOnboarding: boolean
+  isRecoveryMode: boolean
   isConfigured: boolean
   error: AppErrorShape | null
   signIn: (credentials: SignInCredentials) => Promise<boolean>
-  signUp: (credentials: SignUpCredentials) => Promise<boolean>
-  signInWithGoogle: () => Promise<void>
+  signUp: (credentials: SignUpCredentials) => Promise<SignUpOutcome | null>
+  signInWithGoogle: (nextPath?: string) => Promise<void>
+  resendVerificationEmail: (email: string) => Promise<boolean>
+  requestPasswordReset: (email: string) => Promise<boolean>
+  updatePassword: (newPassword: string) => Promise<boolean>
+  completeOnboarding: (payload: OnboardingPayload) => Promise<boolean>
+  refreshOnboardingStatus: () => Promise<boolean>
   signOut: () => Promise<void>
   clearError: () => void
 }

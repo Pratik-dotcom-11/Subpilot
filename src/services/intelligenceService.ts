@@ -379,20 +379,111 @@ export const intelligenceService = {
       .is('read_at', null)
   },
 
+  async getOnboardingStatus(userId: string | null): Promise<boolean> {
+    if (!supabase) {
+      const stored = readLocalJson<Partial<WorkspacePreferences>>(STORAGE_KEYS.preferences, {})
+      return Boolean(stored.onboardingCompleted)
+    }
+    if (!userId) return false
+    const client = requireSupabaseClient()
+    const { data, error } = await client
+      .from('profiles')
+      .select('onboarding_completed')
+      .eq('id', userId)
+      .maybeSingle()
+
+    if (error || !data) return false
+    return Boolean(data.onboarding_completed)
+  },
+
+  async completeOnboarding(
+    userId: string | null,
+    input: {
+      email: string
+      fullName: string
+      defaultCurrency: string
+      monthlyBudgetCents: number | null
+      timezone: string
+      renewalRemindersEnabled: boolean
+      trialRemindersEnabled: boolean
+      defaultReminderDays: number
+    },
+  ): Promise<ServiceResult<void>> {
+    const completedAt = new Date().toISOString()
+
+    if (!supabase) {
+      return executeService(async () => {
+        const current = readLocalJson<Partial<WorkspacePreferences>>(STORAGE_KEYS.preferences, {})
+        writeLocalJson(STORAGE_KEYS.preferences, {
+          ...current,
+          fullName: input.fullName.trim(),
+          email: input.email,
+          defaultCurrency: input.defaultCurrency,
+          monthlyBudgetCents: input.monthlyBudgetCents,
+          timezone: input.timezone,
+          renewalRemindersEnabled: input.renewalRemindersEnabled,
+          trialRemindersEnabled: input.trialRemindersEnabled,
+          defaultReminderDays: input.defaultReminderDays,
+          onboardingCompleted: true,
+        })
+      }, 'Failed to save local onboarding preferences.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to complete onboarding.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const [profileRes, prefRes] = await Promise.all([
+        client.from('profiles').upsert({
+          id: userId,
+          email: input.email || 'user@subpilot.app',
+          full_name: input.fullName.trim() || null,
+          default_currency: input.defaultCurrency,
+          monthly_budget_cents: input.monthlyBudgetCents,
+          timezone: input.timezone,
+          onboarding_completed: true,
+          onboarding_completed_at: completedAt,
+        }),
+        client.from('user_preferences').upsert({
+          user_id: userId,
+          default_currency: input.defaultCurrency,
+          default_reminder_days: input.defaultReminderDays,
+          renewal_reminders_enabled: input.renewalRemindersEnabled,
+          trial_reminders_enabled: input.trialRemindersEnabled,
+        }),
+      ])
+
+      if (profileRes.error) throw profileRes.error
+      if (prefRes.error) throw prefRes.error
+    }, 'Failed to complete workspace onboarding.')
+  },
+
   async getPreferences(
     userId: string | null,
     email = '',
   ): Promise<ServiceResult<WorkspacePreferences>> {
+    const detectedTz =
+      typeof Intl !== 'undefined'
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
+        : 'Asia/Kolkata'
+
     const defaults: WorkspacePreferences = {
       fullName: '',
       email,
       defaultCurrency: DEFAULT_CURRENCY,
       monthlyBudgetCents: null,
+      timezone: detectedTz,
       dateFormat: 'MMM d, yyyy',
       defaultReminderDays: 3,
       renewalRemindersEnabled: true,
       trialRemindersEnabled: true,
       weeklyDigestEnabled: true,
+      onboardingCompleted: false,
     }
 
     if (!supabase) {
@@ -415,11 +506,13 @@ export const intelligenceService = {
         defaultCurrency:
           prefRes.data?.default_currency ?? profileRes.data?.default_currency ?? DEFAULT_CURRENCY,
         monthlyBudgetCents: profileRes.data?.monthly_budget_cents ?? null,
+        timezone: profileRes.data?.timezone || detectedTz,
         dateFormat: (prefRes.data?.date_format as DateFormatOption) ?? 'MMM d, yyyy',
         defaultReminderDays: prefRes.data?.default_reminder_days ?? 3,
         renewalRemindersEnabled: prefRes.data?.renewal_reminders_enabled ?? true,
         trialRemindersEnabled: prefRes.data?.trial_reminders_enabled ?? true,
         weeklyDigestEnabled: prefRes.data?.weekly_digest_enabled ?? true,
+        onboardingCompleted: Boolean(profileRes.data?.onboarding_completed),
       }
     }, 'Failed to load workspace preferences.')
   },
@@ -452,6 +545,7 @@ export const intelligenceService = {
           full_name: prefs.fullName.trim() || null,
           default_currency: prefs.defaultCurrency,
           monthly_budget_cents: prefs.monthlyBudgetCents,
+          timezone: prefs.timezone || 'Asia/Kolkata',
         }),
         client.from('user_preferences').upsert({
           user_id: userId,

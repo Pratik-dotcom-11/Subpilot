@@ -16,11 +16,26 @@ export const ROUTES = {
   advisor: '/advisor',
   settings: '/settings',
   auth: '/auth',
+  authCallback: '/auth/callback',
+  onboarding: '/onboarding',
 } as const
 
-export const DEFAULT_CURRENCY = 'USD'
+export const DEFAULT_CURRENCY = 'INR'
 
-export const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'CAD', 'AUD'] as const
+export const SUPPORTED_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'CAD', 'AUD'] as const
+
+export const COMMON_TIMEZONES = [
+  'Asia/Kolkata',
+  'UTC',
+  'America/New_York',
+  'America/Los_Angeles',
+  'America/Chicago',
+  'Europe/London',
+  'Europe/Berlin',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+] as const
 
 export const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {
   weekly: 'Weekly',

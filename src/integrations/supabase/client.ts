@@ -10,6 +10,7 @@ if (env.isSupabaseConfigured) {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      flowType: 'pkce',
     },
   })
 }

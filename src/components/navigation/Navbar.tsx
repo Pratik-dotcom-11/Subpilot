@@ -10,7 +10,8 @@ import {
   User as UserIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Modal } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,21 +37,30 @@ interface NavbarProps {
 
 export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
   const { resolvedTheme, toggleTheme } = useTheme()
-  const { user, signOut } = useAuth()
+  const { user, signOut, isConfigured } = useAuth()
   const { notify } = useNotifications()
   const location = useLocation()
+  const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = useState(false)
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
 
   const activeNavItem = SIDEBAR_NAV_ITEMS.find((item) => item.path === location.pathname)
   const sectionLabel = activeNavItem ? NAV_SECTION_LABELS[activeNavItem.section] : 'Workspace'
 
-  const handleSignOut = async () => {
+  const handleConfirmSignOut = async () => {
+    setIsSigningOut(true)
     await signOut()
+    setIsSigningOut(false)
+    setLogoutModalOpen(false)
     notify({
       title: 'Signed out',
       description: 'Your Subpilot session has been closed.',
       variant: 'info',
     })
+    if (isConfigured) {
+      navigate(ROUTES.auth, { replace: true })
+    }
   }
 
   const displayEmail = user?.email ?? 'Local Workspace'
@@ -175,7 +185,7 @@ export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {user ? (
-                <DropdownMenuItem onClick={() => void handleSignOut()}>
+                <DropdownMenuItem onClick={() => setLogoutModalOpen(true)}>
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign out</span>
                 </DropdownMenuItem>
@@ -193,6 +203,39 @@ export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
       </header>
 
       <GlobalSearchModal open={searchOpen} onOpenChange={setSearchOpen} />
+
+      <Modal
+        open={logoutModalOpen}
+        onOpenChange={setLogoutModalOpen}
+        title="Sign out of Subpilot?"
+        description="Your synced subscriptions and preferences stay protected in Supabase until you sign back in."
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setLogoutModalOpen(false)}
+            >
+              Stay signed in
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              isLoading={isSigningOut}
+              onClick={() => void handleConfirmSignOut()}
+            >
+              Sign out
+            </Button>
+          </div>
+        }
+      >
+        <p className="font-ui text-xs text-muted-foreground">
+          Signed in as <span className="font-medium text-foreground">{displayEmail}</span>.
+        </p>
+      </Modal>
     </>
   )
 }
