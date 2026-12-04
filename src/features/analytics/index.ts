@@ -1,7 +1,16 @@
 export {
+  answerAdvisorQuery,
+  classifyHealthScore,
+  computeHealthEvaluation,
   computeSpendByCategory,
   computeSpendTrajectory,
   computeSubscriptionSummary,
   generateAdvisorRecommendations,
-  type AdvisorRecommendation,
+  getEvaluationBreakdown,
+} from './utils/intelligence'
+export type {
+  AdvisorAnswer,
+  AdvisorRecommendation,
+  EvaluationFactorBreakdown,
+  EvaluationFactorsInput,
 } from './utils/intelligence'

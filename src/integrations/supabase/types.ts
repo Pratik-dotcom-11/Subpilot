@@ -56,6 +56,8 @@ export interface Database {
           next_billing_date: string
           started_at: string | null
           canceled_at: string | null
+          archived_at: string | null
+          payment_method: string | null
           auto_renew: boolean
           reminder_days_before: number
           notes: string | null
@@ -76,6 +78,8 @@ export interface Database {
           next_billing_date: string
           started_at?: string | null
           canceled_at?: string | null
+          archived_at?: string | null
+          payment_method?: string | null
           auto_renew?: boolean
           reminder_days_before?: number
           notes?: string | null
@@ -96,6 +100,8 @@ export interface Database {
           next_billing_date?: string
           started_at?: string | null
           canceled_at?: string | null
+          archived_at?: string | null
+          payment_method?: string | null
           auto_renew?: boolean
           reminder_days_before?: number
           notes?: string | null
@@ -132,6 +138,234 @@ export interface Database {
           trigger_at?: string
           acknowledged_at?: string | null
           created_at?: string
+        }
+        Relationships: []
+      }
+      subscription_usage: {
+        Row: {
+          id: string
+          user_id: string
+          subscription_id: string
+          usage_frequency: 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'
+          importance: 'high' | 'medium' | 'low'
+          affordability: 'comfortable' | 'moderate' | 'tight'
+          last_used_at: string | null
+          estimated_value_rating: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          subscription_id: string
+          usage_frequency?: 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'
+          importance?: 'high' | 'medium' | 'low'
+          affordability?: 'comfortable' | 'moderate' | 'tight'
+          last_used_at?: string | null
+          estimated_value_rating?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          subscription_id?: string
+          usage_frequency?: 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'
+          importance?: 'high' | 'medium' | 'low'
+          affordability?: 'comfortable' | 'moderate' | 'tight'
+          last_used_at?: string | null
+          estimated_value_rating?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      subscription_health_scores: {
+        Row: {
+          id: string
+          user_id: string
+          subscription_id: string
+          score: number
+          rationale: string | null
+          computed_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          subscription_id: string
+          score: number
+          rationale?: string | null
+          computed_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          subscription_id?: string
+          score?: number
+          rationale?: string | null
+          computed_at?: string
+        }
+        Relationships: []
+      }
+      savings_scenarios: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          excluded_subscription_ids: string[]
+          projected_annual_savings_cents: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          excluded_subscription_ids?: string[]
+          projected_annual_savings_cents?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          name?: string
+          excluded_subscription_ids?: string[]
+          projected_annual_savings_cents?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      renewal_records: {
+        Row: {
+          id: string
+          user_id: string
+          subscription_id: string
+          billed_on: string
+          amount_cents: number
+          currency: string
+          status: 'scheduled' | 'paid' | 'skipped' | 'failed'
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          subscription_id: string
+          billed_on: string
+          amount_cents: number
+          currency?: string
+          status?: 'scheduled' | 'paid' | 'skipped' | 'failed'
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          subscription_id?: string
+          billed_on?: string
+          amount_cents?: number
+          currency?: string
+          status?: 'scheduled' | 'paid' | 'skipped' | 'failed'
+          created_at?: string
+        }
+        Relationships: []
+      }
+      price_history: {
+        Row: {
+          id: string
+          user_id: string
+          subscription_id: string
+          previous_amount_cents: number
+          new_amount_cents: number
+          currency: string
+          effective_on: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          subscription_id: string
+          previous_amount_cents: number
+          new_amount_cents: number
+          currency?: string
+          effective_on: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          subscription_id?: string
+          previous_amount_cents?: number
+          new_amount_cents?: number
+          currency?: string
+          effective_on?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          id: string
+          user_id: string
+          title: string
+          body: string | null
+          category: 'renewal' | 'price_change' | 'advisor' | 'system'
+          read_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          title: string
+          body?: string | null
+          category?: 'renewal' | 'price_change' | 'advisor' | 'system'
+          read_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          title?: string
+          body?: string | null
+          category?: 'renewal' | 'price_change' | 'advisor' | 'system'
+          read_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      user_preferences: {
+        Row: {
+          user_id: string
+          theme: 'dark' | 'light' | 'system'
+          default_currency: string
+          default_reminder_days: number
+          weekly_digest_enabled: boolean
+          date_format: string
+          renewal_reminders_enabled: boolean
+          trial_reminders_enabled: boolean
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          theme?: 'dark' | 'light' | 'system'
+          default_currency?: string
+          default_reminder_days?: number
+          weekly_digest_enabled?: boolean
+          date_format?: string
+          renewal_reminders_enabled?: boolean
+          trial_reminders_enabled?: boolean
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          theme?: 'dark' | 'light' | 'system'
+          default_currency?: string
+          default_reminder_days?: number
+          weekly_digest_enabled?: boolean
+          date_format?: string
+          renewal_reminders_enabled?: boolean
+          trial_reminders_enabled?: boolean
+          updated_at?: string
         }
         Relationships: []
       }

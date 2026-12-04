@@ -98,9 +98,9 @@ export function Sidebar({
                       title={isCollapsed ? item.label : undefined}
                       className={({ isActive }) =>
                         cn(
-                          'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150',
+                          'group font-heading relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150',
                           isActive
-                            ? 'text-foreground'
+                            ? 'font-semibold text-foreground'
                             : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                           isCollapsed && 'justify-center px-2',
                         )
@@ -113,7 +113,7 @@ export function Sidebar({
                               layoutId={isMobile ? 'sidebarActiveMobile' : 'sidebarActiveDesktop'}
                               transition={prefersReduced ? { duration: 0 } : SPRING_SNAPPY}
                               aria-hidden="true"
-                              className="absolute inset-0 rounded-lg bg-primary/12 shadow-[inset_0_0_0_1px_rgba(99,102,241,0.24)]"
+                              className="absolute inset-0 rounded-lg border border-primary/25 bg-primary/10"
                             />
                           )}
                           {isActive && !isCollapsed && (
@@ -131,8 +131,12 @@ export function Sidebar({
                             )}
                             aria-hidden="true"
                           />
-                          {!isCollapsed && (
+                          {!isCollapsed ? (
                             <span className="relative z-10 truncate">{item.label}</span>
+                          ) : (
+                            <span className="pointer-events-none fixed left-[74px] z-50 hidden rounded-md border border-border bg-popover px-2 py-1 text-xs font-medium text-popover-foreground shadow-md group-hover:block">
+                              {item.label}
+                            </span>
                           )}
                         </>
                       )}

@@ -5,10 +5,12 @@ import type {
   CreateSubscriptionInput,
   Subscription,
   SubscriptionCategory,
+  SubscriptionEvaluation,
   SubscriptionStatus,
   UpdateSubscriptionInput,
 } from '@/types'
 import { executeService, type ServiceResult } from './base'
+import { intelligenceService } from './intelligenceService'
 
 type SubscriptionRow = Database['public']['Tables']['subscriptions']['Row']
 
@@ -31,7 +33,10 @@ function writeLocalSubscriptions(items: readonly Subscription[]): void {
   window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items))
 }
 
-function mapRowToSubscription(row: SubscriptionRow): Subscription {
+function mapRowToSubscription(
+  row: SubscriptionRow,
+  evaluation?: SubscriptionEvaluation | null,
+): Subscription {
   return {
     id: row.id,
     userId: row.user_id,
@@ -45,10 +50,13 @@ function mapRowToSubscription(row: SubscriptionRow): Subscription {
     nextBillingDate: row.next_billing_date,
     startedAt: row.started_at,
     canceledAt: row.canceled_at,
+    archivedAt: row.archived_at ?? null,
+    paymentMethod: row.payment_method ?? null,
     autoRenew: row.auto_renew,
     reminderDaysBefore: row.reminder_days_before,
     notes: row.notes,
     websiteUrl: row.website_url,
+    evaluation: evaluation ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -57,24 +65,37 @@ function mapRowToSubscription(row: SubscriptionRow): Subscription {
 export const subscriptionService = {
   async list(userId: string | null): Promise<ServiceResult<Subscription[]>> {
     if (!supabase) {
-      const local = readLocalSubscriptions().sort((a, b) =>
-        a.nextBillingDate.localeCompare(b.nextBillingDate),
-      )
+      const evaluations = await intelligenceService.listEvaluationsMap(null)
+      const local = readLocalSubscriptions()
+        .map((sub) => ({
+          ...sub,
+          archivedAt: sub.archivedAt ?? null,
+          paymentMethod: sub.paymentMethod ?? null,
+          evaluation: evaluations[sub.id] ?? sub.evaluation ?? null,
+        }))
+        .sort((a, b) => a.nextBillingDate.localeCompare(b.nextBillingDate))
       return { data: local, error: null }
     }
+
     if (!userId) {
       return { data: [], error: null }
     }
+
     return executeService(async () => {
       const client = requireSupabaseClient()
-      const { data, error } = await client
-        .from('subscriptions')
-        .select('*')
-        .eq('user_id', userId)
-        .order('next_billing_date', { ascending: true })
+      const [subsRes, evaluations] = await Promise.all([
+        client
+          .from('subscriptions')
+          .select('*')
+          .eq('user_id', userId)
+          .order('next_billing_date', { ascending: true }),
+        intelligenceService.listEvaluationsMap(userId),
+      ])
 
-      if (error) throw error
-      return (data ?? []).map(mapRowToSubscription)
+      if (subsRes.error) throw subsRes.error
+      return (subsRes.data ?? []).map((row) =>
+        mapRowToSubscription(row, evaluations[row.id] ?? null),
+      )
     }, 'Failed to load subscriptions.')
   },
 
@@ -85,11 +106,19 @@ export const subscriptionService = {
     if (!supabase) {
       return executeService(async () => {
         const now = new Date().toISOString()
+        const id =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `local-${Date.now()}`
+
+        let savedEval: SubscriptionEvaluation | null = null
+        if (input.evaluation) {
+          const evalRes = await intelligenceService.saveEvaluation(null, id, input.evaluation)
+          savedEval = evalRes.data
+        }
+
         const created: Subscription = {
-          id:
-            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-              ? crypto.randomUUID()
-              : `local-${Date.now()}`,
+          id,
           userId: 'local-workspace',
           name: input.name.trim(),
           vendor: input.vendor?.trim() || null,
@@ -99,12 +128,15 @@ export const subscriptionService = {
           billingCycle: input.billingCycle,
           status: input.status ?? 'active',
           nextBillingDate: input.nextBillingDate,
-          startedAt: now.slice(0, 10),
+          startedAt: input.startedAt || now.slice(0, 10),
           canceledAt: null,
+          archivedAt: null,
+          paymentMethod: input.paymentMethod?.trim() || null,
           autoRenew: input.autoRenew ?? true,
           reminderDaysBefore: input.reminderDaysBefore ?? 3,
           notes: input.notes?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
+          evaluation: savedEval,
           createdAt: now,
           updatedAt: now,
         }
@@ -135,6 +167,8 @@ export const subscriptionService = {
           billing_cycle: input.billingCycle,
           status: input.status ?? 'active',
           next_billing_date: input.nextBillingDate,
+          started_at: input.startedAt || new Date().toISOString().slice(0, 10),
+          payment_method: input.paymentMethod?.trim() ?? null,
           auto_renew: input.autoRenew ?? true,
           reminder_days_before: input.reminderDaysBefore ?? 3,
           notes: input.notes?.trim() ?? null,
@@ -144,13 +178,21 @@ export const subscriptionService = {
         .single()
 
       if (error) throw error
-      return mapRowToSubscription(data)
+
+      let savedEval: SubscriptionEvaluation | null = null
+      if (input.evaluation) {
+        const evalRes = await intelligenceService.saveEvaluation(userId, data.id, input.evaluation)
+        savedEval = evalRes.data
+      }
+
+      return mapRowToSubscription(data, savedEval)
     }, 'Failed to create subscription.')
   },
 
   async update(
     subscriptionId: string,
     input: UpdateSubscriptionInput,
+    previousSubscription?: Subscription,
   ): Promise<ServiceResult<Subscription>> {
     if (!supabase) {
       return executeService(async () => {
@@ -159,6 +201,24 @@ export const subscriptionService = {
         if (!target) {
           throw { code: 'NOT_FOUND', message: 'Subscription not found.' }
         }
+
+        if (input.amountCents !== undefined && input.amountCents !== target.amountCents) {
+          await intelligenceService.recordPriceChange(null, {
+            subscriptionId,
+            subscriptionName: input.name ?? target.name,
+            previousAmountCents: target.amountCents,
+            newAmountCents: input.amountCents,
+            currency: input.currency ?? target.currency,
+            effectiveOn: new Date().toISOString().slice(0, 10),
+          })
+        }
+
+        let savedEval = target.evaluation ?? null
+        if (input.evaluation) {
+          const evalRes = await intelligenceService.saveEvaluation(null, subscriptionId, input.evaluation)
+          savedEval = evalRes.data
+        }
+
         const updated: Subscription = {
           ...target,
           ...(input.name !== undefined ? { name: input.name.trim() } : {}),
@@ -176,6 +236,12 @@ export const subscriptionService = {
           ...(input.nextBillingDate !== undefined
             ? { nextBillingDate: input.nextBillingDate }
             : {}),
+          ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
+          ...(input.archivedAt !== undefined ? { archivedAt: input.archivedAt } : {}),
+          ...(input.canceledAt !== undefined ? { canceledAt: input.canceledAt } : {}),
+          ...(input.paymentMethod !== undefined
+            ? { paymentMethod: input.paymentMethod?.trim() || null }
+            : {}),
           ...(input.autoRenew !== undefined ? { autoRenew: input.autoRenew } : {}),
           ...(input.reminderDaysBefore !== undefined
             ? { reminderDaysBefore: input.reminderDaysBefore }
@@ -184,8 +250,10 @@ export const subscriptionService = {
           ...(input.websiteUrl !== undefined
             ? { websiteUrl: input.websiteUrl?.trim() || null }
             : {}),
+          evaluation: savedEval,
           updatedAt: new Date().toISOString(),
         }
+
         writeLocalSubscriptions(
           existing.map((item) => (item.id === subscriptionId ? updated : item)),
         )
@@ -195,6 +263,7 @@ export const subscriptionService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
+
       const { data, error } = await client
         .from('subscriptions')
         .update({
@@ -204,9 +273,20 @@ export const subscriptionService = {
           ...(input.amountCents !== undefined ? { amount_cents: input.amountCents } : {}),
           ...(input.currency !== undefined ? { currency: input.currency } : {}),
           ...(input.billingCycle !== undefined ? { billing_cycle: input.billingCycle } : {}),
-          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.status !== undefined
+            ? {
+                status: input.status,
+                canceled_at: input.status === 'canceled' ? new Date().toISOString() : null,
+              }
+            : {}),
           ...(input.nextBillingDate !== undefined
             ? { next_billing_date: input.nextBillingDate }
+            : {}),
+          ...(input.startedAt !== undefined ? { started_at: input.startedAt } : {}),
+          ...(input.archivedAt !== undefined ? { archived_at: input.archivedAt } : {}),
+          ...(input.canceledAt !== undefined ? { canceled_at: input.canceledAt } : {}),
+          ...(input.paymentMethod !== undefined
+            ? { payment_method: input.paymentMethod?.trim() ?? null }
             : {}),
           ...(input.autoRenew !== undefined ? { auto_renew: input.autoRenew } : {}),
           ...(input.reminderDaysBefore !== undefined
@@ -222,7 +302,33 @@ export const subscriptionService = {
         .single()
 
       if (error) throw error
-      return mapRowToSubscription(data)
+
+      if (
+        previousSubscription &&
+        input.amountCents !== undefined &&
+        input.amountCents !== previousSubscription.amountCents
+      ) {
+        await intelligenceService.recordPriceChange(data.user_id, {
+          subscriptionId,
+          subscriptionName: data.name,
+          previousAmountCents: previousSubscription.amountCents,
+          newAmountCents: input.amountCents,
+          currency: data.currency,
+          effectiveOn: new Date().toISOString().slice(0, 10),
+        })
+      }
+
+      let savedEval: SubscriptionEvaluation | null = previousSubscription?.evaluation ?? null
+      if (input.evaluation) {
+        const evalRes = await intelligenceService.saveEvaluation(
+          data.user_id,
+          subscriptionId,
+          input.evaluation,
+        )
+        savedEval = evalRes.data
+      }
+
+      return mapRowToSubscription(data, savedEval)
     }, 'Failed to update subscription.')
   },
 

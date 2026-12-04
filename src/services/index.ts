@@ -1,3 +1,6 @@
 export { authService } from './authService'
-export { executeService, type ServiceResult } from './base'
+export type { SignInCredentials, SignUpCredentials } from './authService'
+export { executeService } from './base'
+export type { ServiceResult } from './base'
+export { intelligenceService } from './intelligenceService'
 export { subscriptionService } from './subscriptionService'

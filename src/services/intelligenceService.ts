@@ -1,0 +1,473 @@
+import { requireSupabaseClient, supabase } from '@/integrations/supabase'
+import { computeHealthEvaluation, type EvaluationFactorsInput } from '@/features/analytics'
+import { DEFAULT_CURRENCY } from '@/lib/constants'
+import type {
+  AffordabilityLevel,
+  DateFormatOption,
+  ImportanceLevel,
+  PriceHistoryEntry,
+  SavingsScenario,
+  SubscriptionEvaluation,
+  UsageFrequency,
+  UserNotificationRecord,
+  WorkspacePreferences,
+} from '@/types'
+import { executeService, type ServiceResult } from './base'
+
+const STORAGE_KEYS = {
+  evaluations: 'subpilot.local.evaluations',
+  priceHistory: 'subpilot.local.price_history',
+  scenarios: 'subpilot.local.scenarios',
+  notifications: 'subpilot.local.notifications',
+  preferences: 'subpilot.local.preferences',
+} as const
+
+function readLocalJson<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = window.localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function writeLocalJson<T>(key: string, value: T): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem(key, JSON.stringify(value))
+}
+
+export const intelligenceService = {
+  async listEvaluationsMap(
+    userId: string | null,
+  ): Promise<Record<string, SubscriptionEvaluation>> {
+    if (!supabase) {
+      return readLocalJson<Record<string, SubscriptionEvaluation>>(STORAGE_KEYS.evaluations, {})
+    }
+    if (!userId) return {}
+
+    const client = requireSupabaseClient()
+    const [usageRes, scoresRes] = await Promise.all([
+      client.from('subscription_usage').select('*').eq('user_id', userId),
+      client
+        .from('subscription_health_scores')
+        .select('*')
+        .eq('user_id', userId)
+        .order('computed_at', { ascending: false }),
+    ])
+
+    const latestScoreBySub = new Map<string, { score: number; rationale: string | null; computedAt: string }>()
+    for (const row of scoresRes.data ?? []) {
+      if (!latestScoreBySub.has(row.subscription_id)) {
+        latestScoreBySub.set(row.subscription_id, {
+          score: row.score,
+          rationale: row.rationale,
+          computedAt: row.computed_at,
+        })
+      }
+    }
+
+    const result: Record<string, SubscriptionEvaluation> = {}
+    for (const usage of usageRes.data ?? []) {
+      const computed = computeHealthEvaluation({
+        usageFrequency: (usage.usage_frequency as UsageFrequency) || 'weekly',
+        importance: (usage.importance as ImportanceLevel) || 'medium',
+        satisfaction: usage.estimated_value_rating ?? 4,
+        affordability: (usage.affordability as AffordabilityLevel) || 'comfortable',
+      })
+      const stored = latestScoreBySub.get(usage.subscription_id)
+      result[usage.subscription_id] = {
+        ...computed,
+        score: stored?.score ?? computed.score,
+        rationale: stored?.rationale ?? computed.rationale,
+        updatedAt: stored?.computedAt ?? usage.updated_at,
+      }
+    }
+
+    return result
+  },
+
+  async saveEvaluation(
+    userId: string | null,
+    subscriptionId: string,
+    factors: EvaluationFactorsInput,
+  ): Promise<ServiceResult<SubscriptionEvaluation>> {
+    const evaluated = computeHealthEvaluation(factors)
+
+    if (!supabase) {
+      return executeService(async () => {
+        const current = readLocalJson<Record<string, SubscriptionEvaluation>>(
+          STORAGE_KEYS.evaluations,
+          {},
+        )
+        current[subscriptionId] = evaluated
+        writeLocalJson(STORAGE_KEYS.evaluations, current)
+        return evaluated
+      }, 'Failed to save subscription evaluation locally.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to save evaluations.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+
+      const { data: existingUsage } = await client
+        .from('subscription_usage')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('subscription_id', subscriptionId)
+        .maybeSingle()
+
+      if (existingUsage?.id) {
+        const { error } = await client
+          .from('subscription_usage')
+          .update({
+            usage_frequency: factors.usageFrequency,
+            importance: factors.importance,
+            affordability: factors.affordability,
+            estimated_value_rating: evaluated.satisfaction,
+          })
+          .eq('id', existingUsage.id)
+        if (error) throw error
+      } else {
+        const { error } = await client.from('subscription_usage').insert({
+          user_id: userId,
+          subscription_id: subscriptionId,
+          usage_frequency: factors.usageFrequency,
+          importance: factors.importance,
+          affordability: factors.affordability,
+          estimated_value_rating: evaluated.satisfaction,
+        })
+        if (error) throw error
+      }
+
+      const { error: scoreError } = await client.from('subscription_health_scores').insert({
+        user_id: userId,
+        subscription_id: subscriptionId,
+        score: evaluated.score,
+        rationale: evaluated.rationale,
+      })
+      if (scoreError) throw scoreError
+
+      return evaluated
+    }, 'Failed to save subscription evaluation.')
+  },
+
+  async recordPriceChange(
+    userId: string | null,
+    entry: Omit<PriceHistoryEntry, 'id' | 'createdAt'>,
+  ): Promise<void> {
+    if (entry.previousAmountCents === entry.newAmountCents) return
+
+    if (!supabase) {
+      const list = readLocalJson<PriceHistoryEntry[]>(STORAGE_KEYS.priceHistory, [])
+      const next: PriceHistoryEntry = {
+        ...entry,
+        id: `ph-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+      }
+      writeLocalJson(STORAGE_KEYS.priceHistory, [next, ...list])
+      return
+    }
+
+    if (!userId) return
+    const client = requireSupabaseClient()
+    await client.from('price_history').insert({
+      user_id: userId,
+      subscription_id: entry.subscriptionId,
+      previous_amount_cents: entry.previousAmountCents,
+      new_amount_cents: entry.newAmountCents,
+      currency: entry.currency,
+      effective_on: entry.effectiveOn,
+    })
+  },
+
+  async listPriceHistory(
+    userId: string | null,
+    subNameMap: ReadonlyMap<string, string>,
+  ): Promise<ServiceResult<PriceHistoryEntry[]>> {
+    if (!supabase) {
+      const local = readLocalJson<PriceHistoryEntry[]>(STORAGE_KEYS.priceHistory, [])
+      return {
+        data: local.map((item) => ({
+          ...item,
+          subscriptionName: subNameMap.get(item.subscriptionId) ?? item.subscriptionName,
+        })),
+        error: null,
+      }
+    }
+
+    if (!userId) return { data: [], error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('price_history')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(20)
+
+      if (error) throw error
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        subscriptionId: row.subscription_id,
+        subscriptionName: subNameMap.get(row.subscription_id) ?? 'Subscription',
+        previousAmountCents: row.previous_amount_cents,
+        newAmountCents: row.new_amount_cents,
+        currency: row.currency,
+        effectiveOn: row.effective_on,
+        createdAt: row.created_at,
+      }))
+    }, 'Failed to load price history.')
+  },
+
+  async listScenarios(userId: string | null): Promise<ServiceResult<SavingsScenario[]>> {
+    if (!supabase) {
+      return {
+        data: readLocalJson<SavingsScenario[]>(STORAGE_KEYS.scenarios, []),
+        error: null,
+      }
+    }
+    if (!userId) return { data: [], error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('savings_scenarios')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(10)
+
+      if (error) throw error
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        name: row.name,
+        excludedSubscriptionIds: row.excluded_subscription_ids,
+        projectedAnnualSavingsCents: row.projected_annual_savings_cents,
+        createdAt: row.created_at,
+      }))
+    }, 'Failed to load saved scenarios.')
+  },
+
+  async saveScenario(
+    userId: string | null,
+    input: {
+      name: string
+      excludedSubscriptionIds: string[]
+      projectedAnnualSavingsCents: number
+    },
+  ): Promise<ServiceResult<SavingsScenario>> {
+    if (!supabase) {
+      return executeService(async () => {
+        const created: SavingsScenario = {
+          id: `sc-${Date.now()}`,
+          name: input.name.trim(),
+          excludedSubscriptionIds: input.excludedSubscriptionIds,
+          projectedAnnualSavingsCents: input.projectedAnnualSavingsCents,
+          createdAt: new Date().toISOString(),
+        }
+        const existing = readLocalJson<SavingsScenario[]>(STORAGE_KEYS.scenarios, [])
+        writeLocalJson(STORAGE_KEYS.scenarios, [created, ...existing].slice(0, 10))
+        return created
+      }, 'Failed to save simulation scenario locally.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to save scenarios.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('savings_scenarios')
+        .insert({
+          user_id: userId,
+          name: input.name.trim(),
+          excluded_subscription_ids: input.excludedSubscriptionIds,
+          projected_annual_savings_cents: Math.max(0, input.projectedAnnualSavingsCents),
+        })
+        .select('*')
+        .single()
+
+      if (error) throw error
+      return {
+        id: data.id,
+        name: data.name,
+        excludedSubscriptionIds: data.excluded_subscription_ids,
+        projectedAnnualSavingsCents: data.projected_annual_savings_cents,
+        createdAt: data.created_at,
+      }
+    }, 'Failed to save simulation scenario.')
+  },
+
+  async listNotifications(userId: string | null): Promise<ServiceResult<UserNotificationRecord[]>> {
+    if (!supabase) {
+      return {
+        data: readLocalJson<UserNotificationRecord[]>(STORAGE_KEYS.notifications, []),
+        error: null,
+      }
+    }
+    if (!userId) return { data: [], error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('notifications')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(20)
+
+      if (error) throw error
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        title: row.title,
+        body: row.body,
+        category: row.category,
+        readAt: row.read_at,
+        createdAt: row.created_at,
+        source: 'database',
+      }))
+    }, 'Failed to load notifications.')
+  },
+
+  async markNotificationRead(userId: string | null, notificationId: string): Promise<void> {
+    const readAt = new Date().toISOString()
+    if (!supabase) {
+      const list = readLocalJson<UserNotificationRecord[]>(STORAGE_KEYS.notifications, [])
+      writeLocalJson(
+        STORAGE_KEYS.notifications,
+        list.map((n) => (n.id === notificationId ? { ...n, readAt } : n)),
+      )
+      return
+    }
+    if (!userId) return
+    const client = requireSupabaseClient()
+    await client
+      .from('notifications')
+      .update({ read_at: readAt })
+      .eq('id', notificationId)
+      .eq('user_id', userId)
+  },
+
+  async markAllNotificationsRead(userId: string | null): Promise<void> {
+    const readAt = new Date().toISOString()
+    if (!supabase) {
+      const list = readLocalJson<UserNotificationRecord[]>(STORAGE_KEYS.notifications, [])
+      writeLocalJson(
+        STORAGE_KEYS.notifications,
+        list.map((n) => ({ ...n, readAt: n.readAt ?? readAt })),
+      )
+      return
+    }
+    if (!userId) return
+    const client = requireSupabaseClient()
+    await client
+      .from('notifications')
+      .update({ read_at: readAt })
+      .eq('user_id', userId)
+      .is('read_at', null)
+  },
+
+  async getPreferences(
+    userId: string | null,
+    email = '',
+  ): Promise<ServiceResult<WorkspacePreferences>> {
+    const defaults: WorkspacePreferences = {
+      fullName: '',
+      email,
+      defaultCurrency: DEFAULT_CURRENCY,
+      monthlyBudgetCents: null,
+      dateFormat: 'MMM d, yyyy',
+      defaultReminderDays: 3,
+      renewalRemindersEnabled: true,
+      trialRemindersEnabled: true,
+      weeklyDigestEnabled: true,
+    }
+
+    if (!supabase) {
+      const stored = readLocalJson<Partial<WorkspacePreferences>>(STORAGE_KEYS.preferences, {})
+      return { data: { ...defaults, ...stored, email: email || stored.email || '' }, error: null }
+    }
+
+    if (!userId) return { data: defaults, error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const [profileRes, prefRes] = await Promise.all([
+        client.from('profiles').select('*').eq('id', userId).maybeSingle(),
+        client.from('user_preferences').select('*').eq('user_id', userId).maybeSingle(),
+      ])
+
+      return {
+        fullName: profileRes.data?.full_name ?? '',
+        email: profileRes.data?.email ?? email,
+        defaultCurrency:
+          prefRes.data?.default_currency ?? profileRes.data?.default_currency ?? DEFAULT_CURRENCY,
+        monthlyBudgetCents: profileRes.data?.monthly_budget_cents ?? null,
+        dateFormat: (prefRes.data?.date_format as DateFormatOption) ?? 'MMM d, yyyy',
+        defaultReminderDays: prefRes.data?.default_reminder_days ?? 3,
+        renewalRemindersEnabled: prefRes.data?.renewal_reminders_enabled ?? true,
+        trialRemindersEnabled: prefRes.data?.trial_reminders_enabled ?? true,
+        weeklyDigestEnabled: prefRes.data?.weekly_digest_enabled ?? true,
+      }
+    }, 'Failed to load workspace preferences.')
+  },
+
+  async savePreferences(
+    userId: string | null,
+    prefs: WorkspacePreferences,
+    themeMode: 'light' | 'dark' | 'system',
+  ): Promise<ServiceResult<WorkspacePreferences>> {
+    if (!supabase) {
+      return executeService(async () => {
+        writeLocalJson(STORAGE_KEYS.preferences, prefs)
+        return prefs
+      }, 'Failed to save preferences locally.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to save preferences.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const [profileRes, prefRes] = await Promise.all([
+        client.from('profiles').upsert({
+          id: userId,
+          email: prefs.email || 'user@subpilot.app',
+          full_name: prefs.fullName.trim() || null,
+          default_currency: prefs.defaultCurrency,
+          monthly_budget_cents: prefs.monthlyBudgetCents,
+        }),
+        client.from('user_preferences').upsert({
+          user_id: userId,
+          theme: themeMode,
+          default_currency: prefs.defaultCurrency,
+          default_reminder_days: prefs.defaultReminderDays,
+          date_format: prefs.dateFormat,
+          renewal_reminders_enabled: prefs.renewalRemindersEnabled,
+          trial_reminders_enabled: prefs.trialRemindersEnabled,
+          weekly_digest_enabled: prefs.weeklyDigestEnabled,
+        }),
+      ])
+
+      if (profileRes.error) throw profileRes.error
+      if (prefRes.error) throw prefRes.error
+      return prefs
+    }, 'Failed to save preferences.')
+  },
+}

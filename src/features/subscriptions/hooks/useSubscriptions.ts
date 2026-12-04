@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { EvaluationFactorsInput } from '@/features/analytics'
 import { useAuth } from '@/hooks/useAuth'
+import { intelligenceService } from '@/services/intelligenceService'
 import { subscriptionService } from '@/services/subscriptionService'
 import type {
   AppErrorShape,
   CreateSubscriptionInput,
+  PriceHistoryEntry,
   Subscription,
   UpdateSubscriptionInput,
 } from '@/types'
@@ -11,14 +14,31 @@ import type {
 export function useSubscriptions() {
   const { user, isConfigured } = useAuth()
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
+  const [priceHistory, setPriceHistory] = useState<PriceHistoryEntry[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<AppErrorShape | null>(null)
 
   const canAccessWorkspace = !isConfigured || Boolean(user)
 
+  const loadWorkspaceData = useCallback(async () => {
+    const result = await subscriptionService.list(user?.id ?? null)
+    if (result.error) {
+      return { subs: null, history: null, err: result.error }
+    }
+    const list = result.data ?? []
+    const nameMap = new Map(list.map((s) => [s.id, s.name]))
+    const historyRes = await intelligenceService.listPriceHistory(user?.id ?? null, nameMap)
+    return {
+      subs: list,
+      history: historyRes.data ?? [],
+      err: null,
+    }
+  }, [user?.id])
+
   const refresh = useCallback(async () => {
     if (!canAccessWorkspace) {
       setSubscriptions([])
+      setPriceHistory([])
       setError(null)
       setIsLoading(false)
       return
@@ -26,15 +46,16 @@ export function useSubscriptions() {
 
     setIsLoading(true)
     setError(null)
-    const result = await subscriptionService.list(user?.id ?? null)
+    const { subs, history, err } = await loadWorkspaceData()
     setIsLoading(false)
 
-    if (result.error) {
-      setError(result.error)
+    if (err) {
+      setError(err)
       return
     }
-    setSubscriptions(result.data ?? [])
-  }, [canAccessWorkspace, user?.id])
+    setSubscriptions(subs ?? [])
+    setPriceHistory(history ?? [])
+  }, [canAccessWorkspace, loadWorkspaceData])
 
   useEffect(() => {
     if (!canAccessWorkspace) {
@@ -42,12 +63,13 @@ export function useSubscriptions() {
     }
 
     let isMounted = true
-    void subscriptionService.list(user?.id ?? null).then((result) => {
+    void loadWorkspaceData().then(({ subs, history, err }) => {
       if (!isMounted) return
-      if (result.error) {
-        setError(result.error)
+      if (err) {
+        setError(err)
       } else {
-        setSubscriptions(result.data ?? [])
+        setSubscriptions(subs ?? [])
+        setPriceHistory(history ?? [])
       }
       setIsLoading(false)
     })
@@ -55,7 +77,7 @@ export function useSubscriptions() {
     return () => {
       isMounted = false
     }
-  }, [canAccessWorkspace, user?.id])
+  }, [canAccessWorkspace, loadWorkspaceData])
 
   const createSubscription = useCallback(
     async (input: CreateSubscriptionInput) => {
@@ -74,17 +96,42 @@ export function useSubscriptions() {
 
   const updateSubscription = useCallback(
     async (id: string, input: UpdateSubscriptionInput) => {
-      const result = await subscriptionService.update(id, input)
+      const previous = subscriptions.find((s) => s.id === id)
+      const result = await subscriptionService.update(id, input, previous)
+      if (!result.error && result.data) {
+        setSubscriptions((prev) => {
+          const updated = prev
+            .map((item) => (item.id === id ? result.data! : item))
+            .sort((a, b) => a.nextBillingDate.localeCompare(b.nextBillingDate))
+          const nameMap = new Map(updated.map((s) => [s.id, s.name]))
+          void intelligenceService.listPriceHistory(user?.id ?? null, nameMap).then((res) => {
+            if (!res.error) setPriceHistory(res.data ?? [])
+          })
+          return updated
+        })
+      }
+      return result
+    },
+    [subscriptions, user?.id],
+  )
+
+  const saveEvaluation = useCallback(
+    async (subscriptionId: string, factors: EvaluationFactorsInput) => {
+      const result = await intelligenceService.saveEvaluation(
+        user?.id ?? null,
+        subscriptionId,
+        factors,
+      )
       if (!result.error && result.data) {
         setSubscriptions((prev) =>
-          prev
-            .map((item) => (item.id === id ? result.data! : item))
-            .sort((a, b) => a.nextBillingDate.localeCompare(b.nextBillingDate)),
+          prev.map((item) =>
+            item.id === subscriptionId ? { ...item, evaluation: result.data } : item,
+          ),
         )
       }
       return result
     },
-    [],
+    [user?.id],
   )
 
   const deleteSubscription = useCallback(async (id: string) => {
@@ -95,14 +142,28 @@ export function useSubscriptions() {
     return result
   }, [])
 
+  const unarchivedSubscriptions = useMemo(
+    () => subscriptions.filter((sub) => !sub.archivedAt),
+    [subscriptions],
+  )
+
+  const archivedSubscriptions = useMemo(
+    () => subscriptions.filter((sub) => Boolean(sub.archivedAt)),
+    [subscriptions],
+  )
+
   return {
-    subscriptions: canAccessWorkspace ? subscriptions : [],
+    subscriptions: canAccessWorkspace ? unarchivedSubscriptions : [],
+    allSubscriptions: canAccessWorkspace ? subscriptions : [],
+    archivedSubscriptions: canAccessWorkspace ? archivedSubscriptions : [],
+    priceHistory: canAccessWorkspace ? priceHistory : [],
     isLoading,
     error: canAccessWorkspace ? error : null,
     isLocalMode: !isConfigured,
     refresh,
     createSubscription,
     updateSubscription,
+    saveEvaluation,
     deleteSubscription,
   }
 }

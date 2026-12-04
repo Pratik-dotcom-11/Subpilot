@@ -1,9 +1,10 @@
-import { ArrowRight, CreditCard, Moon, Search, Sun } from 'lucide-react'
+import { ArrowRight, CreditCard, Moon, Plus, Search, Sun } from 'lucide-react'
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useSubscriptions } from '@/features/subscriptions'
 import { useTheme } from '@/hooks/useTheme'
+import { ROUTES, SUBSCRIPTION_CATEGORY_LABELS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { formatCurrencyFromCents } from '@/utils/currency'
 import { SIDEBAR_NAV_ITEMS } from './navigation-config'
@@ -13,6 +14,7 @@ interface CommandEntry {
   group: 'Pages' | 'Subscriptions' | 'Actions'
   label: string
   subtitle?: string
+  keywords?: string
   shortcut?: string
   icon: typeof Search
   onSelect: () => void
@@ -52,7 +54,7 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
       id: `nav-${item.id}`,
       group: 'Pages',
       label: item.label,
-      subtitle: `Navigate to ${item.label}`,
+      subtitle: `Go to ${item.label}`,
       shortcut: item.shortcut,
       icon: item.icon,
       onSelect: closeAndRun(() => navigate(item.path)),
@@ -62,12 +64,23 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
       id: `sub-${sub.id}`,
       group: 'Subscriptions',
       label: sub.name,
-      subtitle: `${formatCurrencyFromCents(sub.amountCents, sub.currency)} · ${sub.billingCycle}`,
+      subtitle: `${formatCurrencyFromCents(sub.amountCents, sub.currency)} · ${sub.billingCycle} · ${SUBSCRIPTION_CATEGORY_LABELS[sub.category]}`,
+      keywords: [sub.vendor ?? '', sub.status, sub.paymentMethod ?? ''].join(' '),
       icon: CreditCard,
-      onSelect: closeAndRun(() => navigate('/subscriptions')),
+      onSelect: closeAndRun(() =>
+        navigate(`${ROUTES.subscriptions}?q=${encodeURIComponent(sub.name)}`),
+      ),
     }))
 
     const actionEntries: CommandEntry[] = [
+      {
+        id: 'action-add-sub',
+        group: 'Actions',
+        label: 'Add Subscription',
+        subtitle: 'Open subscription manager to add a new recurring service',
+        icon: Plus,
+        onSelect: closeAndRun(() => navigate(`${ROUTES.subscriptions}?new=1`)),
+      },
       {
         id: 'action-theme',
         group: 'Actions',
@@ -78,7 +91,7 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
       },
     ]
 
-    return [...subEntries, ...navEntries, ...actionEntries]
+    return [...subEntries, ...actionEntries, ...navEntries]
   }, [navigate, onOpenChange, resolvedTheme, subscriptions, toggleTheme])
 
   const filteredEntries = useMemo(() => {
@@ -88,6 +101,7 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
       (entry) =>
         entry.label.toLowerCase().includes(normalized) ||
         (entry.subtitle?.toLowerCase().includes(normalized) ?? false) ||
+        (entry.keywords?.toLowerCase().includes(normalized) ?? false) ||
         entry.group.toLowerCase().includes(normalized),
     )
   }, [entries, query])
@@ -131,7 +145,7 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
         </DialogDescription>
 
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Search className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           <input
             type="text"
             autoFocus
@@ -141,9 +155,9 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
               setActiveIndex(0)
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Search pages, subscriptions, or commands..."
+            placeholder="Search subscriptions, vendors, pages, or commands..."
             aria-label="Global command search"
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="font-ui w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
             ESC
@@ -153,7 +167,7 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
         <div className="max-h-80 overflow-y-auto p-2" role="listbox" aria-label="Search results">
           {filteredEntries.length === 0 ? (
             <div className="py-10 text-center text-xs text-muted-foreground">
-              No matching pages or commands found for &ldquo;{query}&rdquo;.
+              No matching pages or subscriptions found for &ldquo;{query}&rdquo;.
             </div>
           ) : (
             filteredEntries.map((entry, idx) => {
@@ -170,7 +184,7 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
                   className={cn(
                     'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors',
                     isSelected
-                      ? 'bg-primary/12 text-foreground'
+                      ? 'bg-primary/10 text-foreground'
                       : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
                   )}
                 >
@@ -186,9 +200,11 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-foreground">{entry.label}</p>
+                      <p className="font-heading truncate text-xs font-semibold text-foreground">
+                        {entry.label}
+                      </p>
                       {entry.subtitle && (
-                        <p className="truncate text-[11px] text-muted-foreground">
+                        <p className="font-ui truncate text-[11px] text-muted-foreground">
                           {entry.subtitle}
                         </p>
                       )}

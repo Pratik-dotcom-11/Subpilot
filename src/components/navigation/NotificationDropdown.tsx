@@ -1,6 +1,7 @@
-import { Bell, CalendarDays, CheckCheck, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { Bell, CalendarDays, CheckCheck, Clock, Sparkles, TrendingUp } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,14 +11,116 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useSubscriptions } from '@/features/subscriptions'
+import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { ROUTES } from '@/lib/constants'
+import { cn } from '@/lib/utils'
+import { intelligenceService } from '@/services'
+import type { UserNotificationRecord } from '@/types'
+import { formatCurrencyFromCents } from '@/utils/currency'
+import { daysUntilDate, formatShortDate } from '@/utils/date'
 
 export function NotificationDropdown() {
-  const { notifications, clearAll } = useNotifications()
-  const [hasUnread, setHasUnread] = useState(false)
+  const { user } = useAuth()
+  const { subscriptions } = useSubscriptions()
+  const { notifications: sessionToasts, clearAll } = useNotifications()
+  const [storedRecords, setStoredRecords] = useState<UserNotificationRecord[]>([])
+  const [dismissedDerivedTimestamps, setDismissedDerivedTimestamps] = useState<
+    Record<string, string>
+  >({})
 
-  const unreadCount = notifications.length + (hasUnread ? 1 : 0)
+  useEffect(() => {
+    let active = true
+    void intelligenceService.listNotifications(user?.id ?? null).then((res) => {
+      if (active && !res.error && res.data) {
+        setStoredRecords(res.data)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [user?.id])
+
+  const derivedAlerts = useMemo<UserNotificationRecord[]>(() => {
+    const alerts: UserNotificationRecord[] = []
+    for (const sub of subscriptions) {
+      if (sub.archivedAt || (sub.status !== 'active' && sub.status !== 'trial')) continue
+      const days = daysUntilDate(sub.nextBillingDate)
+      if (days === null || days < 0) continue
+
+      const lead = Math.max(sub.reminderDaysBefore, 5)
+      if (sub.status === 'trial' && days <= Math.max(lead, 7)) {
+        const id = `derived-trial-${sub.id}`
+        alerts.push({
+          id,
+          title: `Trial expiring: ${sub.name}`,
+          body:
+            days === 0
+              ? `Trial ends today (${formatCurrencyFromCents(sub.amountCents, sub.currency)}).`
+              : `Trial ends in ${days}d on ${formatShortDate(sub.nextBillingDate)}.`,
+          category: 'renewal',
+          readAt: dismissedDerivedTimestamps[id] ?? null,
+          createdAt: sub.updatedAt,
+          source: 'derived',
+        })
+      } else if (sub.status === 'active' && days <= lead) {
+        const id = `derived-renewal-${sub.id}`
+        alerts.push({
+          id,
+          title: `Upcoming renewal: ${sub.name}`,
+          body:
+            days === 0
+              ? `Due today · ${formatCurrencyFromCents(sub.amountCents, sub.currency)}`
+              : `Due in ${days}d on ${formatShortDate(sub.nextBillingDate)} · ${formatCurrencyFromCents(sub.amountCents, sub.currency)}`,
+          category: 'renewal',
+          readAt: dismissedDerivedTimestamps[id] ?? null,
+          createdAt: sub.updatedAt,
+          source: 'derived',
+        })
+      }
+    }
+    return alerts
+  }, [dismissedDerivedTimestamps, subscriptions])
+
+  const allItems = useMemo<UserNotificationRecord[]>(() => {
+    const toastRecords: UserNotificationRecord[] = sessionToasts.map((item) => ({
+      id: `toast-${item.id}`,
+      title: item.title,
+      body: item.description ?? null,
+      category: 'system',
+      readAt: null,
+      createdAt: new Date(item.createdAt).toISOString(),
+      source: 'derived',
+    }))
+    return [...toastRecords, ...derivedAlerts, ...storedRecords]
+  }, [derivedAlerts, sessionToasts, storedRecords])
+
+  const unreadCount = allItems.filter((item) => !item.readAt).length
+
+  const handleMarkItemRead = async (item: UserNotificationRecord) => {
+    if (item.source === 'database') {
+      await intelligenceService.markNotificationRead(user?.id ?? null, item.id)
+      setStoredRecords((prev) =>
+        prev.map((rec) => (rec.id === item.id ? { ...rec, readAt: new Date().toISOString() } : rec)),
+      )
+    } else {
+      const readAt = new Date().toISOString()
+      setDismissedDerivedTimestamps((prev) => ({ ...prev, [item.id]: readAt }))
+    }
+  }
+
+  const handleMarkAllRead = async () => {
+    await intelligenceService.markAllNotificationsRead(user?.id ?? null)
+    const now = new Date().toISOString()
+    setStoredRecords((prev) => prev.map((rec) => ({ ...rec, readAt: rec.readAt ?? now })))
+    setDismissedDerivedTimestamps((prev) => {
+      const next = { ...prev }
+      for (const item of derivedAlerts) next[item.id] = now
+      return next
+    })
+    clearAll()
+  }
 
   return (
     <DropdownMenu>
@@ -40,45 +143,75 @@ export function NotificationDropdown() {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-0">
+      <DropdownMenuContent align="end" className="w-88 max-w-[92vw] p-0">
         <div className="flex items-center justify-between px-3.5 py-2.5">
-          <DropdownMenuLabel className="p-0">Activity & Alerts</DropdownMenuLabel>
-          {notifications.length > 0 && (
+          <div className="flex items-center gap-2">
+            <DropdownMenuLabel className="p-0">Notifications</DropdownMenuLabel>
+            {unreadCount > 0 && <Badge variant="default">{unreadCount} new</Badge>}
+          </div>
+          {allItems.length > 0 && (
             <button
               type="button"
-              onClick={() => {
-                clearAll()
-                setHasUnread(false)
-              }}
+              onClick={() => void handleMarkAllRead()}
               className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
             >
               <CheckCheck className="h-3 w-3" aria-hidden="true" />
-              Clear all
+              Mark all read
             </button>
           )}
         </div>
         <DropdownMenuSeparator className="my-0" />
 
-        <div className="max-h-64 overflow-y-auto p-1.5">
-          {notifications.length === 0 ? (
+        <div className="max-h-72 overflow-y-auto p-1.5">
+          {allItems.length === 0 ? (
             <div className="px-3 py-6 text-center">
-              <p className="text-xs font-medium text-foreground">All caught up</p>
+              <p className="font-script text-lg leading-none text-primary">quiet &amp; clear</p>
+              <p className="mt-1 text-xs font-medium text-foreground">All caught up</p>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Renewal alerts and AI advisor notices will appear here.
+                Upcoming renewals, trial reminders, and ledger updates appear here.
               </p>
             </div>
           ) : (
-            notifications.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-lg px-2.5 py-2 transition-colors hover:bg-secondary/60"
-              >
-                <p className="text-xs font-medium text-foreground">{item.title}</p>
-                {item.description && (
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">{item.description}</p>
-                )}
-              </div>
-            ))
+            allItems.map((item) => {
+              const isUnread = !item.readAt
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => void handleMarkItemRead(item)}
+                  className={cn(
+                    'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-secondary/60',
+                    isUnread && 'bg-primary/[0.04]',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'mt-1 h-2 w-2 shrink-0 rounded-full',
+                      isUnread ? 'bg-primary' : 'bg-border',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-heading truncate text-xs font-semibold text-foreground">
+                        {item.title}
+                      </p>
+                      <span className="font-numeric inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                        {item.category === 'price_change' ? (
+                          <TrendingUp className="h-2.5 w-2.5 text-warning" />
+                        ) : (
+                          <Clock className="h-2.5 w-2.5" />
+                        )}
+                        {formatShortDate(item.createdAt)}
+                      </span>
+                    </div>
+                    {item.body && (
+                      <p className="font-ui mt-0.5 text-[11px] text-muted-foreground">{item.body}</p>
+                    )}
+                  </div>
+                </button>
+              )
+            })
           )}
         </div>
 
@@ -91,9 +224,9 @@ export function NotificationDropdown() {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className="justify-center">
-            <Link to={ROUTES.advisor}>
+            <Link to={ROUTES.settings}>
               <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span>AI Advisor</span>
+              <span>Reminder Prefs</span>
             </Link>
           </DropdownMenuItem>
         </div>
