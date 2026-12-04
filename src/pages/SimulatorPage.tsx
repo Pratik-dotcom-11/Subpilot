@@ -109,6 +109,7 @@ export function SimulatorPage() {
     <AppLayout
       title="Savings Simulator"
       subtitle="Discover how much you could save by reviewing your subscriptions."
+      backgroundVariant="simulator"
     >
       <div className="space-y-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">

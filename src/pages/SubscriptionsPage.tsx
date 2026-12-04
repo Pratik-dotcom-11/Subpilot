@@ -419,6 +419,7 @@ export function SubscriptionsPage() {
           ? 'Manage every recurring payment from one place · Local workspace'
           : 'Manage every recurring payment from one place.'
       }
+      backgroundVariant="subscriptions"
     >
       <div className="space-y-5">
         {/* Header + Primary Action */}

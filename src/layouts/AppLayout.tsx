@@ -1,25 +1,57 @@
 import { useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { MotionPage } from '@/animations'
+import { AmbientBackground, type AmbientVariant } from '@/components/common/AmbientBackground'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { Navbar } from '@/components/navigation/Navbar'
 import { Sidebar } from '@/components/navigation/Sidebar'
 import { useAuth } from '@/hooks/useAuth'
+import { ROUTES } from '@/lib/constants'
 
 interface AppLayoutProps {
   title: string
   subtitle?: string
+  backgroundVariant?: AmbientVariant
   children: ReactNode
 }
 
-export function AppLayout({ title, subtitle, children }: AppLayoutProps) {
+function resolveVariantFromPath(pathname: string): AmbientVariant {
+  switch (pathname) {
+    case ROUTES.subscriptions:
+      return 'subscriptions'
+    case ROUTES.calendar:
+      return 'calendar'
+    case ROUTES.insights:
+      return 'insights'
+    case ROUTES.simulator:
+      return 'simulator'
+    case ROUTES.advisor:
+      return 'advisor'
+    case ROUTES.settings:
+      return 'settings'
+    case ROUTES.dashboard:
+    default:
+      return 'overview'
+  }
+}
+
+export function AppLayout({
+  title,
+  subtitle,
+  backgroundVariant,
+  children,
+}: AppLayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const { isConfigured } = useAuth()
   const location = useLocation()
 
+  const activeVariant = backgroundVariant ?? resolveVariantFromPath(location.pathname)
+
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="relative flex min-h-screen overflow-x-clip bg-background text-foreground">
+      <AmbientBackground variant={activeVariant} />
+
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
@@ -27,7 +59,8 @@ export function AppLayout({ title, subtitle, children }: AppLayoutProps) {
         onCloseMobile={() => setMobileMenuOpen(false)}
         isSupabaseConfigured={isConfigured}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <Navbar
           title={title}
           subtitle={subtitle}

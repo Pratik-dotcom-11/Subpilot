@@ -189,6 +189,7 @@ export function SettingsPage() {
     <AppLayout
       title="Settings"
       subtitle="Manage your profile, preferences, reminders, security, and exported data."
+      backgroundVariant="settings"
     >
       <form onSubmit={(e) => void handleSaveSettings(e)} className="space-y-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">

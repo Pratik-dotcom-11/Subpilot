@@ -201,7 +201,7 @@ export function Sidebar({
     <>
       <aside
         className={cn(
-          'hidden shrink-0 border-r border-sidebar-border transition-[width] duration-200 ease-out lg:block',
+          'relative z-20 hidden shrink-0 border-r border-sidebar-border transition-[width] duration-200 ease-out lg:block',
           collapsed ? 'w-[68px]' : 'w-60',
         )}
       >

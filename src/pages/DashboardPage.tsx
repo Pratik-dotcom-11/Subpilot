@@ -135,6 +135,7 @@ export function DashboardPage() {
     <AppLayout
       title="Overview"
       subtitle="Understand your recurring expenses and stay ahead of every renewal."
+      backgroundVariant="overview"
     >
       <div className="space-y-6">
         {/* Editorial Welcome Bar */}

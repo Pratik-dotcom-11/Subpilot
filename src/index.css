@@ -115,6 +115,14 @@
   --sidebar-accent-foreground: #191919;
   --sidebar-border: #E7E5E2;
   --sidebar-ring: #FF641C;
+
+  --ambient-orange-soft: rgba(255, 100, 28, 0.075);
+  --ambient-peach-soft: rgba(255, 174, 128, 0.11);
+  --ambient-ivory-soft: rgba(255, 253, 249, 0.85);
+  --ambient-sage-soft: rgba(22, 163, 74, 0.045);
+  --ambient-grid-line: rgba(25, 25, 25, 0.042);
+  --ambient-dot-color: rgba(25, 25, 25, 0.065);
+  --ambient-grain-opacity: 0.026;
 }
 
 /* Charcoal Dark Mode with Orange Brand Accents */
@@ -164,6 +172,14 @@
   --sidebar-accent-foreground: #F5F4F2;
   --sidebar-border: #26272C;
   --sidebar-ring: #FF641C;
+
+  --ambient-orange-soft: rgba(255, 100, 28, 0.085);
+  --ambient-peach-soft: rgba(255, 125, 64, 0.05);
+  --ambient-ivory-soft: rgba(255, 255, 255, 0.028);
+  --ambient-sage-soft: rgba(34, 197, 94, 0.04);
+  --ambient-grid-line: rgba(255, 255, 255, 0.04);
+  --ambient-dot-color: rgba(255, 255, 255, 0.06);
+  --ambient-grain-opacity: 0.032;
 }
 
 @layer base {
@@ -402,6 +418,57 @@
   }
 }
 
+@keyframes ambient-drift-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-18px, 12px, 0) scale(1.03);
+  }
+}
+
+@keyframes ambient-drift-counter {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(16px, -10px, 0) scale(1.025);
+  }
+}
+
+.bg-ambient-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 160px 160px;
+  opacity: var(--ambient-grain-opacity);
+}
+
+.bg-ambient-dots {
+  background-image: radial-gradient(var(--ambient-dot-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 24%, black 15%, transparent 82%);
+}
+
+.bg-ambient-grid {
+  background-image:
+    linear-gradient(to right, var(--ambient-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ambient-grid-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 85% 72% at 50% 26%, black 18%, transparent 82%);
+}
+
+.animate-ambient-slow {
+  animation: ambient-drift-slow 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-ambient-counter {
+  animation: ambient-drift-counter 34s ease-in-out infinite;
+  will-change: transform;
+}
+
 .animate-page-enter {
   animation: page-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -466,7 +533,9 @@
   .animate-marquee,
   .animate-marquee-reverse,
   .animate-toast-in,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-ambient-slow,
+  .animate-ambient-counter {
     animation: none;
   }
 }

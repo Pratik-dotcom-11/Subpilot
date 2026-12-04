@@ -78,6 +78,7 @@ export function AdvisorPage() {
     <AppLayout
       title="AI Advisor"
       subtitle="Get insights into your recurring expenses and make more informed decisions."
+      backgroundVariant="advisor"
     >
       <div className="space-y-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">

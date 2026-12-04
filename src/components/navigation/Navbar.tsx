@@ -58,7 +58,7 @@ export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-xs sm:px-6">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/85 px-4 backdrop-blur-sm sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="ghost"

@@ -170,7 +170,11 @@ export function CalendarPage() {
   ]
 
   return (
-    <AppLayout title="Calendar" subtitle="Upcoming renewal schedule and charge windows">
+    <AppLayout
+      title="Calendar"
+      subtitle="Upcoming renewal schedule and charge windows"
+      backgroundVariant="calendar"
+    >
       <div className="space-y-6">
         <Card>
           <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
