@@ -22,7 +22,7 @@ export function BrandLogo({
       />
       {!collapsed && (
         <div className="flex flex-col">
-          <span className="text-sm font-bold tracking-tight text-foreground">
+          <span className="font-heading text-sm font-bold tracking-tight text-foreground">
             {PRODUCT_IDENTITY.name}
           </span>
           {showTagline && (

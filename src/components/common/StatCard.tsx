@@ -39,21 +39,21 @@ export function StatCard({
   return (
     <Card
       className={cn(
-        'group hover:border-border-strong',
+        'group hover:-translate-y-0.5 hover:border-border-strong hover:shadow-md',
         className,
       )}
     >
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <span className="text-xs font-medium text-muted-foreground">
+        <span className="font-heading text-xs font-medium text-muted-foreground">
           {label}
         </span>
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-elevated text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:text-primary">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface-elevated text-muted-foreground transition-colors duration-150 group-hover:border-primary/30 group-hover:text-primary">
           <Icon className="h-3.5 w-3.5" aria-hidden="true" />
         </div>
       </CardHeader>
       <CardContent>
         <div className="flex items-baseline justify-between gap-2">
-          <span className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+          <span className="font-numeric text-2xl font-bold tracking-tight text-foreground">
             {value}
           </span>
           {trend && <Badge variant={trendVariantMap[trend.tone]}>{trend.label}</Badge>}

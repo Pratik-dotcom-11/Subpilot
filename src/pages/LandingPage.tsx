@@ -1,43 +1,31 @@
 import {
-  AiAdvisorSection,
-  CostImpactSection,
-  FaqSection,
-  FeatureShowcaseSection,
-  FinalCtaSection,
-  HowItWorksSection,
-  LandingFooter,
+  ClosingSection,
+  DifferentiatorSection,
+  FeaturesBentoSection,
+  HowAndFaqSection,
   LandingHeroSection,
   LandingNavbar,
-  PhilosophySection,
-  ProblemSection,
-  RenewalsTrialsSection,
-  SimulatorShowcaseSection,
-  SolutionShowcaseSection,
-  ValueEngineSection,
+  ProblemSolutionSection,
 } from '@/features/landing'
 
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-[#16171A] p-0 text-[#18191B] sm:p-4 lg:p-6">
-      <div className="mx-auto max-w-[1280px] overflow-x-clip bg-[#F4F4F5] shadow-[0_32px_90px_rgba(0,0,0,0.55)] sm:rounded-[28px] sm:border sm:border-white/10">
-        <LandingNavbar />
-        <main>
-          <LandingHeroSection />
-          <ProblemSection />
-          <CostImpactSection />
-          <SolutionShowcaseSection />
-          <HowItWorksSection />
-          <FeatureShowcaseSection />
-          <ValueEngineSection />
-          <SimulatorShowcaseSection />
-          <RenewalsTrialsSection />
-          <AiAdvisorSection />
-          <PhilosophySection />
-          <FaqSection />
-          <FinalCtaSection />
-        </main>
-        <LandingFooter />
-      </div>
+    <div className="min-h-screen w-full overflow-x-clip bg-[#F4F4F5] text-[#18191B]">
+      {/* Section 1 — Navigation + Hero */}
+      <LandingNavbar />
+      <main className="w-full animate-page-enter">
+        <LandingHeroSection />
+        {/* Section 2 — The Problem + The Solution */}
+        <ProblemSolutionSection />
+        {/* Section 3 — Everything You Need, In One Place */}
+        <FeaturesBentoSection />
+        {/* Section 4 — What Makes Subpilot Different? */}
+        <DifferentiatorSection />
+        {/* Section 5 — How It Works + FAQ */}
+        <HowAndFaqSection />
+        {/* Section 6 — Final CTA + Footer */}
+        <ClosingSection />
+      </main>
     </div>
   )
 }

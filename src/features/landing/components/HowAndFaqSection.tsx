@@ -1,0 +1,157 @@
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import { cn } from '@/lib/utils'
+import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSection'
+
+const STEPS = [
+  {
+    number: 'Step 1',
+    title: 'Add your subscriptions.',
+    description: 'Bring your recurring services into one place.',
+  },
+  {
+    number: 'Step 2',
+    title: 'Understand your spending.',
+    description: 'Review your expenses, upcoming renewals and subscription value.',
+  },
+  {
+    number: 'Step 3',
+    title: 'Make smarter decisions.',
+    description: 'Explore potential savings and manage your subscriptions confidently.',
+  },
+] as const
+
+const FAQ_ITEMS = [
+  {
+    question: '1. What is Subpilot?',
+    answer:
+      'Subpilot is a subscription management and intelligence platform that helps you organize recurring subscriptions, monitor upcoming renewals, evaluate subscription value, and identify potential savings in one place.',
+  },
+  {
+    question: '2. Can I add subscriptions manually?',
+    answer:
+      'Yes. You can add, edit, pause, or remove subscriptions directly in Subpilot with control over pricing, currency, billing frequency, renewal dates, and reminder preferences.',
+  },
+  {
+    question: '3. Does Subpilot automatically detect subscriptions?',
+    answer:
+      'No. Subpilot does not connect to bank accounts or automatically detect external transactions. You manage your subscription records directly inside your workspace.',
+  },
+  {
+    question: '4. Can I track free trials and renewal dates?',
+    answer:
+      'Yes. You can mark subscriptions as trials, monitor upcoming renewal dates on the calendar, and set reminder lead windows before payments come due.',
+  },
+  {
+    question: '5. How does the Subscription Health Score work?',
+    answer:
+      'The Health Score uses the usage frequency, perceived importance, satisfaction, and affordability details you provide to help you review whether a subscription is worth its cost.',
+  },
+  {
+    question: '6. Does the Savings Simulator cancel subscriptions?',
+    answer:
+      'No. The Savings Simulator models what-if monthly and annual savings inside Subpilot; you remain responsible for canceling or changing plans with each provider.',
+  },
+  {
+    question: '7. Does Subpilot support multiple currencies?',
+    answer:
+      'Yes. Subpilot supports tracking subscriptions across major currencies including USD, EUR, GBP, INR, CAD, and AUD.',
+  },
+  {
+    question: '8. Is my subscription information secure?',
+    answer:
+      'Yes. Accounts use Supabase Authentication and PostgreSQL Row Level Security (RLS), ensuring each user can only access their own records.',
+  },
+] as const
+
+export function HowAndFaqSection() {
+  const prefersReduced = useReducedMotion()
+  const [openIndex, setOpenIndex] = useState<number | null>(0)
+
+  return (
+    <MotionSection
+      id="how-it-works"
+      className="border-t border-black/[0.06] px-5 py-16 sm:px-8 sm:py-20"
+    >
+      <div className="mx-auto max-w-[1200px] space-y-12">
+        {/* HOW IT WORKS */}
+        <div>
+          <span className="font-heading inline-flex items-center rounded-full border border-black/10 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+            How It Works
+          </span>
+          <MotionStaggerGroup className="mt-5 grid gap-4 md:grid-cols-3">
+            {STEPS.map((step) => (
+              <MotionStaggerItem
+                key={step.number}
+                className="rounded-2xl border border-black/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-sm"
+              >
+                <span className="font-numeric text-xs font-bold text-[#FF6B1A]">{step.number}</span>
+                <h3 className="mt-2 text-base font-bold tracking-tight text-[#18191B]">
+                  {step.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#52525B]">{step.description}</p>
+              </MotionStaggerItem>
+            ))}
+          </MotionStaggerGroup>
+        </div>
+
+        {/* FAQ */}
+        <div id="faq" className="scroll-mt-24 grid gap-8 border-t border-black/[0.06] pt-12 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <span className="inline-flex items-center rounded-full border border-[#FF6B1A]/25 bg-[#FF6B1A]/8 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#FF6B1A]">
+              FAQ
+            </span>
+            <h2 className="mt-3 text-3xl font-black leading-[1.04] tracking-[-0.035em] text-[#18191B]">
+              Common questions, clear answers.
+            </h2>
+            <p className="mt-2.5 text-xs leading-relaxed text-[#52525B] sm:text-sm">
+              Everything you need to know about tracking subscriptions, scoring value, and keeping
+              your data private.
+            </p>
+          </div>
+
+          <div className="divide-y divide-black/[0.08] border-y border-black/[0.08] lg:col-span-8">
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openIndex === idx
+              return (
+                <div key={item.question}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenIndex(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="flex w-full items-center justify-between gap-4 py-3.5 text-left text-sm font-semibold text-[#18191B] transition-colors hover:text-[#FF6B1A]"
+                  >
+                    <span>{item.question}</span>
+                    <Plus
+                      className={cn(
+                        'h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-200',
+                        isOpen && 'rotate-45 text-[#FF6B1A]',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        initial={prefersReduced ? false : { height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={prefersReduced ? undefined : { height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <p className="pb-3.5 pr-8 text-xs leading-relaxed text-[#52525B] sm:text-sm">
+                          {item.answer}
+                        </p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </MotionSection>
+  )
+}

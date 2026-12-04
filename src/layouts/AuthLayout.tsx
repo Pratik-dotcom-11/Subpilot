@@ -11,7 +11,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <BrandLogo showTagline />
         </Link>
       </header>
-      <main className="mx-auto my-auto w-full max-w-md py-8">{children}</main>
+      <main className="mx-auto my-auto w-full max-w-md py-8 animate-page-enter">{children}</main>
       <footer className="mx-auto w-full max-w-md text-center text-xs text-muted-foreground">
         {PRODUCT_IDENTITY.name} — {PRODUCT_IDENTITY.category}
       </footer>

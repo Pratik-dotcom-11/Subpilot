@@ -74,7 +74,7 @@ export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
           </Button>
 
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-foreground sm:text-base">
+            <h1 className="font-heading truncate text-sm font-bold tracking-tight text-foreground sm:text-base">
               {title}
             </h1>
             {subtitle && (

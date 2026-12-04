@@ -79,9 +79,9 @@ export function LandingHeroSection() {
   const [autoTrackEnabled, setAutoTrackEnabled] = useState(true)
 
   return (
-    <section className="relative mx-auto flex min-h-[600px] max-w-5xl flex-col items-center justify-center px-5 pb-20 pt-10 text-center sm:px-10 sm:pb-24 sm:pt-14">
-      {/* Main hero composition block matching exact reference geometry */}
-      <div className="relative mx-auto w-full max-w-[820px] pt-4">
+    <section className="relative mx-auto flex min-h-[560px] w-full max-w-[1200px] flex-col items-center justify-center px-5 pb-16 pt-10 text-center sm:px-8 sm:pb-20 sm:pt-12">
+      {/* Main hero composition block */}
+      <div className="relative mx-auto w-full max-w-[840px] pt-4">
         {/* Top-right tilted white-ringed green toggle */}
         <motion.button
           type="button"
@@ -91,8 +91,10 @@ export function LandingHeroSection() {
           title={autoTrackEnabled ? 'Renewal clarity: Active' : 'Renewal clarity: Paused'}
           initial={prefersReduced ? false : { opacity: 0, scale: 0.85, rotate: 14 }}
           animate={{ opacity: 1, scale: 1, rotate: 14 }}
-          transition={{ duration: 0.4, delay: 0.2 }}
-          className="mb-6 inline-flex rounded-full bg-white p-[5px] shadow-[0_16px_36px_rgba(0,0,0,0.14)] md:absolute md:right-14 md:top-10 md:z-30 md:mb-0"
+          whileHover={prefersReduced ? undefined : { scale: 1.05 }}
+          whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+          transition={{ duration: 0.42, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="mb-6 inline-flex rounded-full bg-white p-[5px] shadow-[0_14px_32px_rgba(0,0,0,0.12)] md:absolute md:right-12 md:top-8 md:z-30 md:mb-0"
         >
           <span
             className={cn(
@@ -104,28 +106,33 @@ export function LandingHeroSection() {
           >
             <motion.span
               layout
-              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              transition={{ type: 'spring', stiffness: 450, damping: 28 }}
               className="h-9 w-9 rounded-full bg-white shadow-[0_3px_8px_rgba(0,0,0,0.25)]"
             />
           </span>
         </motion.button>
 
-        {/* Line 1: "Subscriptions" */}
-        <motion.h1
-          initial={prefersReduced ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="font-display text-[3.5rem] font-extrabold leading-[0.88] tracking-[-0.02em] text-[#18191B] sm:text-[5.5rem] md:text-[6.25rem]"
-        >
-          <span className="block">Subscriptions</span>
+        {/* Manrope Extra-Bold Display Headline */}
+        <h1 className="font-heading text-[3rem] font-extrabold leading-[0.94] tracking-[-0.04em] text-[#18191B] sm:text-[4.75rem] md:text-[5.5rem]">
+          <motion.span
+            initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            className="block"
+          >
+            Subscriptions
+          </motion.span>
 
           {/* Middle row: Floating card slot on left + "that feel" on right */}
-          <span className="mt-1 flex flex-col items-center justify-center gap-6 md:mt-0 md:flex-row md:items-center md:justify-center md:gap-6">
+          <span className="mt-2 flex flex-col items-center justify-center gap-6 md:mt-1 md:flex-row md:items-center md:justify-center md:gap-7">
             {/* Dark-framed horizontal slot with fanned subscription cards */}
-            <span className="relative order-2 mt-20 inline-block h-[96px] w-[290px] shrink-0 scale-[0.78] origin-center sm:w-[300px] sm:scale-95 md:order-1 md:mt-2 md:-ml-8 md:scale-100">
-              {/* Outer slot cutout */}
-              <span className="relative block h-full w-full overflow-visible rounded-[16px] border-[3px] border-[#18191B] bg-[#EFEFF1] shadow-[0_16px_36px_rgba(0,0,0,0.12)]">
-                {/* Clipped bottom edge container + fanned top cards */}
+            <motion.span
+              initial={prefersReduced ? false : { opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="relative order-2 mt-18 inline-block h-[96px] w-[290px] shrink-0 scale-[0.76] origin-center sm:w-[300px] sm:scale-95 md:order-1 md:mt-2 md:-ml-6 md:scale-100"
+            >
+              <span className="relative block h-full w-full overflow-visible rounded-[16px] border-[3px] border-[#18191B] bg-[#EFEFF1] shadow-[0_14px_32px_rgba(0,0,0,0.1)]">
                 <span className="absolute inset-0 overflow-hidden rounded-[13px]" />
 
                 {FAN_CARDS.map((card) => (
@@ -133,36 +140,36 @@ export function LandingHeroSection() {
                     key={card.name}
                     type="button"
                     onClick={() => navigate(ROUTES.subscriptions)}
-                    animate={prefersReduced ? undefined : { y: [0, -3, 0] }}
+                    animate={prefersReduced ? undefined : { y: [0, -3.5, 0] }}
                     transition={{
                       repeat: Infinity,
-                      duration: 4,
+                      duration: 4.2,
                       delay: card.floatDelay,
                       ease: 'easeInOut',
                     }}
-                    whileHover={prefersReduced ? undefined : { y: -8, scale: 1.04 }}
+                    whileHover={prefersReduced ? undefined : { y: -9, scale: 1.04 }}
                     className={cn(
-                      'font-sans absolute flex h-[76px] w-[104px] flex-col justify-between overflow-hidden rounded-[12px] p-2.5 text-left shadow-[0_10px_22px_rgba(0,0,0,0.18)]',
+                      'font-sans absolute flex h-[76px] w-[104px] flex-col justify-between overflow-hidden rounded-[12px] p-2.5 text-left shadow-[0_10px_22px_rgba(0,0,0,0.16)] transition-shadow hover:shadow-[0_16px_28px_rgba(0,0,0,0.22)]',
                       card.bg,
                       card.text,
                       card.positionClass,
                     )}
                   >
-                    <span className="flex items-center justify-between text-[9px] font-bold tracking-tight">
+                    <span className="font-heading flex items-center justify-between text-[9px] font-bold tracking-tight">
                       <span>{card.name}</span>
                       <span className="text-[7px] font-medium opacity-70">{card.category}</span>
                     </span>
-                    <span className="pointer-events-none select-none text-[18px] font-black leading-none tracking-tighter opacity-20">
+                    <span className="font-numeric pointer-events-none select-none text-[17px] font-bold leading-none tracking-tighter opacity-20">
                       {card.watermark}
                     </span>
                   </motion.button>
                 ))}
               </span>
 
-              {/* Bold white-outlined pointer cursor on bottom-left lip */}
+              {/* Bold white-outlined pointer cursor */}
               <svg
                 viewBox="0 0 36 36"
-                className="pointer-events-none absolute -bottom-7 left-5 z-[60] h-11 w-11 drop-shadow-[0_6px_12px_rgba(0,0,0,0.22)]"
+                className="pointer-events-none absolute -bottom-7 left-5 z-[60] h-11 w-11 drop-shadow-[0_6px_12px_rgba(0,0,0,0.2)]"
                 aria-hidden="true"
               >
                 <path
@@ -173,49 +180,60 @@ export function LandingHeroSection() {
                   strokeLinejoin="round"
                 />
               </svg>
-            </span>
+            </motion.span>
 
-            <span className="order-1 block md:order-2 md:pl-2">that feel</span>
+            <motion.span
+              initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+              className="order-1 block md:order-2 md:pl-2"
+            >
+              that feel
+            </motion.span>
           </span>
 
           {/* Line 3: "effortless" in vibrant orange */}
-          <span className="mt-1 block text-[#FF6B1A] md:-mt-1">effortless</span>
-        </motion.h1>
+          <motion.span
+            initial={prefersReduced ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.42, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-1 block text-[#FF6B1A] md:-mt-0.5"
+          >
+            effortless
+          </motion.span>
+        </h1>
 
-        {/* Bottom-right 3-sticker cluster (Lightning, Fingerprint, Lock) */}
+        {/* Bottom-right 3-sticker cluster */}
         <motion.div
           initial={prefersReduced ? false : { opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.45, delay: 0.25 }}
+          transition={{ duration: 0.45, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
           className="mt-10 flex items-center justify-center md:absolute md:-bottom-10 md:right-2 md:z-30 md:mt-0"
         >
           <div className="relative flex h-28 w-44 items-center justify-center">
-            {/* Dark square with yellow lightning bolt */}
             <button
               type="button"
-              onClick={() => scrollToSection('simulator')}
-              title="Instant Savings Simulator"
-              className="absolute left-1 top-1 z-10 flex h-16 w-16 -rotate-[12deg] items-center justify-center rounded-2xl bg-[#1C1E22] text-[#FACC15] shadow-[0_14px_28px_rgba(0,0,0,0.25)] transition-transform hover:scale-105"
+              onClick={() => scrollToSection('differentiator')}
+              title="Savings Simulator"
+              className="absolute left-1 top-1 z-10 flex h-16 w-16 -rotate-[12deg] items-center justify-center rounded-2xl bg-[#1C1E22] text-[#FACC15] shadow-[0_12px_26px_rgba(0,0,0,0.24)] transition-transform duration-200 hover:scale-105"
             >
-              <Zap className="h-9 w-9 fill-current drop-shadow-[0_4px_6px_rgba(0,0,0,0.35)]" />
+              <Zap className="h-9 w-9 fill-current" />
             </button>
 
-            {/* Frosted translucent square with orange fingerprint */}
             <button
               type="button"
-              onClick={() => scrollToSection('value-engine')}
+              onClick={() => scrollToSection('differentiator')}
               title="Subscription Value Engine"
-              className="absolute left-13 top-6 z-20 flex h-15 w-15 rotate-[6deg] items-center justify-center rounded-2xl border border-white/80 bg-white/75 text-[#FF6B1A] shadow-[0_12px_26px_rgba(0,0,0,0.14)] backdrop-blur-md transition-transform hover:scale-105"
+              className="absolute left-13 top-6 z-20 flex h-15 w-15 rotate-[6deg] items-center justify-center rounded-2xl border border-black/10 bg-white text-[#FF6B1A] shadow-[0_10px_24px_rgba(0,0,0,0.12)] transition-transform duration-200 hover:scale-105"
             >
               <Fingerprint className="h-8 w-8" />
             </button>
 
-            {/* Vibrant blue square with silver padlock */}
             <button
               type="button"
-              onClick={() => scrollToSection('renewals')}
+              onClick={() => scrollToSection('features')}
               title="Renewal & Trial Protection"
-              className="absolute right-1 bottom-0 z-30 flex h-16 w-16 -rotate-[4deg] items-center justify-center rounded-2xl bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white shadow-[0_14px_28px_rgba(37,99,235,0.35)] transition-transform hover:scale-105"
+              className="absolute right-1 bottom-0 z-30 flex h-16 w-16 -rotate-[4deg] items-center justify-center rounded-2xl bg-[#2563EB] text-white shadow-[0_12px_26px_rgba(37,99,235,0.3)] transition-transform duration-200 hover:scale-105"
             >
               <Lock className="h-8 w-8" />
             </button>
@@ -224,22 +242,32 @@ export function LandingHeroSection() {
       </div>
 
       {/* Supporting text */}
-      <p className="mt-10 max-w-md text-sm leading-relaxed text-[#52525B] sm:mt-12 sm:text-[15px]">
+      <motion.p
+        initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        className="mt-10 max-w-lg text-sm leading-relaxed text-[#52525B] sm:mt-12 sm:text-[15px]"
+      >
         Too many subscriptions. Too many renewal dates. Too much money slipping through the cracks.
-        Subpilot brings everything together so you can stay in control.
-      </p>
+        Bring everything together with Subpilot.
+      </motion.p>
 
-      {/* Double-bezel dark "Get Started" CTA with orange corner wedge + Explore Subpilot */}
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-3.5">
+      {/* Primary + Secondary CTAs */}
+      <motion.div
+        initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        className="mt-7 flex flex-wrap items-center justify-center gap-3.5"
+      >
         <Link
           to={`${ROUTES.auth}?mode=signup`}
-          className="group inline-flex rounded-[18px] bg-gradient-to-b from-[#E4E4E7] to-[#D4D4D8] p-[3px] shadow-[0_14px_30px_rgba(24,25,27,0.18)] transition-transform active:scale-[0.98]"
+          className="group inline-flex rounded-[18px] bg-gradient-to-b from-[#E4E4E7] to-[#D4D4D8] p-[3px] shadow-[0_12px_26px_rgba(24,25,27,0.16)] transition-all duration-150 hover:shadow-[0_16px_32px_rgba(24,25,27,0.22)] active:scale-[0.985]"
         >
-          <span className="relative inline-flex h-12 min-w-52 items-center justify-center overflow-hidden rounded-[15px] bg-[#18191B] px-9 text-sm font-semibold text-white transition-colors group-hover:bg-[#242529]">
+          <span className="font-heading relative inline-flex h-12 min-w-52 items-center justify-center overflow-hidden rounded-[15px] bg-[#18191B] px-9 text-sm font-bold text-white transition-colors group-hover:bg-[#242529]">
             <span>Get Started</span>
             <span
               aria-hidden="true"
-              className="absolute right-2 top-2 h-5 w-5 rounded-[3px] bg-[#FF6B1A] transition-transform group-hover:scale-110"
+              className="absolute right-2 top-2 h-5 w-5 rounded-[3px] bg-[#FF6B1A] transition-transform duration-150 group-hover:scale-110"
               style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
             />
           </span>
@@ -247,12 +275,12 @@ export function LandingHeroSection() {
 
         <button
           type="button"
-          onClick={() => scrollToSection('problem')}
-          className="inline-flex h-[54px] items-center justify-center rounded-[16px] border border-black/12 bg-white px-6 text-sm font-semibold text-[#18191B] shadow-xs transition-colors hover:bg-zinc-50 active:scale-[0.98]"
+          onClick={() => scrollToSection('problem-solution')}
+          className="font-heading inline-flex h-[54px] items-center justify-center rounded-[16px] border border-black/12 bg-white px-6 text-sm font-bold text-[#18191B] shadow-xs transition-all duration-150 hover:border-black/20 hover:bg-zinc-50 active:scale-[0.985]"
         >
           Explore Subpilot
         </button>
-      </div>
+      </motion.div>
 
       <p className="mt-4 text-xs font-medium tracking-tight text-zinc-500">
         One place for every recurring subscription.
