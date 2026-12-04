@@ -4,6 +4,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  LayoutGrid,
+  List,
   MoreHorizontal,
   PauseCircle,
   Pencil,
@@ -13,9 +15,10 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
+  CardSkeleton,
   DataTable,
   DropdownSelect,
   EmptyState,
@@ -26,6 +29,7 @@ import {
 } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,31 +42,43 @@ import {
   SubscriptionFormModal,
   useSubscriptions,
 } from '@/features/subscriptions'
+import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
+  DEFAULT_CURRENCY,
   SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
+  getCategoryLabel,
 } from '@/lib/constants'
+import { cn } from '@/lib/utils'
+import { intelligenceService } from '@/services'
 import type {
-  BillingCycle,
   CreateSubscriptionInput,
   SelectOption,
   Subscription,
   SubscriptionCategory,
   SubscriptionStatus,
 } from '@/types'
-import { formatCurrencyFromCents } from '@/utils/currency'
+import { formatCurrencyFromCents, normalizeToMonthlyCents } from '@/utils/currency'
 import { formatShortDate } from '@/utils/date'
 
-const PAGE_SIZE = 10
+const PAGE_SIZE = 12
+
+type SortOption =
+  | 'renewal_asc'
+  | 'renewal_desc'
+  | 'price_desc'
+  | 'price_asc'
+  | 'name_asc'
 
 const STATUS_FILTER_OPTIONS: readonly SelectOption<string>[] = [
   { value: 'all', label: 'All statuses' },
-  ...(Object.entries(SUBSCRIPTION_STATUS_LABELS) as [SubscriptionStatus, string][]).map(
-    ([value, label]) => ({ value, label }),
-  ),
+  { value: 'active', label: SUBSCRIPTION_STATUS_LABELS.active },
+  { value: 'paused', label: SUBSCRIPTION_STATUS_LABELS.paused },
+  { value: 'canceled', label: SUBSCRIPTION_STATUS_LABELS.canceled },
+  { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
 ]
 
 const CATEGORY_FILTER_OPTIONS: readonly SelectOption<string>[] = [
@@ -74,9 +90,19 @@ const CATEGORY_FILTER_OPTIONS: readonly SelectOption<string>[] = [
 
 const CYCLE_FILTER_OPTIONS: readonly SelectOption<string>[] = [
   { value: 'all', label: 'All frequencies' },
-  ...(Object.entries(BILLING_CYCLE_LABELS) as [BillingCycle, string][]).map(
-    ([value, label]) => ({ value, label }),
-  ),
+  { value: 'weekly', label: BILLING_CYCLE_LABELS.weekly },
+  { value: 'monthly', label: BILLING_CYCLE_LABELS.monthly },
+  { value: 'quarterly', label: BILLING_CYCLE_LABELS.quarterly },
+  { value: 'half_yearly', label: BILLING_CYCLE_LABELS.half_yearly },
+  { value: 'annual', label: BILLING_CYCLE_LABELS.annual },
+]
+
+const SORT_OPTIONS: readonly SelectOption<SortOption>[] = [
+  { value: 'renewal_asc', label: 'Renewal: Soonest first' },
+  { value: 'renewal_desc', label: 'Renewal: Latest first' },
+  { value: 'price_desc', label: 'Price: High to low' },
+  { value: 'price_asc', label: 'Price: Low to high' },
+  { value: 'name_asc', label: 'Name: A → Z' },
 ]
 
 function getStatusBadgeVariant(
@@ -96,6 +122,7 @@ function getStatusBadgeVariant(
 
 export function SubscriptionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { user } = useAuth()
   const {
     subscriptions,
     archivedSubscriptions,
@@ -109,10 +136,13 @@ export function SubscriptionsPage() {
   } = useSubscriptions()
   const { notify } = useNotifications()
 
+  const [preferredCurrency, setPreferredCurrency] = useState<string>(DEFAULT_CURRENCY)
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '')
   const [statusFilter, setStatusFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [cycleFilter, setCycleFilter] = useState('all')
+  const [sortBy, setSortBy] = useState<SortOption>('renewal_asc')
   const [showArchived, setShowArchived] = useState(false)
   const [page, setPage] = useState(1)
 
@@ -122,29 +152,74 @@ export function SubscriptionsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Subscription | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
+  useEffect(() => {
+    let active = true
+    void intelligenceService
+      .getPreferences(user?.id ?? null, user?.email ?? '')
+      .then((res) => {
+        if (active && !res.error && res.data?.defaultCurrency) {
+          setPreferredCurrency(res.data.defaultCurrency)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [user?.email, user?.id])
+
   const sourceList = showArchived ? archivedSubscriptions : subscriptions
 
-  const filteredSubscriptions = useMemo(() => {
+  const filteredAndSorted = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    return sourceList.filter((sub) => {
+    const filtered = sourceList.filter((sub) => {
       const matchesQuery =
         !q ||
         sub.name.toLowerCase().includes(q) ||
         (sub.vendor?.toLowerCase().includes(q) ?? false) ||
-        (sub.paymentMethod?.toLowerCase().includes(q) ?? false)
+        (sub.paymentMethod?.toLowerCase().includes(q) ?? false) ||
+        (sub.notes?.toLowerCase().includes(q) ?? false)
       const matchesStatus = statusFilter === 'all' || sub.status === statusFilter
       const matchesCategory = categoryFilter === 'all' || sub.category === categoryFilter
       const matchesCycle = cycleFilter === 'all' || sub.billingCycle === cycleFilter
       return matchesQuery && matchesStatus && matchesCategory && matchesCycle
     })
-  }, [categoryFilter, cycleFilter, searchQuery, sourceList, statusFilter])
 
-  const totalPages = Math.max(1, Math.ceil(filteredSubscriptions.length / PAGE_SIZE))
+    return [...filtered].sort((a, b) => {
+      switch (sortBy) {
+        case 'renewal_desc':
+          return b.nextBillingDate.localeCompare(a.nextBillingDate)
+        case 'price_desc':
+          return (
+            normalizeToMonthlyCents(b.amountCents, b.billingCycle) -
+            normalizeToMonthlyCents(a.amountCents, a.billingCycle)
+          )
+        case 'price_asc':
+          return (
+            normalizeToMonthlyCents(a.amountCents, a.billingCycle) -
+            normalizeToMonthlyCents(b.amountCents, b.billingCycle)
+          )
+        case 'name_asc':
+          return a.name.localeCompare(b.name)
+        case 'renewal_asc':
+        default:
+          return a.nextBillingDate.localeCompare(b.nextBillingDate)
+      }
+    })
+  }, [categoryFilter, cycleFilter, searchQuery, sortBy, sourceList, statusFilter])
+
+  const filteredMonthlyTotalCents = useMemo(
+    () =>
+      filteredAndSorted
+        .filter((s) => s.status === 'active' || s.status === 'trial')
+        .reduce((sum, s) => sum + normalizeToMonthlyCents(s.amountCents, s.billingCycle), 0),
+    [filteredAndSorted],
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
   const paginatedRows = useMemo(() => {
     const start = (safePage - 1) * PAGE_SIZE
-    return filteredSubscriptions.slice(start, start + PAGE_SIZE)
-  }, [filteredSubscriptions, safePage])
+    return filteredAndSorted.slice(start, start + PAGE_SIZE)
+  }, [filteredAndSorted, safePage])
 
   const handleSave = async (input: CreateSubscriptionInput) => {
     if (editingSub) {
@@ -196,10 +271,7 @@ export function SubscriptionsPage() {
       notify({ title: 'Status update failed', description: res.error.message, variant: 'error' })
       return
     }
-    notify({
-      title: `${sub.name} marked ${nextStatus}`,
-      variant: 'success',
-    })
+    notify({ title: `${sub.name} marked ${nextStatus}`, variant: 'success' })
   }
 
   const handleMarkCanceled = async (sub: Subscription) => {
@@ -211,7 +283,7 @@ export function SubscriptionsPage() {
       notify({ title: 'Update failed', description: res.error.message, variant: 'error' })
       return
     }
-    notify({ title: `${sub.name} marked canceled`, variant: 'info' })
+    notify({ title: `${sub.name} marked cancelled`, variant: 'info' })
   }
 
   const handleToggleArchive = async (sub: Subscription) => {
@@ -227,6 +299,71 @@ export function SubscriptionsPage() {
     })
   }
 
+  const renderActionsMenu = (row: Subscription) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Actions for ${row.name}`}>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setDetailSub(row)}>
+          <Eye className="h-3.5 w-3.5" />
+          <span>View details</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            setEditingSub(row)
+            setModalOpen(true)
+          }}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+          <span>Edit details</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void handleTogglePause(row)}>
+          {row.status === 'paused' ? (
+            <>
+              <PlayCircle className="h-3.5 w-3.5" />
+              <span>Resume</span>
+            </>
+          ) : (
+            <>
+              <PauseCircle className="h-3.5 w-3.5" />
+              <span>Pause</span>
+            </>
+          )}
+        </DropdownMenuItem>
+        {row.status !== 'canceled' && (
+          <DropdownMenuItem onClick={() => void handleMarkCanceled(row)}>
+            <XCircle className="h-3.5 w-3.5" />
+            <span>Mark as cancelled</span>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={() => void handleToggleArchive(row)}>
+          {row.archivedAt ? (
+            <>
+              <ArchiveRestore className="h-3.5 w-3.5" />
+              <span>Restore to active list</span>
+            </>
+          ) : (
+            <>
+              <Archive className="h-3.5 w-3.5" />
+              <span>Archive subscription</span>
+            </>
+          )}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => setDeleteTarget(row)}
+          className="text-destructive focus:text-destructive"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>Delete</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
   const columns: readonly DataTableColumn<Subscription>[] = [
     {
       id: 'name',
@@ -238,11 +375,16 @@ export function SubscriptionsPage() {
           onClick={() => setDetailSub(row)}
           className="flex items-center gap-2.5 text-left hover:underline"
         >
-          <ServiceAvatar name={row.name} category={row.category} size="sm" />
+          <ServiceAvatar
+            name={row.name}
+            category={row.category}
+            websiteUrl={row.websiteUrl}
+            size="sm"
+          />
           <div>
             <p className="font-heading font-semibold text-foreground">{row.name}</p>
             <p className="font-ui text-xs text-muted-foreground">
-              {row.vendor ?? SUBSCRIPTION_CATEGORY_LABELS[row.category]}
+              {row.vendor ?? getCategoryLabel(row.category)}
             </p>
           </div>
         </button>
@@ -254,7 +396,7 @@ export function SubscriptionsPage() {
       sortAccessor: (row) => row.category,
       cell: (row) => (
         <span className="font-ui text-xs text-muted-foreground">
-          {SUBSCRIPTION_CATEGORY_LABELS[row.category]}
+          {getCategoryLabel(row.category)}
         </span>
       ),
     },
@@ -298,34 +440,19 @@ export function SubscriptionsPage() {
       ),
     },
     {
-      id: 'health',
-      header: 'Health',
-      sortAccessor: (row) => row.evaluation?.score ?? -1,
-      cell: (row) =>
-        row.evaluation ? (
-          <Badge
-            variant={
-              row.evaluation.score >= 75 || row.evaluation.score >= 55
-                ? 'success'
-                : row.evaluation.score >= 35
-                  ? 'warning'
-                  : 'destructive'
-            }
-          >
-            <span className="font-numeric">{row.evaluation.score}/100</span>
-          </Badge>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingSub(row)
-              setModalOpen(true)
-            }}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            Score
-          </button>
-        ),
+      id: 'monthlyEquiv',
+      header: 'Monthly Equiv.',
+      align: 'right',
+      sortAccessor: (row) => normalizeToMonthlyCents(row.amountCents, row.billingCycle),
+      cell: (row) => (
+        <span className="font-numeric text-xs text-muted-foreground">
+          {formatCurrencyFromCents(
+            normalizeToMonthlyCents(row.amountCents, row.billingCycle),
+            row.currency,
+          )}
+          /mo
+        </span>
+      ),
     },
     {
       id: 'amountCents',
@@ -342,70 +469,7 @@ export function SubscriptionsPage() {
       id: 'actions',
       header: '',
       align: 'right',
-      cell: (row) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={`Actions for ${row.name}`}>
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setDetailSub(row)}>
-              <Eye className="h-3.5 w-3.5" />
-              <span>View details</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => {
-                setEditingSub(row)
-                setModalOpen(true)
-              }}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>Edit details</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void handleTogglePause(row)}>
-              {row.status === 'paused' ? (
-                <>
-                  <PlayCircle className="h-3.5 w-3.5" />
-                  <span>Resume</span>
-                </>
-              ) : (
-                <>
-                  <PauseCircle className="h-3.5 w-3.5" />
-                  <span>Pause</span>
-                </>
-              )}
-            </DropdownMenuItem>
-            {row.status !== 'canceled' && (
-              <DropdownMenuItem onClick={() => void handleMarkCanceled(row)}>
-                <XCircle className="h-3.5 w-3.5" />
-                <span>Mark as canceled</span>
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onClick={() => void handleToggleArchive(row)}>
-              {row.archivedAt ? (
-                <>
-                  <ArchiveRestore className="h-3.5 w-3.5" />
-                  <span>Restore to active list</span>
-                </>
-              ) : (
-                <>
-                  <Archive className="h-3.5 w-3.5" />
-                  <span>Archive subscription</span>
-                </>
-              )}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onClick={() => setDeleteTarget(row)}
-              className="text-destructive focus:text-destructive"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
+      cell: renderActionsMenu,
     },
   ]
 
@@ -422,7 +486,7 @@ export function SubscriptionsPage() {
       backgroundVariant="subscriptions"
     >
       <div className="space-y-5">
-        {/* Header + Primary Action */}
+        {/* Header + Primary Actions */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
             <h2 className="type-h3 text-foreground">Subscriptions</h2>
@@ -431,6 +495,40 @@ export function SubscriptionsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {/* Grid / List View Toggle */}
+            <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-label="List view"
+                aria-pressed={viewMode === 'list'}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                  viewMode === 'list'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>List</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                aria-label="Grid view"
+                aria-pressed={viewMode === 'grid'}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                  viewMode === 'grid'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Grid</span>
+              </button>
+            </div>
+
             {archivedSubscriptions.length > 0 && (
               <Button
                 variant={showArchived ? 'secondary' : 'outline'}
@@ -442,10 +540,11 @@ export function SubscriptionsPage() {
               >
                 <Archive className="h-3.5 w-3.5" />
                 {showArchived
-                  ? `Showing Archived (${archivedSubscriptions.length})`
+                  ? `Archived (${archivedSubscriptions.length})`
                   : `Archived (${archivedSubscriptions.length})`}
               </Button>
             )}
+
             <Button
               onClick={() => {
                 setEditingSub(null)
@@ -458,11 +557,11 @@ export function SubscriptionsPage() {
           </div>
         </div>
 
-        {/* Filters */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Search, Category, Billing Cycle, Status, Sort Controls */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <FormField
             label="Search"
-            placeholder="Filter by service or vendor..."
+            placeholder="Name, brand, payment..."
             value={searchQuery}
             onChange={(event) => {
               setSearchQuery(event.target.value)
@@ -470,18 +569,6 @@ export function SubscriptionsPage() {
             }}
             leadingAddon={<Search className="h-4 w-4" aria-hidden="true" />}
           />
-          <div className="space-y-1.5">
-            <span className="block text-sm font-medium text-foreground">Status</span>
-            <DropdownSelect
-              value={statusFilter}
-              onValueChange={(val) => {
-                setStatusFilter(val)
-                setPage(1)
-              }}
-              options={STATUS_FILTER_OPTIONS}
-              ariaLabel="Filter subscriptions by status"
-            />
-          </div>
           <div className="space-y-1.5">
             <span className="block text-sm font-medium text-foreground">Category</span>
             <DropdownSelect
@@ -495,7 +582,7 @@ export function SubscriptionsPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <span className="block text-sm font-medium text-foreground">Billing Frequency</span>
+            <span className="block text-sm font-medium text-foreground">Billing Cycle</span>
             <DropdownSelect
               value={cycleFilter}
               onValueChange={(val) => {
@@ -503,12 +590,49 @@ export function SubscriptionsPage() {
                 setPage(1)
               }}
               options={CYCLE_FILTER_OPTIONS}
-              ariaLabel="Filter subscriptions by billing frequency"
+              ariaLabel="Filter subscriptions by billing cycle"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <span className="block text-sm font-medium text-foreground">Status</span>
+            <DropdownSelect
+              value={statusFilter}
+              onValueChange={(val) => {
+                setStatusFilter(val)
+                setPage(1)
+              }}
+              options={STATUS_FILTER_OPTIONS}
+              ariaLabel="Filter subscriptions by status"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <span className="block text-sm font-medium text-foreground">Sort By</span>
+            <DropdownSelect
+              value={sortBy}
+              onValueChange={(val) => setSortBy(val)}
+              options={SORT_OPTIONS}
+              ariaLabel="Sort subscriptions"
             />
           </div>
         </div>
 
-        {/* Empty state or Responsive DataTable / Cards */}
+        {/* Filter summary strip */}
+        {!isEmptyLedger && !isLoading && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="font-ui">
+              Showing <strong className="font-numeric text-foreground">{filteredAndSorted.length}</strong>{' '}
+              subscription{filteredAndSorted.length === 1 ? '' : 's'}
+            </span>
+            <span className="font-ui">
+              Active monthly equiv:{' '}
+              <strong className="font-numeric text-foreground">
+                {formatCurrencyFromCents(filteredMonthlyTotalCents, preferredCurrency)}/mo
+              </strong>
+            </span>
+          </div>
+        )}
+
+        {/* Empty State or List/Grid View */}
         {isEmptyLedger && !isLoading && !error ? (
           <EmptyState
             icon={Plus}
@@ -527,7 +651,7 @@ export function SubscriptionsPage() {
               </Button>
             }
           />
-        ) : (
+        ) : viewMode === 'list' ? (
           <DataTable
             data={paginatedRows}
             columns={columns}
@@ -536,14 +660,114 @@ export function SubscriptionsPage() {
             errorMessage={error?.message}
             onRetry={() => void refresh()}
             emptyTitle="No matching subscriptions"
-            emptyDescription="Try clearing your search or adjusting the status, category, or frequency filters."
+            emptyDescription="Try clearing your search or adjusting the category, billing cycle, or status filters."
           />
+        ) : isLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <CardSkeleton key={idx} />
+            ))}
+          </div>
+        ) : paginatedRows.length === 0 ? (
+          <EmptyState
+            icon={Search}
+            scriptAccent="no matches"
+            title="No matching subscriptions"
+            description="Try clearing your search or adjusting the category, billing cycle, or status filters."
+          />
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {paginatedRows.map((sub) => {
+              const monthlyCents = normalizeToMonthlyCents(sub.amountCents, sub.billingCycle)
+              return (
+                <Card
+                  key={sub.id}
+                  className="group flex flex-col justify-between transition-all hover:border-primary/35"
+                >
+                  <CardContent className="space-y-4 pt-5">
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDetailSub(sub)}
+                        className="flex min-w-0 items-center gap-3 text-left"
+                      >
+                        <ServiceAvatar
+                          name={sub.name}
+                          category={sub.category}
+                          websiteUrl={sub.websiteUrl}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-heading truncate text-sm font-bold text-foreground group-hover:text-primary">
+                            {sub.name}
+                          </p>
+                          <p className="font-ui truncate text-xs text-muted-foreground">
+                            {sub.vendor ?? getCategoryLabel(sub.category)}
+                          </p>
+                        </div>
+                      </button>
+                      {renderActionsMenu(sub)}
+                    </div>
+
+                    <div className="flex items-baseline justify-between border-y border-border py-3">
+                      <div>
+                        <p className="font-numeric text-xl font-bold text-foreground">
+                          {formatCurrencyFromCents(sub.amountCents, sub.currency)}
+                        </p>
+                        <p className="font-ui text-[11px] text-muted-foreground">
+                          {BILLING_CYCLE_LABELS[sub.billingCycle]} ·{' '}
+                          <span className="font-numeric">
+                            {formatCurrencyFromCents(monthlyCents, sub.currency)}/mo
+                          </span>
+                        </p>
+                      </div>
+                      <Badge variant={getStatusBadgeVariant(sub.status)}>
+                        {SUBSCRIPTION_STATUS_LABELS[sub.status]}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                          Next Renewal
+                        </span>
+                        <span className="font-numeric font-medium text-foreground">
+                          {formatShortDate(sub.nextBillingDate)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                          Payment Method
+                        </span>
+                        <span className="font-ui block truncate font-medium text-foreground">
+                          {sub.paymentMethod || 'Not set'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <Badge variant="outline" className="text-[10px]">
+                        {getCategoryLabel(sub.category)}
+                      </Badge>
+                      <button
+                        type="button"
+                        onClick={() => setDetailSub(sub)}
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        View details →
+                      </button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
         )}
 
-        {filteredSubscriptions.length > PAGE_SIZE && (
+        {filteredAndSorted.length > PAGE_SIZE && (
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span className="font-numeric">
-              Page {safePage} of {totalPages} ({filteredSubscriptions.length} items)
+              Page {safePage} of {totalPages} ({filteredAndSorted.length} items)
             </span>
             <div className="flex items-center gap-1.5">
               <Button
@@ -574,6 +798,7 @@ export function SubscriptionsPage() {
             open={modalOpen}
             onOpenChange={setModalOpen}
             initialValue={editingSub}
+            defaultCurrency={preferredCurrency}
             onSubmit={handleSave}
           />
         )}
@@ -622,8 +847,8 @@ export function SubscriptionsPage() {
           }
         >
           <p className="font-ui text-xs text-muted-foreground">
-            Tip: If you only want to stop counting it without losing your history, cancel or archive
-            it instead.
+            Tip: If you only want to stop counting it without losing your history, mark it cancelled
+            or archive it instead.
           </p>
         </Modal>
       </div>

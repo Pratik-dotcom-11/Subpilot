@@ -9,15 +9,15 @@ export type BillingCycle =
 export type SubscriptionStatus = 'active' | 'trial' | 'paused' | 'canceled'
 
 export type SubscriptionCategory =
-  | 'productivity'
   | 'entertainment'
-  | 'cloud_infrastructure'
-  | 'developer_tools'
-  | 'ai_services'
-  | 'finance'
-  | 'health_fitness'
-  | 'news_media'
-  | 'utilities'
+  | 'music'
+  | 'productivity'
+  | 'education'
+  | 'cloud_storage'
+  | 'software'
+  | 'gaming'
+  | 'fitness'
+  | 'shopping'
   | 'other'
 
 export type UsageFrequency = 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'

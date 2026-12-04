@@ -48,20 +48,37 @@ export const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {
 
 export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
   active: 'Active',
-  trial: 'Trial',
   paused: 'Paused',
-  canceled: 'Canceled',
+  canceled: 'Cancelled',
+  trial: 'Trial',
 }
 
 export const SUBSCRIPTION_CATEGORY_LABELS: Record<SubscriptionCategory, string> = {
-  productivity: 'Productivity',
   entertainment: 'Entertainment',
-  cloud_infrastructure: 'Cloud & Infrastructure',
-  developer_tools: 'Developer Tools',
-  ai_services: 'AI Services',
-  finance: 'Finance',
-  health_fitness: 'Health & Fitness',
-  news_media: 'News & Media',
-  utilities: 'Utilities',
+  music: 'Music',
+  productivity: 'Productivity',
+  education: 'Education',
+  cloud_storage: 'Cloud Storage',
+  software: 'Software',
+  gaming: 'Gaming',
+  fitness: 'Fitness',
+  shopping: 'Shopping',
   other: 'Other',
 }
+
+export function getCategoryLabel(category: string): string {
+  if (category in SUBSCRIPTION_CATEGORY_LABELS) {
+    return SUBSCRIPTION_CATEGORY_LABELS[category as SubscriptionCategory]
+  }
+  return category.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+export const PAYMENT_METHOD_SUGGESTIONS = [
+  'UPI',
+  'Credit Card',
+  'Debit Card',
+  'Net Banking',
+  'PayPal',
+  'Apple Pay',
+  'Google Pay',
+] as const

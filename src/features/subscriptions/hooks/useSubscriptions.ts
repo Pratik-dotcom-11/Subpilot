@@ -11,6 +11,14 @@ import type {
   UpdateSubscriptionInput,
 } from '@/types'
 
+const SYNC_EVENT_NAME = 'subpilot:subscriptions-changed'
+
+function broadcastSubscriptionSync(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME))
+  }
+}
+
 export function useSubscriptions() {
   const { user, isConfigured } = useAuth()
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
@@ -63,19 +71,25 @@ export function useSubscriptions() {
     }
 
     let isMounted = true
-    void loadWorkspaceData().then(({ subs, history, err }) => {
-      if (!isMounted) return
-      if (err) {
-        setError(err)
-      } else {
-        setSubscriptions(subs ?? [])
-        setPriceHistory(history ?? [])
-      }
-      setIsLoading(false)
-    })
+    const runLoad = () => {
+      void loadWorkspaceData().then(({ subs, history, err }) => {
+        if (!isMounted) return
+        if (err) {
+          setError(err)
+        } else {
+          setSubscriptions(subs ?? [])
+          setPriceHistory(history ?? [])
+        }
+        setIsLoading(false)
+      })
+    }
+
+    runLoad()
+    window.addEventListener(SYNC_EVENT_NAME, runLoad)
 
     return () => {
       isMounted = false
+      window.removeEventListener(SYNC_EVENT_NAME, runLoad)
     }
   }, [canAccessWorkspace, loadWorkspaceData])
 
@@ -88,6 +102,7 @@ export function useSubscriptions() {
             a.nextBillingDate.localeCompare(b.nextBillingDate),
           ),
         )
+        broadcastSubscriptionSync()
       }
       return result
     },
@@ -109,6 +124,7 @@ export function useSubscriptions() {
           })
           return updated
         })
+        broadcastSubscriptionSync()
       }
       return result
     },
@@ -128,6 +144,7 @@ export function useSubscriptions() {
             item.id === subscriptionId ? { ...item, evaluation: result.data } : item,
           ),
         )
+        broadcastSubscriptionSync()
       }
       return result
     },
@@ -138,6 +155,7 @@ export function useSubscriptions() {
     const result = await subscriptionService.remove(id)
     if (!result.error) {
       setSubscriptions((prev) => prev.filter((item) => item.id !== id))
+      broadcastSubscriptionSync()
     }
     return result
   }, [])

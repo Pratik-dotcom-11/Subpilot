@@ -1,23 +1,25 @@
+import { useState } from 'react'
 import type { SubscriptionCategory } from '@/types'
 import { cn } from '@/lib/utils'
 
 interface ServiceAvatarProps {
   name: string
-  category?: SubscriptionCategory
-  size?: 'sm' | 'md'
+  category?: SubscriptionCategory | string
+  websiteUrl?: string | null
+  size?: 'sm' | 'md' | 'lg'
   className?: string
 }
 
-const CATEGORY_TONES: Record<SubscriptionCategory, string> = {
-  productivity: 'bg-[#FF641C]/12 text-[#D9480F] border-[#FF641C]/20',
+const CATEGORY_TONES: Record<string, string> = {
   entertainment: 'bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/20',
-  cloud_infrastructure: 'bg-[#2563EB]/10 text-[#2563EB] border-[#2563EB]/20',
-  developer_tools: 'bg-[#191919]/8 text-[#191919] border-[#191919]/15 dark:bg-white/10 dark:text-white dark:border-white/15',
-  ai_services: 'bg-[#16A34A]/12 text-[#15803D] border-[#16A34A]/20 dark:text-[#22C55E]',
-  finance: 'bg-[#16A34A]/12 text-[#15803D] border-[#16A34A]/20 dark:text-[#22C55E]',
-  health_fitness: 'bg-[#D97706]/12 text-[#B45309] border-[#D97706]/20 dark:text-[#F59E0B]',
-  news_media: 'bg-[#777777]/12 text-[#52525B] border-[#777777]/20 dark:text-zinc-300',
-  utilities: 'bg-[#2563EB]/10 text-[#2563EB] border-[#2563EB]/20',
+  music: 'bg-[#16A34A]/12 text-[#15803D] border-[#16A34A]/20 dark:text-[#22C55E]',
+  productivity: 'bg-[#FF641C]/12 text-[#D9480F] border-[#FF641C]/20',
+  education: 'bg-[#2563EB]/10 text-[#2563EB] border-[#2563EB]/20',
+  cloud_storage: 'bg-[#0891B2]/10 text-[#0E7490] border-[#0891B2]/20 dark:text-[#22D3EE]',
+  software: 'bg-[#191919]/8 text-[#191919] border-[#191919]/15 dark:bg-white/10 dark:text-white dark:border-white/15',
+  gaming: 'bg-[#7C3AED]/10 text-[#6D28D9] border-[#7C3AED]/20 dark:text-[#A78BFA]',
+  fitness: 'bg-[#D97706]/12 text-[#B45309] border-[#D97706]/20 dark:text-[#F59E0B]',
+  shopping: 'bg-[#EC4899]/10 text-[#DB2777] border-[#EC4899]/20 dark:text-[#F472B6]',
   other: 'bg-secondary text-foreground border-border',
 }
 
@@ -28,19 +30,66 @@ function getInitials(name: string): string {
   return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase()
 }
 
+function extractDomain(websiteUrl?: string | null): string | null {
+  if (!websiteUrl?.trim()) return null
+  try {
+    const withProtocol = /^https?:\/\//i.test(websiteUrl.trim())
+      ? websiteUrl.trim()
+      : `https://${websiteUrl.trim()}`
+    const parsed = new URL(withProtocol)
+    return parsed.hostname.includes('.') ? parsed.hostname : null
+  } catch {
+    return null
+  }
+}
+
 export function ServiceAvatar({
   name,
   category = 'other',
+  websiteUrl,
   size = 'md',
   className,
 }: ServiceAvatarProps) {
+  const domain = extractDomain(websiteUrl)
+  const [logoFailed, setLogoFailed] = useState(false)
+
+  const sizeClass =
+    size === 'sm'
+      ? 'h-7 w-7 text-[11px] rounded-lg'
+      : size === 'lg'
+        ? 'h-11 w-11 text-sm rounded-xl'
+        : 'h-9 w-9 text-xs rounded-xl'
+
+  const toneClass = CATEGORY_TONES[category] ?? CATEGORY_TONES.other
+
+  if (domain && !logoFailed) {
+    return (
+      <span
+        aria-hidden="true"
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center overflow-hidden border border-border bg-card p-1 shadow-2xs select-none',
+          sizeClass,
+          className,
+        )}
+      >
+        <img
+          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
+          alt=""
+          loading="lazy"
+          onError={() => setLogoFailed(true)}
+          className="h-full w-full rounded-[4px] object-contain"
+        />
+      </span>
+    )
+  }
+
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'font-heading inline-flex shrink-0 items-center justify-center rounded-xl border font-bold tracking-tight select-none',
-        size === 'sm' ? 'h-7 w-7 text-[11px]' : 'h-9 w-9 text-xs',
-        CATEGORY_TONES[category],
+        'font-heading inline-flex shrink-0 items-center justify-center border font-bold tracking-tight select-none',
+        sizeClass,
+        toneClass,
         className,
       )}
     >

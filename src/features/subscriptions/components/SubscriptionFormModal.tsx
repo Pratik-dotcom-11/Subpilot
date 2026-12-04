@@ -7,6 +7,7 @@ import { computeHealthEvaluation } from '@/features/analytics'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
+  PAYMENT_METHOD_SUGGESTIONS,
   SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   SUPPORTED_CURRENCIES,
@@ -22,18 +23,27 @@ import type {
   SubscriptionStatus,
   UsageFrequency,
 } from '@/types'
+import { formatCurrencyFromCents, normalizeToMonthlyCents } from '@/utils/currency'
+import { isValidOptionalUrl, normalizeWebsiteUrl } from '@/utils/validation'
 
 const CATEGORY_OPTIONS: readonly SelectOption<SubscriptionCategory>[] = (
   Object.entries(SUBSCRIPTION_CATEGORY_LABELS) as [SubscriptionCategory, string][]
 ).map(([value, label]) => ({ value, label }))
 
-const CYCLE_OPTIONS: readonly SelectOption<BillingCycle>[] = (
-  Object.entries(BILLING_CYCLE_LABELS) as [BillingCycle, string][]
-).map(([value, label]) => ({ value, label }))
+const RECURRING_CYCLE_OPTIONS: readonly SelectOption<BillingCycle>[] = [
+  { value: 'weekly', label: BILLING_CYCLE_LABELS.weekly },
+  { value: 'monthly', label: BILLING_CYCLE_LABELS.monthly },
+  { value: 'quarterly', label: BILLING_CYCLE_LABELS.quarterly },
+  { value: 'half_yearly', label: BILLING_CYCLE_LABELS.half_yearly },
+  { value: 'annual', label: BILLING_CYCLE_LABELS.annual },
+]
 
-const STATUS_OPTIONS: readonly SelectOption<SubscriptionStatus>[] = (
-  Object.entries(SUBSCRIPTION_STATUS_LABELS) as [SubscriptionStatus, string][]
-).map(([value, label]) => ({ value, label }))
+const STATUS_OPTIONS: readonly SelectOption<SubscriptionStatus>[] = [
+  { value: 'active', label: SUBSCRIPTION_STATUS_LABELS.active },
+  { value: 'paused', label: SUBSCRIPTION_STATUS_LABELS.paused },
+  { value: 'canceled', label: SUBSCRIPTION_STATUS_LABELS.canceled },
+  { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
+]
 
 const CURRENCY_OPTIONS: readonly SelectOption<string>[] = SUPPORTED_CURRENCIES.map((code) => ({
   value: code,
@@ -68,6 +78,15 @@ const SATISFACTION_OPTIONS: readonly SelectOption<string>[] = [
   { value: '1', label: '1 / 5 — Poor' },
 ]
 
+interface FieldErrors {
+  name?: string
+  amount?: string
+  nextBillingDate?: string
+  startedAt?: string
+  websiteUrl?: string
+  paymentMethod?: string
+}
+
 interface SubscriptionFormModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -96,7 +115,9 @@ export function SubscriptionFormModal({
   const [name, setName] = useState(initialValue?.name ?? '')
   const [vendor, setVendor] = useState(initialValue?.vendor ?? '')
   const [category, setCategory] = useState<SubscriptionCategory>(
-    initialValue?.category ?? 'productivity',
+    initialValue?.category && initialValue.category in SUBSCRIPTION_CATEGORY_LABELS
+      ? initialValue.category
+      : 'productivity',
   )
   const [priceInput, setPriceInput] = useState(
     initialValue ? (initialValue.amountCents / 100).toFixed(2) : '',
@@ -111,12 +132,13 @@ export function SubscriptionFormModal({
     initialValue?.nextBillingDate ?? getDefaultNextDate(),
   )
   const [paymentMethod, setPaymentMethod] = useState(initialValue?.paymentMethod ?? '')
+  const [websiteUrl, setWebsiteUrl] = useState(initialValue?.websiteUrl ?? '')
   const [reminderDays, setReminderDays] = useState(
     String(initialValue?.reminderDaysBefore ?? 3),
   )
   const [notes, setNotes] = useState(initialValue?.notes ?? '')
 
-  // Value Engine user-evaluated factors
+  // Value Engine factors
   const [usageFrequency, setUsageFrequency] = useState<UsageFrequency>(
     initialValue?.evaluation?.usageFrequency ?? 'weekly',
   )
@@ -130,8 +152,21 @@ export function SubscriptionFormModal({
     initialValue?.evaluation?.affordability ?? 'comfortable',
   )
 
-  const [formError, setFormError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const cycleOptions = useMemo(() => {
+    if (initialValue?.billingCycle === 'one_time') {
+      return [...RECURRING_CYCLE_OPTIONS, { value: 'one_time' as const, label: 'One-time' }]
+    }
+    return RECURRING_CYCLE_OPTIONS
+  }, [initialValue?.billingCycle])
+
+  const monthlyEquivalentPreviewCents = useMemo(() => {
+    const parsed = Number.parseFloat(priceInput)
+    if (Number.isNaN(parsed) || parsed < 0) return null
+    return normalizeToMonthlyCents(Math.round(parsed * 100), billingCycle)
+  }, [billingCycle, priceInput])
 
   const livePreview = useMemo(
     () =>
@@ -144,30 +179,58 @@ export function SubscriptionFormModal({
     [affordability, importance, satisfaction, usageFrequency],
   )
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setFormError(null)
-
+  const validate = (): boolean => {
+    const errs: FieldErrors = {}
     const trimmedName = name.trim()
+
     if (!trimmedName) {
-      setFormError('Subscription name is required.')
-      return
+      errs.name = 'Subscription name is required.'
+    } else if (trimmedName.length > 100) {
+      errs.name = 'Keep the subscription name under 100 characters.'
     }
 
     const parsedAmount = Number.parseFloat(priceInput)
-    if (Number.isNaN(parsedAmount) || parsedAmount < 0) {
-      setFormError('Enter a valid non-negative price.')
-      return
+    if (!priceInput.trim()) {
+      errs.amount = 'Subscription amount is required.'
+    } else if (Number.isNaN(parsedAmount) || !Number.isFinite(parsedAmount) || parsedAmount < 0) {
+      errs.amount = 'Enter a valid amount of 0 or greater.'
     }
+
     if (!nextBillingDate) {
-      setFormError('Next billing date is required.')
-      return
+      errs.nextBillingDate = 'Next renewal date is required.'
+    } else if (Number.isNaN(new Date(nextBillingDate).getTime())) {
+      errs.nextBillingDate = 'Enter a valid renewal date.'
     }
+
+    if (startedAt && Number.isNaN(new Date(startedAt).getTime())) {
+      errs.startedAt = 'Enter a valid start date.'
+    } else if (startedAt && nextBillingDate && startedAt > nextBillingDate) {
+      errs.nextBillingDate = 'Next renewal date cannot be earlier than the start date.'
+    }
+
+    if (websiteUrl.trim() && !isValidOptionalUrl(websiteUrl)) {
+      errs.websiteUrl = 'Enter a valid website URL (e.g. https://spotify.com).'
+    }
+
+    if (paymentMethod.trim().length > 80) {
+      errs.paymentMethod = 'Keep payment method under 80 characters.'
+    }
+
+    setFieldErrors(errs)
+    return Object.keys(errs).length === 0
+  }
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!validate()) return
+
+    const parsedAmount = Number.parseFloat(priceInput)
+    const normalizedUrl = websiteUrl.trim() ? normalizeWebsiteUrl(websiteUrl) : null
 
     setIsSubmitting(true)
     try {
       await onSubmit({
-        name: trimmedName,
+        name: name.trim(),
         vendor: vendor.trim() || null,
         category,
         amountCents: Math.round(parsedAmount * 100),
@@ -177,7 +240,8 @@ export function SubscriptionFormModal({
         startedAt: startedAt || null,
         nextBillingDate,
         paymentMethod: paymentMethod.trim() || null,
-        reminderDaysBefore: Math.max(0, Number.parseInt(reminderDays || '3', 10) || 0),
+        websiteUrl: normalizedUrl,
+        reminderDaysBefore: Math.min(60, Math.max(0, Number.parseInt(reminderDays || '3', 10) || 0)),
         notes: notes.trim() || null,
         evaluation: {
           usageFrequency,
@@ -197,37 +261,48 @@ export function SubscriptionFormModal({
       open={open}
       onOpenChange={onOpenChange}
       title={initialValue ? `Edit ${initialValue.name}` : 'Add Subscription'}
-      description="Enter recurring billing details manually to track renewals and value."
+      description="Track recurring costs, renewal dates, payment method, and perceived value."
       size="lg"
     >
-      <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+      <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4" noValidate>
+        {/* 1 & 2: Name & Provider */}
         <div className="grid gap-3.5 sm:grid-cols-2">
           <FormField
-            label="Service Name"
+            label="Subscription Name"
             required
-            placeholder="e.g. Figma, Linear, Spotify"
+            placeholder="e.g. Spotify Premium, Figma, Netflix"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            error={fieldErrors.name}
           />
           <FormField
-            label="Vendor / Provider"
-            placeholder="e.g. Figma Inc."
+            label="Provider / Brand"
+            placeholder="e.g. Spotify AB, Figma Inc."
             value={vendor}
             onChange={(e) => setVendor(e.target.value)}
           />
         </div>
 
+        {/* 4, 5 & 6: Amount, Currency, Billing Frequency */}
         <div className="grid gap-3.5 sm:grid-cols-3">
-          <FormField
-            label="Amount"
-            type="number"
-            step="0.01"
-            min="0"
-            required
-            placeholder="15.00"
-            value={priceInput}
-            onChange={(e) => setPriceInput(e.target.value)}
-          />
+          <div className="space-y-1">
+            <FormField
+              label="Subscription Amount"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              placeholder={currency === 'INR' ? '199.00' : '15.00'}
+              value={priceInput}
+              onChange={(e) => setPriceInput(e.target.value)}
+              error={fieldErrors.amount}
+            />
+            {monthlyEquivalentPreviewCents !== null && billingCycle !== 'monthly' && (
+              <p className="font-numeric text-[11px] text-muted-foreground">
+                ≈ {formatCurrencyFromCents(monthlyEquivalentPreviewCents, currency)}/mo equivalent
+              </p>
+            )}
+          </div>
           <div className="space-y-1.5">
             <span className="block text-sm font-medium text-foreground">Currency</span>
             <DropdownSelect
@@ -242,12 +317,13 @@ export function SubscriptionFormModal({
             <DropdownSelect
               value={billingCycle}
               onValueChange={setBillingCycle}
-              options={CYCLE_OPTIONS}
+              options={cycleOptions}
               ariaLabel="Billing Frequency"
             />
           </div>
         </div>
 
+        {/* 3 & 12: Category & Status */}
         <div className="grid gap-3.5 sm:grid-cols-2">
           <div className="space-y-1.5">
             <span className="block text-sm font-medium text-foreground">Category</span>
@@ -259,22 +335,24 @@ export function SubscriptionFormModal({
             />
           </div>
           <div className="space-y-1.5">
-            <span className="block text-sm font-medium text-foreground">Status</span>
+            <span className="block text-sm font-medium text-foreground">Subscription Status</span>
             <DropdownSelect
               value={status}
               onValueChange={setStatus}
               options={STATUS_OPTIONS}
-              ariaLabel="Status"
+              ariaLabel="Subscription Status"
             />
           </div>
         </div>
 
+        {/* 8, 7 & 9: Start Date, Next Renewal Date, Payment Method */}
         <div className="grid gap-3.5 sm:grid-cols-3">
           <FormField
             label="Start Date"
             type="date"
             value={startedAt}
             onChange={(e) => setStartedAt(e.target.value)}
+            error={fieldErrors.startedAt}
           />
           <FormField
             label="Next Renewal Date"
@@ -282,16 +360,8 @@ export function SubscriptionFormModal({
             required
             value={nextBillingDate}
             onChange={(e) => setNextBillingDate(e.target.value)}
+            error={fieldErrors.nextBillingDate}
           />
-          <FormField
-            label="Payment Method"
-            placeholder="e.g. Visa •••• 4242, UPI"
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-3.5 sm:grid-cols-3">
           <FormField
             label="Reminder Lead (days)"
             type="number"
@@ -300,17 +370,50 @@ export function SubscriptionFormModal({
             value={reminderDays}
             onChange={(e) => setReminderDays(e.target.value)}
           />
-          <div className="sm:col-span-2">
-            <FormField
-              label="Optional Notes"
-              placeholder="Seat count, renewal terms, or cancel instructions..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
+        </div>
+
+        {/* Payment Method + Quick Chips */}
+        <div className="space-y-2">
+          <FormField
+            label="Payment Method"
+            placeholder="e.g. HDFC Credit Card •••• 4242, UPI"
+            value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value)}
+            error={fieldErrors.paymentMethod}
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {PAYMENT_METHOD_SUGGESTIONS.map((method) => (
+              <button
+                key={method}
+                type="button"
+                onClick={() => setPaymentMethod(method)}
+                className="font-ui rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+              >
+                {method}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* Subscription Value Engine Self-Evaluation */}
+        {/* 10 & 11: Website (optional) & Notes (optional) */}
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <FormField
+            label="Subscription Website (optional)"
+            type="url"
+            placeholder="https://spotify.com"
+            value={websiteUrl}
+            onChange={(e) => setWebsiteUrl(e.target.value)}
+            error={fieldErrors.websiteUrl}
+          />
+          <FormField
+            label="Notes (optional)"
+            placeholder="Plan tier, shared seats, or cancel reminder..."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+
+        {/* Value Engine Self-Evaluation */}
         <div className="rounded-xl border border-border bg-surface-elevated/55 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
             <div>
@@ -318,7 +421,7 @@ export function SubscriptionFormModal({
                 Subscription Value Evaluation
               </p>
               <p className="font-ui text-[11px] text-muted-foreground">
-                Self-reported metrics power your transparent Health Score.
+                Self-reported evaluation used for your Health Score.
               </p>
             </div>
             <Badge
@@ -386,10 +489,9 @@ export function SubscriptionFormModal({
 
         <p className="font-ui flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <Info className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-          Subpilot records manual workspace entries and never connects to bank accounts.
+          Subpilot is a subscription tracking platform — it does not process payments or
+          automatically cancel external accounts.
         </p>
-
-        {formError && <p className="text-xs font-medium text-destructive">{formError}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

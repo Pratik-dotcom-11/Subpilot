@@ -1,16 +1,20 @@
-import { Calendar, CreditCard, Info, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
+import { Calendar, CreditCard, ExternalLink, Info, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
 import { Modal, ServiceAvatar } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { getEvaluationBreakdown } from '@/features/analytics'
 import {
   BILLING_CYCLE_LABELS,
-  SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
+  getCategoryLabel,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import type { Subscription } from '@/types'
-import { formatCurrencyFromCents, normalizeToAnnualCents } from '@/utils/currency'
+import {
+  formatCurrencyFromCents,
+  normalizeToAnnualCents,
+  normalizeToMonthlyCents,
+} from '@/utils/currency'
 import { formatShortDate } from '@/utils/date'
 
 interface SubscriptionDetailModalProps {
@@ -40,6 +44,7 @@ export function SubscriptionDetailModal({
       })
     : []
 
+  const monthlyCents = normalizeToMonthlyCents(subscription.amountCents, subscription.billingCycle)
   const annualCents = normalizeToAnnualCents(subscription.amountCents, subscription.billingCycle)
 
   return (
@@ -49,17 +54,22 @@ export function SubscriptionDetailModal({
       title={subscription.name}
       description={
         subscription.vendor
-          ? `${subscription.vendor} · ${SUBSCRIPTION_CATEGORY_LABELS[subscription.category]}`
-          : SUBSCRIPTION_CATEGORY_LABELS[subscription.category]
+          ? `${subscription.vendor} · ${getCategoryLabel(subscription.category)}`
+          : getCategoryLabel(subscription.category)
       }
       size="lg"
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface-elevated/50 p-4">
           <div className="flex items-center gap-3">
-            <ServiceAvatar name={subscription.name} category={subscription.category} />
+            <ServiceAvatar
+              name={subscription.name}
+              category={subscription.category}
+              websiteUrl={subscription.websiteUrl}
+              size="lg"
+            />
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-heading text-sm font-bold text-foreground">
                   {subscription.name}
                 </span>
@@ -78,8 +88,13 @@ export function SubscriptionDetailModal({
                 </Badge>
               </div>
               <p className="font-ui text-xs text-muted-foreground">
-                {BILLING_CYCLE_LABELS[subscription.billingCycle]} billing ·{' '}
-                {formatCurrencyFromCents(annualCents, subscription.currency)}/yr
+                {BILLING_CYCLE_LABELS[subscription.billingCycle]} · Monthly equiv:{' '}
+                <span className="font-numeric font-semibold text-foreground">
+                  {formatCurrencyFromCents(monthlyCents, subscription.currency)}/mo
+                </span>
+              </p>
+              <p className="font-numeric text-[11px] text-muted-foreground">
+                Annualized: {formatCurrencyFromCents(annualCents, subscription.currency)}/yr
               </p>
             </div>
           </div>
@@ -89,12 +104,12 @@ export function SubscriptionDetailModal({
               {formatCurrencyFromCents(subscription.amountCents, subscription.currency)}
             </p>
             <p className="text-[11px] text-muted-foreground">
-              per {subscription.billingCycle.replace('_', ' ')}
+              {BILLING_CYCLE_LABELS[subscription.billingCycle]}
             </p>
           </div>
         </div>
 
-        <div className="grid gap-3 text-xs sm:grid-cols-3">
+        <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-border bg-card p-3">
             <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <Calendar className="h-3.5 w-3.5 text-primary" />
@@ -102,6 +117,12 @@ export function SubscriptionDetailModal({
             </span>
             <p className="font-numeric mt-1 font-semibold text-foreground">
               {formatShortDate(subscription.nextBillingDate)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-3">
+            <span className="text-[11px] text-muted-foreground">Start Date</span>
+            <p className="font-numeric mt-1 font-semibold text-foreground">
+              {subscription.startedAt ? formatShortDate(subscription.startedAt) : 'Not recorded'}
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-3">
@@ -114,10 +135,22 @@ export function SubscriptionDetailModal({
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-3">
-            <span className="text-[11px] text-muted-foreground">Start Date</span>
-            <p className="font-numeric mt-1 font-semibold text-foreground">
-              {subscription.startedAt ? formatShortDate(subscription.startedAt) : 'Not recorded'}
-            </p>
+            <span className="text-[11px] text-muted-foreground">Website</span>
+            {subscription.websiteUrl ? (
+              <a
+                href={subscription.websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-ui mt-1 inline-flex max-w-full items-center gap-1 truncate font-semibold text-primary hover:underline"
+              >
+                <span className="truncate">
+                  {subscription.websiteUrl.replace(/^https?:\/\//, '')}
+                </span>
+                <ExternalLink className="h-3 w-3 shrink-0" />
+              </a>
+            ) : (
+              <p className="font-ui mt-1 font-semibold text-muted-foreground">Not linked</p>
+            )}
           </div>
         </div>
 
@@ -184,14 +217,14 @@ export function SubscriptionDetailModal({
             </div>
           ) : (
             <p className="font-ui mt-2 text-xs text-muted-foreground">
-              Edit this subscription or open Insights to rate usage frequency, importance,
+              Edit this subscription or open Insights to evaluate usage frequency, importance,
               satisfaction, and affordability.
             </p>
           )}
 
           <p className="font-ui mt-3 flex items-center gap-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
             <Info className="h-3.5 w-3.5 shrink-0 text-primary" />
-            Health Score reflects your self-reported evaluation, not automatic service usage tracking.
+            Tracking record only — cancel or update billing directly with your service provider.
           </p>
         </div>
 
