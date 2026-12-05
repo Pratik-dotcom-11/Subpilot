@@ -155,15 +155,20 @@ export function SubscriptionsPage() {
 
   useEffect(() => {
     let active = true
-    void intelligenceService
-      .getPreferences(user?.id ?? null, user?.email ?? '')
-      .then((res) => {
-        if (active && !res.error && res.data?.defaultCurrency) {
-          setPreferredCurrency(res.data.defaultCurrency)
-        }
-      })
+    const loadPrefs = () => {
+      void intelligenceService
+        .getPreferences(user?.id ?? null, user?.email ?? '')
+        .then((res) => {
+          if (active && !res.error && res.data?.defaultCurrency) {
+            setPreferredCurrency(res.data.defaultCurrency)
+          }
+        })
+    }
+    loadPrefs()
+    window.addEventListener('subpilot:subscriptions-changed', loadPrefs)
     return () => {
       active = false
+      window.removeEventListener('subpilot:subscriptions-changed', loadPrefs)
     }
   }, [user?.email, user?.id])
 
@@ -222,12 +227,12 @@ export function SubscriptionsPage() {
     return filteredAndSorted.slice(start, start + PAGE_SIZE)
   }, [filteredAndSorted, safePage])
 
-  const handleSave = async (input: CreateSubscriptionInput) => {
+  const handleSave = async (input: CreateSubscriptionInput): Promise<boolean> => {
     if (editingSub) {
       const res = await updateSubscription(editingSub.id, input)
       if (res.error) {
         notify({ title: 'Update failed', description: res.error.message, variant: 'error' })
-        return
+        return false
       }
       notify({
         title: 'Subscription updated',
@@ -238,7 +243,7 @@ export function SubscriptionsPage() {
       const res = await createSubscription(input)
       if (res.error) {
         notify({ title: 'Creation failed', description: res.error.message, variant: 'error' })
-        return
+        return false
       }
       notify({
         title: 'Subscription added',
@@ -250,6 +255,7 @@ export function SubscriptionsPage() {
       searchParams.delete('new')
       setSearchParams(searchParams, { replace: true })
     }
+    return true
   }
 
   const handleConfirmDelete = async () => {
@@ -816,6 +822,7 @@ export function SubscriptionsPage() {
             open={modalOpen}
             onOpenChange={setModalOpen}
             initialValue={editingSub}
+            existingSubscriptions={subscriptions}
             defaultCurrency={preferredCurrency}
             monthlyBudgetCents={monthlyBudgetCents}
             onSubmit={handleSave}

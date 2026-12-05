@@ -28,3 +28,33 @@ export function isValidOptionalUrl(raw: string): boolean {
   if (!raw.trim()) return true
   return normalizeWebsiteUrl(raw) !== null
 }
+
+export function isValidIsoCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [y, m, d] = value.split('-').map((part) => Number.parseInt(part, 10))
+  if (!y || !m || !d) return false
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
+export function validateSubscriptionMutationInput(
+  amountCents: number | undefined,
+  nextBillingDate: string | undefined,
+  startedAt?: string | null,
+): void {
+  if (amountCents !== undefined && (!Number.isFinite(amountCents) || amountCents < 0)) {
+    throw { code: 'INVALID_AMOUNT', message: 'Subscription amount must be zero or greater.' }
+  }
+  if (nextBillingDate !== undefined && !isValidIsoCalendarDate(nextBillingDate)) {
+    throw { code: 'INVALID_DATE', message: 'Next renewal date must be a valid YYYY-MM-DD date.' }
+  }
+  if (startedAt && !isValidIsoCalendarDate(startedAt)) {
+    throw { code: 'INVALID_DATE', message: 'Start date must be a valid YYYY-MM-DD date.' }
+  }
+  if (startedAt && nextBillingDate && startedAt > nextBillingDate) {
+    throw {
+      code: 'INVALID_DATE_RANGE',
+      message: 'Next renewal date cannot be earlier than the start date.',
+    }
+  }
+}

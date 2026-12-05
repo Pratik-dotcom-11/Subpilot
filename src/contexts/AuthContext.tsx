@@ -1,5 +1,5 @@
 import type { Session, User } from '@supabase/supabase-js'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '@/integrations/supabase'
 import { env } from '@/lib/env'
 import {
@@ -24,20 +24,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(false)
   const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(false)
   const [error, setError] = useState<AppErrorShape | null>(null)
+  const resolvedUserIdRef = useRef<string | null>(null)
 
-  const resolveOnboardingForUser = useCallback(async (nextUser: User | null): Promise<boolean> => {
-    if (!nextUser) {
-      setNeedsOnboarding(false)
+  const resolveOnboardingForUser = useCallback(
+    async (nextUser: User | null, silent = false): Promise<boolean> => {
+      if (!nextUser) {
+        resolvedUserIdRef.current = null
+        setNeedsOnboarding(false)
+        setProfileLoading(false)
+        return false
+      }
+      if (!silent) {
+        setProfileLoading(true)
+      }
+      const completed = await intelligenceService.getOnboardingStatus(nextUser.id)
+      const pending = !completed
+      resolvedUserIdRef.current = nextUser.id
+      setNeedsOnboarding(pending)
       setProfileLoading(false)
-      return false
-    }
-    setProfileLoading(true)
-    const completed = await intelligenceService.getOnboardingStatus(nextUser.id)
-    const pending = !completed
-    setNeedsOnboarding(pending)
-    setProfileLoading(false)
-    return pending
-  }, [])
+      return pending
+    },
+    [],
+  )
 
   useEffect(() => {
     if (!supabase) {
@@ -64,17 +72,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      const nextUid = nextSession?.user?.id ?? null
+      const sameResolvedUser = Boolean(nextUid && resolvedUserIdRef.current === nextUid)
+
+      if (event === 'SIGNED_IN' && nextSession?.user && !sameResolvedUser) {
+        setProfileLoading(true)
+      }
       setSession(nextSession)
       setUser(nextSession?.user ?? null)
 
       if (event === 'PASSWORD_RECOVERY') {
         setIsRecoveryMode(true)
       } else if (event === 'SIGNED_OUT') {
+        resolvedUserIdRef.current = null
         setIsRecoveryMode(false)
         setNeedsOnboarding(false)
         setProfileLoading(false)
-      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        void resolveOnboardingForUser(nextSession?.user ?? null)
+      } else if (event === 'SIGNED_IN') {
+        void resolveOnboardingForUser(nextSession?.user ?? null, sameResolvedUser)
+      } else if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        void resolveOnboardingForUser(nextSession?.user ?? null, true)
       }
     })
 
@@ -88,15 +105,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (credentials: SignInCredentials): Promise<boolean> => {
       setError(null)
       setIsLoading(true)
+      setProfileLoading(true)
       const result = await authService.signInWithPassword(credentials)
-      setIsLoading(false)
       if (result.error) {
         setError(result.error)
+        setProfileLoading(false)
+        setIsLoading(false)
         return false
       }
+      await resolveOnboardingForUser(result.data?.user ?? null)
       setSession(result.data?.session ?? null)
       setUser(result.data?.user ?? null)
-      await resolveOnboardingForUser(result.data?.user ?? null)
+      setIsLoading(false)
       return true
     },
     [resolveOnboardingForUser],
@@ -106,19 +126,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (credentials: SignUpCredentials): Promise<SignUpOutcome | null> => {
       setError(null)
       setIsLoading(true)
+      setProfileLoading(true)
       const result = await authService.signUpWithPassword(credentials)
-      setIsLoading(false)
       if (result.error || !result.data) {
         setError(
           result.error ?? { code: 'SIGNUP_FAILED', message: 'Unable to create your account.' },
         )
+        setProfileLoading(false)
+        setIsLoading(false)
         return null
       }
       if (result.data.session) {
+        await resolveOnboardingForUser(result.data.user)
         setSession(result.data.session)
         setUser(result.data.user)
-        await resolveOnboardingForUser(result.data.user)
+      } else {
+        setProfileLoading(false)
       }
+      setIsLoading(false)
       return result.data
     },
     [resolveOnboardingForUser],
@@ -190,9 +215,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return resolveOnboardingForUser(user)
   }, [resolveOnboardingForUser, user])
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (scope: 'local' | 'global' = 'local') => {
     setError(null)
-    const result = await authService.signOut()
+    const result = await authService.signOut(scope)
     if (result.error) {
       setError(result.error)
       return

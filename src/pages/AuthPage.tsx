@@ -187,7 +187,6 @@ export function AuthPage() {
         description: 'Signed in to your Subpilot workspace.',
         variant: 'success',
       })
-      navigate(safeRedirect, { replace: true })
     }
   }
 

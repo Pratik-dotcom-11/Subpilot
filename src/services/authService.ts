@@ -137,10 +137,10 @@ export const authService = {
     }, 'Unable to update password.')
   },
 
-  async signOut(): Promise<ServiceResult<void>> {
+  async signOut(scope: 'local' | 'global' = 'local'): Promise<ServiceResult<void>> {
     return executeService(async () => {
       if (!supabase) return
-      const { error } = await supabase.auth.signOut()
+      const { error } = await supabase.auth.signOut({ scope })
       if (error) throw error
     }, 'Unable to sign out cleanly.')
   },

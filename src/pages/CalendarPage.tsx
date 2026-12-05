@@ -143,13 +143,18 @@ export function CalendarPage() {
 
   useEffect(() => {
     let active = true
-    void intelligenceService.getPreferences(user?.id ?? null, user?.email ?? '').then((res) => {
-      if (active && !res.error && res.data?.defaultCurrency) {
-        setPreferredCurrency(res.data.defaultCurrency)
-      }
-    })
+    const loadPrefs = () => {
+      void intelligenceService.getPreferences(user?.id ?? null, user?.email ?? '').then((res) => {
+        if (active && !res.error && res.data?.defaultCurrency) {
+          setPreferredCurrency(res.data.defaultCurrency)
+        }
+      })
+    }
+    loadPrefs()
+    window.addEventListener('subpilot:subscriptions-changed', loadPrefs)
     return () => {
       active = false
+      window.removeEventListener('subpilot:subscriptions-changed', loadPrefs)
     }
   }, [user?.email, user?.id])
 
@@ -259,44 +264,47 @@ export function CalendarPage() {
     setSelectedDayIso(todayIso)
   }
 
-  const handleCreateTrial = async (input: CreateSubscriptionInput) => {
+  const handleCreateTrial = async (input: CreateSubscriptionInput): Promise<boolean> => {
     const res = await createSubscription(input)
     if (res.error) {
       notify({ title: 'Could not save trial', description: res.error.message, variant: 'error' })
-      return
+      return false
     }
     notify({
       title: `Free trial protected: ${input.name}`,
       description: `Reminder set (${formatReminderLeadLabel(input.reminderDaysBefore ?? 3)}).`,
       variant: 'success',
     })
+    return true
   }
 
   const handleConvertExistingToTrial = async (
     subscriptionId: string,
     input: UpdateSubscriptionInput,
-  ) => {
+  ): Promise<boolean> => {
     const res = await updateSubscription(subscriptionId, input)
     if (res.error) {
       notify({ title: 'Could not link trial', description: res.error.message, variant: 'error' })
-      return
+      return false
     }
     notify({
       title: 'Trial protection attached',
       description: 'Updated subscription with explicit trial end date and reminder lead.',
       variant: 'success',
     })
+    return true
   }
 
-  const handleSaveEdit = async (input: CreateSubscriptionInput) => {
-    if (!editingSub) return
+  const handleSaveEdit = async (input: CreateSubscriptionInput): Promise<boolean> => {
+    if (!editingSub) return false
     const res = await updateSubscription(editingSub.id, input)
     if (res.error) {
       notify({ title: 'Update failed', description: res.error.message, variant: 'error' })
-      return
+      return false
     }
     notify({ title: `${input.name} updated`, variant: 'success' })
     setEditingSub(null)
+    return true
   }
 
   const upcomingColumns: readonly DataTableColumn<UpcomingRenewalEntry>[] = [
@@ -981,7 +989,12 @@ export function CalendarPage() {
           }}
           onDelete={(sub) => {
             void deleteSubscription(sub.id).then((res) => {
-              if (!res.error) notify({ title: `${sub.name} deleted`, variant: 'info' })
+              if (res.error) {
+                notify({ title: 'Delete failed', description: res.error.message, variant: 'error' })
+                return
+              }
+              setSelectedSub(null)
+              notify({ title: `${sub.name} deleted`, variant: 'info' })
             })
           }}
         />

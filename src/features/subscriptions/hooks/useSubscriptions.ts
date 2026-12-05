@@ -48,6 +48,15 @@ export function useSubscriptions() {
     const list = result.data ?? []
     const nameMap = new Map(list.map((s) => [s.id, s.name]))
     const historyRes = await intelligenceService.listPriceHistory(user?.id ?? null, nameMap)
+    if (historyRes.error) {
+      return {
+        subs: list,
+        history: null,
+        budget: prefRes.data?.monthlyBudgetCents ?? null,
+        timezone: prefRes.data?.timezone || 'Asia/Kolkata',
+        err: historyRes.error,
+      }
+    }
     return {
       subs: list,
       history: historyRes.data ?? [],
@@ -83,11 +92,21 @@ export function useSubscriptions() {
   }, [canAccessWorkspace, loadWorkspaceData])
 
   useEffect(() => {
+    let isMounted = true
     if (!canAccessWorkspace) {
-      return
+      void Promise.resolve().then(() => {
+        if (!isMounted) return
+        setSubscriptions([])
+        setPriceHistory([])
+        setMonthlyBudgetCents(null)
+        setError(null)
+        setIsLoading(false)
+      })
+      return () => {
+        isMounted = false
+      }
     }
 
-    let isMounted = true
     const runLoad = () => {
       void loadWorkspaceData().then(({ subs, history, budget, timezone, err }) => {
         if (!isMounted) return
@@ -186,6 +205,7 @@ export function useSubscriptions() {
     const result = await subscriptionService.remove(id)
     if (!result.error) {
       setSubscriptions((prev) => prev.filter((item) => item.id !== id))
+      setPriceHistory((prev) => prev.filter((item) => item.subscriptionId !== id))
       broadcastSubscriptionSync()
     }
     return result

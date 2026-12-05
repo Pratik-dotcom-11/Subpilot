@@ -96,9 +96,10 @@ interface SubscriptionFormModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialValue?: Subscription | null
+  existingSubscriptions?: readonly Subscription[]
   defaultCurrency?: string
   monthlyBudgetCents?: number | null
-  onSubmit: (input: CreateSubscriptionInput) => Promise<void>
+  onSubmit: (input: CreateSubscriptionInput) => Promise<boolean | void>
 }
 
 function getDefaultNextDate(): string {
@@ -115,6 +116,7 @@ export function SubscriptionFormModal({
   open,
   onOpenChange,
   initialValue,
+  existingSubscriptions = [],
   defaultCurrency = DEFAULT_CURRENCY,
   monthlyBudgetCents = null,
   onSubmit,
@@ -161,7 +163,28 @@ export function SubscriptionFormModal({
   )
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [duplicateAcknowledged, setDuplicateAcknowledged] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const matchingDuplicate = useMemo(() => {
+    if (initialValue) return null
+    const cleanName = name.trim().toLowerCase()
+    if (!cleanName) return null
+    const parsed = priceInput.trim() ? Number.parseFloat(priceInput) : 0
+    const candidateCents = Number.isNaN(parsed) ? -1 : Math.round(parsed * 100)
+    return (
+      existingSubscriptions.find(
+        (sub) =>
+          !sub.archivedAt &&
+          sub.status !== 'canceled' &&
+          sub.name.trim().toLowerCase() === cleanName &&
+          sub.billingCycle === billingCycle &&
+          sub.amountCents === candidateCents &&
+          sub.currency === currency,
+      ) ?? null
+    )
+  }, [billingCycle, currency, existingSubscriptions, initialValue, name, priceInput])
 
   const cycleOptions = useMemo(() => {
     if (initialValue?.billingCycle === 'one_time') {
@@ -209,12 +232,23 @@ export function SubscriptionFormModal({
 
     if (!nextBillingDate) {
       errs.nextBillingDate = 'Next renewal date is required.'
-    } else if (Number.isNaN(new Date(nextBillingDate).getTime())) {
-      errs.nextBillingDate = 'Enter a valid renewal date.'
+    } else if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(nextBillingDate) ||
+      Number.isNaN(new Date(nextBillingDate).getTime()) ||
+      nextBillingDate < '1970-01-01' ||
+      nextBillingDate > '2100-12-31'
+    ) {
+      errs.nextBillingDate = 'Enter a valid renewal date between 1970 and 2100.'
     }
 
-    if (startedAt && Number.isNaN(new Date(startedAt).getTime())) {
-      errs.startedAt = 'Enter a valid start date.'
+    if (
+      startedAt &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(startedAt) ||
+        Number.isNaN(new Date(startedAt).getTime()) ||
+        startedAt < '1970-01-01' ||
+        startedAt > '2100-12-31')
+    ) {
+      errs.startedAt = 'Enter a valid start date between 1970 and 2100.'
     } else if (startedAt && nextBillingDate && startedAt > nextBillingDate) {
       errs.nextBillingDate = 'Next renewal date cannot be earlier than the start date.'
     }
@@ -233,7 +267,16 @@ export function SubscriptionFormModal({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setSubmitError(null)
     if (!validate()) return
+
+    if (matchingDuplicate && !duplicateAcknowledged) {
+      setDuplicateAcknowledged(true)
+      setSubmitError(
+        `A matching active subscription "${matchingDuplicate.name}" (${matchingDuplicate.billingCycle}) already exists. Click again to confirm adding a separate duplicate.`,
+      )
+      return
+    }
 
     const parsedAmount = priceInput.trim() ? Number.parseFloat(priceInput) : 0
     const normalizedUrl = websiteUrl.trim() ? normalizeWebsiteUrl(websiteUrl) : null
@@ -242,7 +285,7 @@ export function SubscriptionFormModal({
 
     setIsSubmitting(true)
     try {
-      await onSubmit({
+      const result = await onSubmit({
         name: name.trim(),
         vendor: vendor.trim() || null,
         category,
@@ -264,7 +307,13 @@ export function SubscriptionFormModal({
           satisfaction,
         },
       })
-      onOpenChange(false)
+      if (result !== false) {
+        onOpenChange(false)
+      } else {
+        setSubmitError('Unable to save subscription. Please review the alert and retry.')
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save subscription.')
     } finally {
       setIsSubmitting(false)
     }
@@ -538,6 +587,12 @@ export function SubscriptionFormModal({
           Subpilot is a subscription tracking platform — it does not process payments or
           automatically cancel external accounts.
         </p>
+
+        {submitError && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            {submitError}
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

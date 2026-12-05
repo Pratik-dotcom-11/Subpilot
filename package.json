@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test tests/value-engine.test.ts tests/savings-simulator.test.ts tests/calendar-schedule.test.ts tests/price-intelligence.test.ts tests/ai-advisor.test.ts tests/analytics-reports.test.ts tests/settings.test.ts",
+    "test": "node --test tests/value-engine.test.ts tests/savings-simulator.test.ts tests/calendar-schedule.test.ts tests/price-intelligence.test.ts tests/ai-advisor.test.ts tests/analytics-reports.test.ts tests/settings.test.ts tests/integration-audit.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -34,6 +34,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "playwright": "^1.65.2",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"

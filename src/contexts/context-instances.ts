@@ -51,7 +51,7 @@ export interface AuthContextValue {
   updatePassword: (newPassword: string) => Promise<boolean>
   completeOnboarding: (payload: OnboardingPayload) => Promise<boolean>
   refreshOnboardingStatus: () => Promise<boolean>
-  signOut: () => Promise<void>
+  signOut: (scope?: 'local' | 'global') => Promise<void>
   clearError: () => void
 }
 

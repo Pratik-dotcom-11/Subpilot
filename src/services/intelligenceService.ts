@@ -121,8 +121,12 @@ export const intelligenceService = {
         .order('computed_at', { ascending: false }),
       monthlyBudgetCents === undefined
         ? client.from('profiles').select('monthly_budget_cents').eq('id', userId).maybeSingle()
-        : Promise.resolve({ data: { monthly_budget_cents: monthlyBudgetCents } }),
+        : Promise.resolve({ data: { monthly_budget_cents: monthlyBudgetCents }, error: null }),
     ])
+
+    if (usageRes.error) throw usageRes.error
+    if (scoresRes.error) throw scoresRes.error
+    if (profileRes.error) throw profileRes.error
 
     const resolvedBudget =
       monthlyBudgetCents !== undefined
@@ -241,9 +245,16 @@ export const intelligenceService = {
   async recordPriceChange(
     userId: string | null,
     entry: Omit<PriceHistoryEntry, 'id' | 'createdAt'>,
-  ): Promise<void> {
-    if (entry.previousAmountCents === entry.newAmountCents) return
-    if (!isValidCurrencyCode(entry.currency)) return
+  ): Promise<ServiceResult<{ recorded: boolean; notificationCreated: boolean }>> {
+    if (entry.previousAmountCents === entry.newAmountCents) {
+      return { data: { recorded: false, notificationCreated: false }, error: null }
+    }
+    if (!isValidCurrencyCode(entry.currency)) {
+      return {
+        data: null,
+        error: { code: 'INVALID_CURRENCY', message: `Unsupported currency: ${entry.currency}` },
+      }
+    }
 
     const metrics = calculatePriceChangeMetrics(entry.previousAmountCents, entry.newAmountCents)
     const prefsRes = await this.getPreferences(userId)
@@ -255,56 +266,97 @@ export const intelligenceService = {
     const notifBody = `Updated from ${formatCurrencyFromCents(metrics.previousAmountCents, entry.currency)} to ${formatCurrencyFromCents(metrics.newAmountCents, entry.currency)} (${signSymbol}${formatCurrencyFromCents(metrics.absoluteDifferenceCents, entry.currency)} · ${formatSignedPercentage(metrics.percentageDifference)}).`
 
     if (!supabase) {
-      const list = readLocalJson<PriceHistoryEntry[]>(STORAGE_KEYS.priceHistory, [])
-      const next: PriceHistoryEntry = {
-        ...entry,
-        id: `ph-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      }
-      writeLocalJson(STORAGE_KEYS.priceHistory, [next, ...list])
-
-      if (alertsEnabled) {
-        const notifications = readLocalJson<UserNotificationRecord[]>(
-          STORAGE_KEYS.notifications,
-          [],
-        )
-        const nextNotif: UserNotificationRecord = {
-          id: `notif-pc-${Date.now()}`,
-          title: notifTitle,
-          body: notifBody,
-          category: 'price_change',
-          readAt: null,
+      return executeService(async () => {
+        const list = readLocalJson<PriceHistoryEntry[]>(STORAGE_KEYS.priceHistory, [])
+        const next: PriceHistoryEntry = {
+          ...entry,
+          id: `ph-${Date.now()}`,
           createdAt: new Date().toISOString(),
-          source: 'database',
         }
-        writeLocalJson(STORAGE_KEYS.notifications, [nextNotif, ...notifications].slice(0, 30))
+        writeLocalJson(STORAGE_KEYS.priceHistory, [next, ...list])
+
+        let notificationCreated = false
+        if (alertsEnabled) {
+          const notifications = readLocalJson<UserNotificationRecord[]>(
+            STORAGE_KEYS.notifications,
+            [],
+          )
+          const todayPrefix = new Date().toISOString().slice(0, 10)
+          const duplicateToday = notifications.some(
+            (n) =>
+              n.category === 'price_change' &&
+              n.title === notifTitle &&
+              n.body === notifBody &&
+              n.createdAt.startsWith(todayPrefix),
+          )
+          if (!duplicateToday) {
+            const nextNotif: UserNotificationRecord = {
+              id: `notif-pc-${Date.now()}`,
+              title: notifTitle,
+              body: notifBody,
+              category: 'price_change',
+              readAt: null,
+              createdAt: new Date().toISOString(),
+              source: 'database',
+            }
+            writeLocalJson(STORAGE_KEYS.notifications, [nextNotif, ...notifications].slice(0, 30))
+            notificationCreated = true
+          }
+        }
+        return { recorded: true, notificationCreated }
+      }, 'Failed to save local price history.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to record price changes.' },
       }
-      return
     }
 
-    if (!userId) return
-    const client = requireSupabaseClient()
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const previousAmount = Number((metrics.previousAmountCents / 100).toFixed(2))
+      const newAmount = Number((metrics.newAmountCents / 100).toFixed(2))
 
-    const previousAmount = Number((metrics.previousAmountCents / 100).toFixed(2))
-    const newAmount = Number((metrics.newAmountCents / 100).toFixed(2))
-
-    await client.from('subscription_price_history').insert({
-      user_id: userId,
-      subscription_id: entry.subscriptionId,
-      previous_amount: previousAmount,
-      new_amount: newAmount,
-      currency: entry.currency,
-      effective_date: entry.effectiveOn,
-    })
-
-    if (alertsEnabled) {
-      await client.from('notifications').insert({
+      const { error: historyError } = await client.from('subscription_price_history').insert({
         user_id: userId,
-        title: notifTitle,
-        body: notifBody,
-        category: 'price_change',
+        subscription_id: entry.subscriptionId,
+        previous_amount: previousAmount,
+        new_amount: newAmount,
+        currency: entry.currency,
+        effective_date: entry.effectiveOn,
       })
-    }
+      if (historyError) throw historyError
+
+      let notificationCreated = false
+      if (alertsEnabled) {
+        const dayStartIso = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`
+        const { data: existingNotifs, error: checkError } = await client
+          .from('notifications')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('category', 'price_change')
+          .eq('title', notifTitle)
+          .eq('body', notifBody)
+          .gte('created_at', dayStartIso)
+          .limit(1)
+        if (checkError) throw checkError
+
+        if (!existingNotifs || existingNotifs.length === 0) {
+          const { error: notifError } = await client.from('notifications').insert({
+            user_id: userId,
+            title: notifTitle,
+            body: notifBody,
+            category: 'price_change',
+          })
+          if (notifError) throw notifError
+          notificationCreated = true
+        }
+      }
+
+      return { recorded: true, notificationCreated }
+    }, 'Failed to record price change history.')
   },
 
   async listPriceHistory(
@@ -535,42 +587,63 @@ export const intelligenceService = {
     }, 'Failed to load notifications.')
   },
 
-  async markNotificationRead(userId: string | null, notificationId: string): Promise<void> {
+  async markNotificationRead(
+    userId: string | null,
+    notificationId: string,
+  ): Promise<ServiceResult<void>> {
     const readAt = new Date().toISOString()
     if (!supabase) {
-      const list = readLocalJson<UserNotificationRecord[]>(STORAGE_KEYS.notifications, [])
-      writeLocalJson(
-        STORAGE_KEYS.notifications,
-        list.map((n) => (n.id === notificationId ? { ...n, readAt } : n)),
-      )
-      return
+      return executeService(async () => {
+        const list = readLocalJson<UserNotificationRecord[]>(STORAGE_KEYS.notifications, [])
+        writeLocalJson(
+          STORAGE_KEYS.notifications,
+          list.map((n) => (n.id === notificationId ? { ...n, readAt } : n)),
+        )
+      }, 'Failed to update notification state locally.')
     }
-    if (!userId) return
-    const client = requireSupabaseClient()
-    await client
-      .from('notifications')
-      .update({ read_at: readAt })
-      .eq('id', notificationId)
-      .eq('user_id', userId)
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to manage notifications.' },
+      }
+    }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { error } = await client
+        .from('notifications')
+        .update({ read_at: readAt })
+        .eq('id', notificationId)
+        .eq('user_id', userId)
+      if (error) throw error
+    }, 'Failed to mark notification as read.')
   },
 
-  async markAllNotificationsRead(userId: string | null): Promise<void> {
+  async markAllNotificationsRead(userId: string | null): Promise<ServiceResult<void>> {
     const readAt = new Date().toISOString()
     if (!supabase) {
-      const list = readLocalJson<UserNotificationRecord[]>(STORAGE_KEYS.notifications, [])
-      writeLocalJson(
-        STORAGE_KEYS.notifications,
-        list.map((n) => ({ ...n, readAt: n.readAt ?? readAt })),
-      )
-      return
+      return executeService(async () => {
+        const list = readLocalJson<UserNotificationRecord[]>(STORAGE_KEYS.notifications, [])
+        writeLocalJson(
+          STORAGE_KEYS.notifications,
+          list.map((n) => ({ ...n, readAt: n.readAt ?? readAt })),
+        )
+      }, 'Failed to update notifications locally.')
     }
-    if (!userId) return
-    const client = requireSupabaseClient()
-    await client
-      .from('notifications')
-      .update({ read_at: readAt })
-      .eq('user_id', userId)
-      .is('read_at', null)
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to manage notifications.' },
+      }
+    }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { error } = await client
+        .from('notifications')
+        .update({ read_at: readAt })
+        .eq('user_id', userId)
+        .is('read_at', null)
+      if (error) throw error
+    }, 'Failed to mark all notifications as read.')
   },
 
   async getOnboardingStatus(userId: string | null): Promise<boolean> {
@@ -711,6 +784,10 @@ export const intelligenceService = {
         client.auth.getUser(),
       ])
 
+      if (profileRes.error) throw profileRes.error
+      if (prefRes.error) throw prefRes.error
+      if (notifPrefRes.error) throw notifPrefRes.error
+
       const oauthAvatar =
         typeof authUserRes.data.user?.user_metadata?.avatar_url === 'string'
           ? authUserRes.data.user.user_metadata.avatar_url
@@ -766,6 +843,7 @@ export const intelligenceService = {
     userId: string | null,
     prefs: WorkspacePreferences,
     themeMode: 'light' | 'dark' | 'system',
+    options?: { syncAuthMetadata?: boolean },
   ): Promise<ServiceResult<WorkspacePreferences>> {
     const nextPrefs: WorkspacePreferences = {
       ...prefs,
@@ -829,13 +907,15 @@ export const intelligenceService = {
       if (prefRes.error) throw prefRes.error
       if (notifPrefRes.error) throw notifPrefRes.error
 
-      // Sync display name / avatar to Auth metadata (best effort)
-      await client.auth.updateUser({
-        data: {
-          full_name: nextPrefs.fullName.trim() || null,
-          avatar_url: nextPrefs.avatarUrl.trim() || null,
-        },
-      })
+      if (options?.syncAuthMetadata !== false) {
+        // Sync display name / avatar to Auth metadata (best effort)
+        await client.auth.updateUser({
+          data: {
+            full_name: nextPrefs.fullName.trim() || null,
+            avatar_url: nextPrefs.avatarUrl.trim() || null,
+          },
+        })
+      }
 
       return nextPrefs
     }, 'Failed to save preferences.')
@@ -1059,7 +1139,7 @@ export const intelligenceService = {
           ? turn.prompt.trim().slice(0, 60) || 'Subscription Advisor Chat'
           : undefined
 
-      await client
+      const { error: convoUpdateError } = await client
         .from('ai_conversations')
         .update({
           ...(nextTitle ? { title: nextTitle } : {}),
@@ -1068,6 +1148,8 @@ export const intelligenceService = {
         })
         .eq('id', conversationId)
         .eq('user_id', userId)
+
+      if (convoUpdateError) throw convoUpdateError
 
       return (data ?? []).map((row) => ({
         id: row.id,
@@ -1182,7 +1264,7 @@ export const intelligenceService = {
               authDeleted?: boolean
               message?: string
             }
-            await client.auth.signOut()
+            await client.auth.signOut({ scope: payload.authDeleted ? 'local' : 'global' })
             return {
               workspacePurged: Boolean(payload.workspacePurged ?? true),
               authDeleted: Boolean(payload.authDeleted),

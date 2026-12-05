@@ -10,6 +10,7 @@ import type {
   UpdateSubscriptionInput,
 } from '@/types'
 import { normalizeToAnnualCents, normalizeToMonthlyCents } from '@/utils/currency'
+import { validateSubscriptionMutationInput } from '@/utils/validation'
 import { executeService, type ServiceResult } from './base'
 import { intelligenceService, type SubscriptionCostContext } from './intelligenceService'
 
@@ -327,6 +328,11 @@ export const subscriptionService = {
     }
 
     return executeService(async () => {
+      validateSubscriptionMutationInput(
+        input.amountCents,
+        input.nextBillingDate,
+        input.startedAt,
+      )
       const client = requireSupabaseClient()
       const { data, error } = await client
         .from('subscriptions')
@@ -382,6 +388,11 @@ export const subscriptionService = {
   ): Promise<ServiceResult<Subscription>> {
     if (!supabase) {
       return executeService(async () => {
+        validateSubscriptionMutationInput(
+          input.amountCents,
+          input.nextBillingDate,
+          input.startedAt,
+        )
         const existing = readLocalSubscriptions()
         const target = existing.find((item) => item.id === subscriptionId)
         if (!target) {
@@ -389,7 +400,7 @@ export const subscriptionService = {
         }
 
         if (input.amountCents !== undefined && input.amountCents !== target.amountCents) {
-          await intelligenceService.recordPriceChange(null, {
+          const priceRes = await intelligenceService.recordPriceChange(null, {
             subscriptionId,
             subscriptionName: input.name ?? target.name,
             previousAmountCents: target.amountCents,
@@ -397,6 +408,7 @@ export const subscriptionService = {
             currency: input.currency ?? target.currency,
             effectiveOn: new Date().toISOString().slice(0, 10),
           })
+          if (priceRes.error) throw priceRes.error
         }
 
         const nextAmountCents = input.amountCents ?? target.amountCents
@@ -469,7 +481,23 @@ export const subscriptionService = {
     }
 
     return executeService(async () => {
+      validateSubscriptionMutationInput(
+        input.amountCents,
+        input.nextBillingDate,
+        input.startedAt,
+      )
       const client = requireSupabaseClient()
+
+      let resolvedPreviousAmountCents = previousSubscription?.amountCents
+      if (resolvedPreviousAmountCents === undefined && input.amountCents !== undefined) {
+        const { data: existingRow, error: fetchPrevErr } = await client
+          .from('subscriptions')
+          .select('amount_cents')
+          .eq('id', subscriptionId)
+          .maybeSingle()
+        if (fetchPrevErr) throw fetchPrevErr
+        resolvedPreviousAmountCents = existingRow?.amount_cents
+      }
 
       const { data, error } = await client
         .from('subscriptions')
@@ -515,18 +543,19 @@ export const subscriptionService = {
       if (error) throw error
 
       if (
-        previousSubscription &&
+        resolvedPreviousAmountCents !== undefined &&
         input.amountCents !== undefined &&
-        input.amountCents !== previousSubscription.amountCents
+        input.amountCents !== resolvedPreviousAmountCents
       ) {
-        await intelligenceService.recordPriceChange(data.user_id, {
+        const priceRes = await intelligenceService.recordPriceChange(data.user_id, {
           subscriptionId,
           subscriptionName: data.name,
-          previousAmountCents: previousSubscription.amountCents,
+          previousAmountCents: resolvedPreviousAmountCents,
           newAmountCents: input.amountCents,
           currency: data.currency,
           effectiveOn: new Date().toISOString().slice(0, 10),
         })
+        if (priceRes.error) throw priceRes.error
       }
 
       let savedEval: SubscriptionEvaluation | null = previousSubscription?.evaluation ?? null

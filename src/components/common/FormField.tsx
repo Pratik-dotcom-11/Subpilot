@@ -33,7 +33,11 @@ export function FormField({
     <div className={cn('space-y-1.5', containerClassName)}>
       <Label htmlFor={fieldId} className="flex items-center gap-1">
         <span>{label}</span>
-        {required && <span className="text-destructive">*</span>}
+        {required && (
+          <span aria-hidden="true" className="text-destructive">
+            *
+          </span>
+        )}
       </Label>
       <div className="relative flex items-center">
         {leadingAddon && (

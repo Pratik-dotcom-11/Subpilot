@@ -226,11 +226,23 @@ export function SettingsPage() {
   }
 
   const handleThemeSelect = async (mode: ThemeMode) => {
+    const previousMode = theme
     setTheme(mode)
     const nextPrefs: WorkspacePreferences = { ...prefs, theme: mode }
     setPrefs(nextPrefs)
     if (user?.id || !isConfigured) {
-      await intelligenceService.savePreferences(user?.id ?? null, nextPrefs, mode)
+      const res = await intelligenceService.savePreferences(user?.id ?? null, nextPrefs, mode, {
+        syncAuthMetadata: false,
+      })
+      if (res.error) {
+        setTheme(previousMode)
+        setPrefs((curr) => ({ ...curr, theme: previousMode }))
+        notify({
+          title: 'Could not persist theme',
+          description: res.error.message,
+          variant: 'error',
+        })
+      }
     }
   }
 
@@ -289,16 +301,13 @@ export function SettingsPage() {
   }
 
   const handleSignOut = async () => {
-    await signOut()
+    await signOut('local')
     notify({ title: 'Signed out cleanly', variant: 'info' })
     navigate(ROUTES.auth)
   }
 
   const handleSignOutAll = async () => {
-    if (supabase) {
-      await supabase.auth.signOut({ scope: 'global' })
-    }
-    await signOut()
+    await signOut('global')
     notify({ title: 'All sessions signed out', variant: 'info' })
     navigate(ROUTES.auth)
   }
@@ -393,7 +402,7 @@ export function SettingsPage() {
       description: res.data.message,
       variant: 'info',
     })
-    await signOut()
+    await signOut('local')
     navigate(ROUTES.landing)
   }
 

@@ -25,11 +25,11 @@ interface FreeTrialModalProps {
   subscriptions: readonly Subscription[]
   defaultCurrency?: string
   timeZone?: string
-  onCreateTrial: (input: CreateSubscriptionInput) => Promise<void>
+  onCreateTrial: (input: CreateSubscriptionInput) => Promise<boolean | void>
   onConvertExistingToTrial: (
     subscriptionId: string,
     input: UpdateSubscriptionInput,
-  ) => Promise<void>
+  ) => Promise<boolean | void>
 }
 
 interface TrialFieldErrors {
@@ -93,6 +93,7 @@ export function FreeTrialModal({
   const [confirmedPaidConversion, setConfirmedPaidConversion] = useState(false)
   const [reminderDays, setReminderDays] = useState('3')
   const [errors, setErrors] = useState<TrialFieldErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const existingOptions = useMemo<SelectOption<string>[]>(
@@ -147,6 +148,7 @@ export function FreeTrialModal({
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setSubmitError(null)
     if (!validate()) return
 
     const parsedAmount = expectedFirstPayment.trim()
@@ -157,35 +159,40 @@ export function FreeTrialModal({
 
     setIsSubmitting(true)
     try {
-      if (mode === 'existing' && selectedExistingId) {
-        await onConvertExistingToTrial(selectedExistingId, {
-          status: 'trial',
-          startedAt: trialStartDate,
-          nextBillingDate: trialEndDate,
-          trialEndsAt: trialEndDate,
-          trialConvertsToPaid: Boolean(confirmedPaidConversion && parsedAmount > 0),
-          amountCents: confirmedPaidConversion ? Math.round(parsedAmount * 100) : 0,
-          currency,
-          billingCycle,
-          reminderDaysBefore: Number.isNaN(reminderDaysBefore) ? 3 : reminderDaysBefore,
-        })
+      const result =
+        mode === 'existing' && selectedExistingId
+          ? await onConvertExistingToTrial(selectedExistingId, {
+              status: 'trial',
+              startedAt: trialStartDate,
+              nextBillingDate: trialEndDate,
+              trialEndsAt: trialEndDate,
+              trialConvertsToPaid: Boolean(confirmedPaidConversion && parsedAmount > 0),
+              amountCents: confirmedPaidConversion ? Math.round(parsedAmount * 100) : 0,
+              currency,
+              billingCycle,
+              reminderDaysBefore: Number.isNaN(reminderDaysBefore) ? 3 : reminderDaysBefore,
+            })
+          : await onCreateTrial({
+              name: associatedName.trim(),
+              vendor: vendor.trim() || null,
+              category,
+              amountCents,
+              currency,
+              billingCycle,
+              status: 'trial',
+              startedAt: trialStartDate,
+              nextBillingDate: trialEndDate,
+              trialEndsAt: trialEndDate,
+              trialConvertsToPaid: Boolean(confirmedPaidConversion && parsedAmount > 0),
+              reminderDaysBefore: Number.isNaN(reminderDaysBefore) ? 3 : reminderDaysBefore,
+            })
+      if (result !== false) {
+        onOpenChange(false)
       } else {
-        await onCreateTrial({
-          name: associatedName.trim(),
-          vendor: vendor.trim() || null,
-          category,
-          amountCents,
-          currency,
-          billingCycle,
-          status: 'trial',
-          startedAt: trialStartDate,
-          nextBillingDate: trialEndDate,
-          trialEndsAt: trialEndDate,
-          trialConvertsToPaid: Boolean(confirmedPaidConversion && parsedAmount > 0),
-          reminderDaysBefore: Number.isNaN(reminderDaysBefore) ? 3 : reminderDaysBefore,
-        })
+        setSubmitError('Unable to save trial details. Please review the alert and retry.')
       }
-      onOpenChange(false)
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save free trial.')
     } finally {
       setIsSubmitting(false)
     }
@@ -377,6 +384,12 @@ export function FreeTrialModal({
           Trial events are derived from your Supabase subscriptions ledger. Cancel trials directly
           with the vendor before expiration.
         </p>
+
+        {submitError && (
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            {submitError}
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

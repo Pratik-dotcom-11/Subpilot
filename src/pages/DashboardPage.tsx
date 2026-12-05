@@ -124,6 +124,7 @@ export function DashboardPage() {
   const [horizonMonths, setHorizonMonths] = useState('6')
   const [displayName, setDisplayName] = useState('')
   const [preferredCurrency, setPreferredCurrency] = useState<string>(DEFAULT_CURRENCY)
+  const [selectedCurrency, setSelectedCurrency] = useState<string | undefined>(undefined)
   const [monthlyBudgetCents, setMonthlyBudgetCents] = useState<number | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
 
@@ -133,16 +134,21 @@ export function DashboardPage() {
 
   useEffect(() => {
     let active = true
-    void intelligenceService
-      .getPreferences(user?.id ?? null, user?.email ?? '')
-      .then((res) => {
-        if (!active || res.error || !res.data) return
-        setDisplayName(res.data.fullName)
-        setPreferredCurrency(res.data.defaultCurrency || DEFAULT_CURRENCY)
-        setMonthlyBudgetCents(res.data.monthlyBudgetCents)
-      })
+    const loadPrefs = () => {
+      void intelligenceService
+        .getPreferences(user?.id ?? null, user?.email ?? '')
+        .then((res) => {
+          if (!active || res.error || !res.data) return
+          setDisplayName(res.data.fullName)
+          setPreferredCurrency(res.data.defaultCurrency || DEFAULT_CURRENCY)
+          setMonthlyBudgetCents(res.data.monthlyBudgetCents)
+        })
+    }
+    loadPrefs()
+    window.addEventListener('subpilot:subscriptions-changed', loadPrefs)
     return () => {
       active = false
+      window.removeEventListener('subpilot:subscriptions-changed', loadPrefs)
     }
   }, [user?.email, user?.id])
 
@@ -167,27 +173,53 @@ export function DashboardPage() {
     }).format(new Date()),
   )
 
+  const availableCurrencies = useMemo(() => {
+    const active = subscriptions.filter(
+      (s) => !s.archivedAt && (s.status === 'active' || s.status === 'trial'),
+    )
+    return Array.from(new Set(active.map((s) => s.currency))).sort((a, b) => {
+      if (a === preferredCurrency) return -1
+      if (b === preferredCurrency) return 1
+      return a.localeCompare(b)
+    })
+  }, [preferredCurrency, subscriptions])
+
+  const displayCurrency =
+    selectedCurrency && availableCurrencies.includes(selectedCurrency)
+      ? selectedCurrency
+      : availableCurrencies.includes(preferredCurrency)
+        ? preferredCurrency
+        : (availableCurrencies[0] ?? preferredCurrency)
+
+  const currencyScopedSubs = useMemo(() => {
+    if (availableCurrencies.length <= 1) return subscriptions
+    return subscriptions.filter((s) => s.currency === displayCurrency)
+  }, [availableCurrencies.length, displayCurrency, subscriptions])
+
   const summary = useMemo(
-    () => computeSubscriptionSummary(subscriptions, preferredCurrency),
-    [preferredCurrency, subscriptions],
+    () => computeSubscriptionSummary(currencyScopedSubs, displayCurrency),
+    [currencyScopedSubs, displayCurrency],
   )
-  const categoryData = useMemo(() => computeSpendByCategory(subscriptions), [subscriptions])
+  const categoryData = useMemo(
+    () => computeSpendByCategory(currencyScopedSubs),
+    [currencyScopedSubs],
+  )
   const trajectoryData = useMemo(
-    () => computeSpendTrajectory(subscriptions, Number.parseInt(horizonMonths, 10) || 6),
-    [horizonMonths, subscriptions],
+    () => computeSpendTrajectory(currencyScopedSubs, Number.parseInt(horizonMonths, 10) || 6),
+    [currencyScopedSubs, horizonMonths],
   )
   const advisorInsights = useMemo(
-    () => generateAdvisorRecommendations(subscriptions).slice(0, 4),
-    [subscriptions],
+    () => generateAdvisorRecommendations(currencyScopedSubs).slice(0, 4),
+    [currencyScopedSubs],
   )
 
   const activeSubs = useMemo(
-    () => subscriptions.filter((s) => s.status === 'active' || s.status === 'trial'),
-    [subscriptions],
+    () => currencyScopedSubs.filter((s) => s.status === 'active' || s.status === 'trial'),
+    [currencyScopedSubs],
   )
   const canceledCount = useMemo(
-    () => subscriptions.filter((s) => s.status === 'canceled').length,
-    [subscriptions],
+    () => currencyScopedSubs.filter((s) => s.status === 'canceled').length,
+    [currencyScopedSubs],
   )
 
   const upcomingRenewals = useMemo(() => {
@@ -233,7 +265,7 @@ export function DashboardPage() {
     notify({ title: 'Dashboard refreshed', variant: 'info', durationMs: 2500 })
   }
 
-  const handleSave = async (input: CreateSubscriptionInput) => {
+  const handleSave = async (input: CreateSubscriptionInput): Promise<boolean> => {
     const result = editingSub
       ? await updateSubscription(editingSub.id, input)
       : await createSubscription(input)
@@ -243,13 +275,14 @@ export function DashboardPage() {
         description: result.error.message,
         variant: 'error',
       })
-      return
+      return false
     }
     notify({
       title: editingSub ? 'Subscription updated' : 'Subscription added',
       description: `${input.name} saved to your workspace.`,
       variant: 'success',
     })
+    return true
   }
 
   const showNewUserEmpty = subscriptions.length === 0 && !isLoading && !error
@@ -279,6 +312,30 @@ export function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {availableCurrencies.length > 1 && (
+              <div
+                className="inline-flex rounded-lg border border-border bg-card p-0.5"
+                role="group"
+                aria-label="Dashboard currency scope"
+              >
+                {availableCurrencies.map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setSelectedCurrency(code)}
+                    className={cn(
+                      'font-numeric rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                      displayCurrency === code
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
               <button
                 type="button"
@@ -814,6 +871,7 @@ export function DashboardPage() {
               }
             }}
             initialValue={editingSub}
+            existingSubscriptions={subscriptions}
             defaultCurrency={preferredCurrency}
             monthlyBudgetCents={monthlyBudgetCents}
             onSubmit={handleSave}
@@ -832,9 +890,16 @@ export function DashboardPage() {
           }}
           onDelete={(sub) => {
             void deleteSubscription(sub.id).then((res) => {
-              if (!res.error) {
-                notify({ title: `${sub.name} deleted`, variant: 'info' })
+              if (res.error) {
+                notify({
+                  title: 'Delete failed',
+                  description: res.error.message,
+                  variant: 'error',
+                })
+                return
               }
+              setSelectedSub(null)
+              notify({ title: `${sub.name} deleted`, variant: 'info' })
             })
           }}
         />

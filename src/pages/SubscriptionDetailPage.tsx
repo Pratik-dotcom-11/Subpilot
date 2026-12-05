@@ -61,15 +61,16 @@ export function SubscriptionDetailPage() {
     [priceHistory, subscription],
   )
 
-  const handleSaveEdit = async (input: CreateSubscriptionInput) => {
-    if (!subscription) return
+  const handleSaveEdit = async (input: CreateSubscriptionInput): Promise<boolean> => {
+    if (!subscription) return false
     const res = await updateSubscription(subscription.id, input)
     if (res.error) {
       notify({ title: 'Update failed', description: res.error.message, variant: 'error' })
-      return
+      return false
     }
     notify({ title: `${input.name} updated`, variant: 'success' })
     setEditOpen(false)
+    return true
   }
 
   const handleConfirmDelete = async () => {

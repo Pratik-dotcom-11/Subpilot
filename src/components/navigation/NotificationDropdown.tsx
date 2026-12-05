@@ -24,7 +24,7 @@ import { daysUntilDate, formatShortDate } from '@/utils/date'
 export function NotificationDropdown() {
   const { user } = useAuth()
   const { subscriptions } = useSubscriptions()
-  const { notifications: sessionToasts, clearAll } = useNotifications()
+  const { notifications: sessionToasts, notify, clearAll } = useNotifications()
   const [storedRecords, setStoredRecords] = useState<UserNotificationRecord[]>([])
   const [inAppEnabled, setInAppEnabled] = useState(true)
   const [renewalEnabled, setRenewalEnabled] = useState(true)
@@ -101,6 +101,22 @@ export function NotificationDropdown() {
     return alerts
   }, [dismissedDerivedTimestamps, inAppEnabled, renewalEnabled, subscriptions, trialEnabled])
 
+  const dedupedDerived = useMemo(() => {
+    if (!inAppEnabled) return []
+    const storedTitles = new Set(storedRecords.map((rec) => rec.title.toLowerCase()))
+    return derivedAlerts.filter((alert) => {
+      const normalized = alert.title.toLowerCase()
+      if (storedTitles.has(normalized)) return false
+      const subName = normalized.replace(/^(upcoming renewal|trial expiring):\s*/i, '')
+      return !storedRecords.some(
+        (rec) =>
+          rec.category === 'renewal' &&
+          rec.title.toLowerCase().includes(subName) &&
+          daysUntilDate(rec.createdAt.slice(0, 10)) === 0,
+      )
+    })
+  }, [derivedAlerts, inAppEnabled, storedRecords])
+
   const allItems = useMemo<UserNotificationRecord[]>(() => {
     const toastRecords: UserNotificationRecord[] = sessionToasts.map((item) => ({
       id: `toast-${item.id}`,
@@ -111,14 +127,22 @@ export function NotificationDropdown() {
       createdAt: new Date(item.createdAt).toISOString(),
       source: 'derived',
     }))
-    return [...toastRecords, ...derivedAlerts, ...(inAppEnabled ? storedRecords : [])]
-  }, [derivedAlerts, inAppEnabled, sessionToasts, storedRecords])
+    return [...toastRecords, ...dedupedDerived, ...(inAppEnabled ? storedRecords : [])]
+  }, [dedupedDerived, inAppEnabled, sessionToasts, storedRecords])
 
   const unreadCount = allItems.filter((item) => !item.readAt).length
 
   const handleMarkItemRead = async (item: UserNotificationRecord) => {
     if (item.source === 'database') {
-      await intelligenceService.markNotificationRead(user?.id ?? null, item.id)
+      const res = await intelligenceService.markNotificationRead(user?.id ?? null, item.id)
+      if (res.error) {
+        notify({
+          title: 'Could not update notification',
+          description: res.error.message,
+          variant: 'error',
+        })
+        return
+      }
       setStoredRecords((prev) =>
         prev.map((rec) => (rec.id === item.id ? { ...rec, readAt: new Date().toISOString() } : rec)),
       )
@@ -129,7 +153,15 @@ export function NotificationDropdown() {
   }
 
   const handleMarkAllRead = async () => {
-    await intelligenceService.markAllNotificationsRead(user?.id ?? null)
+    const res = await intelligenceService.markAllNotificationsRead(user?.id ?? null)
+    if (res.error) {
+      notify({
+        title: 'Could not mark notifications read',
+        description: res.error.message,
+        variant: 'error',
+      })
+      return
+    }
     const now = new Date().toISOString()
     setStoredRecords((prev) => prev.map((rec) => ({ ...rec, readAt: rec.readAt ?? now })))
     setDismissedDerivedTimestamps((prev) => {
