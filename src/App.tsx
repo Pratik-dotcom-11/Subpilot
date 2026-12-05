@@ -17,6 +17,7 @@ import {
   OnboardingPage,
   SettingsPage,
   SimulatorPage,
+  SubscriptionDetailPage,
   SubscriptionsPage,
   ValueEnginePage,
 } from '@/pages'
@@ -55,6 +56,14 @@ export default function App() {
                       element={
                         <ProtectedRoute>
                           <SubscriptionsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={`${ROUTES.subscriptions}/:id`}
+                      element={
+                        <ProtectedRoute>
+                          <SubscriptionDetailPage />
                         </ProtectedRoute>
                       }
                     />

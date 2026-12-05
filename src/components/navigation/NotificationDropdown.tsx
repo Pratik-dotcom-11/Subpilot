@@ -32,13 +32,18 @@ export function NotificationDropdown() {
 
   useEffect(() => {
     let active = true
-    void intelligenceService.listNotifications(user?.id ?? null).then((res) => {
-      if (active && !res.error && res.data) {
-        setStoredRecords(res.data)
-      }
-    })
+    const loadNotifications = () => {
+      void intelligenceService.listNotifications(user?.id ?? null).then((res) => {
+        if (active && !res.error && res.data) {
+          setStoredRecords(res.data)
+        }
+      })
+    }
+    loadNotifications()
+    window.addEventListener('subpilot:subscriptions-changed', loadNotifications)
     return () => {
       active = false
+      window.removeEventListener('subpilot:subscriptions-changed', loadNotifications)
     }
   }, [user?.id])
 

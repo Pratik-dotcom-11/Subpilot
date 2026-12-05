@@ -17,6 +17,7 @@ export const ROUTES = {
   landing: '/',
   dashboard: '/overview',
   subscriptions: '/subscriptions',
+  subscriptionDetail: (id: string) => `/subscriptions/${id}`,
   calendar: '/calendar',
   insights: '/insights',
   valueEngine: '/value-engine',

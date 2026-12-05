@@ -185,6 +185,7 @@ export interface WorkspacePreferences {
   defaultReminderDays: number
   renewalRemindersEnabled: boolean
   trialRemindersEnabled: boolean
+  priceChangeAlertsEnabled: boolean
   weeklyDigestEnabled: boolean
   onboardingCompleted?: boolean
 }

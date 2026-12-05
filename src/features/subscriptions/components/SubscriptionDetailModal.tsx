@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Modal, ServiceAvatar } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { PriceHistorySection } from '@/features/price-intelligence'
 import {
   BILLING_CYCLE_LABELS,
   ROUTES,
@@ -259,6 +260,8 @@ export function SubscriptionDetailModal({
           </p>
         </div>
 
+        <PriceHistorySection subscription={subscription} compact />
+
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           {onDelete ? (
             <Button
@@ -278,6 +281,17 @@ export function SubscriptionDetailModal({
           )}
 
           <div className="flex items-center gap-2">
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+            >
+              <Link to={ROUTES.subscriptionDetail(subscription.id)}>
+                Full detail page
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </Button>
             {onEdit && (
               <Button
                 variant="outline"

@@ -336,6 +336,39 @@ export interface Database {
         }
         Relationships: []
       }
+      subscription_price_history: {
+        Row: {
+          id: string
+          user_id: string
+          subscription_id: string
+          previous_amount: number
+          new_amount: number
+          currency: string
+          effective_date: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          subscription_id: string
+          previous_amount: number
+          new_amount: number
+          currency?: string
+          effective_date?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          subscription_id?: string
+          previous_amount?: number
+          new_amount?: number
+          currency?: string
+          effective_date?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           id: string
@@ -376,6 +409,7 @@ export interface Database {
           date_format: string
           renewal_reminders_enabled: boolean
           trial_reminders_enabled: boolean
+          price_change_alerts_enabled: boolean
           updated_at: string
         }
         Insert: {
@@ -387,6 +421,7 @@ export interface Database {
           date_format?: string
           renewal_reminders_enabled?: boolean
           trial_reminders_enabled?: boolean
+          price_change_alerts_enabled?: boolean
           updated_at?: string
         }
         Update: {
@@ -398,6 +433,7 @@ export interface Database {
           date_format?: string
           renewal_reminders_enabled?: boolean
           trial_reminders_enabled?: boolean
+          price_change_alerts_enabled?: boolean
           updated_at?: string
         }
         Relationships: []

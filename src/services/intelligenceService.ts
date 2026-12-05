@@ -1,3 +1,8 @@
+import {
+  calculatePriceChangeMetrics,
+  formatSignedPercentage,
+  isValidCurrencyCode,
+} from '@/features/price-intelligence/calculations'
 import { requireSupabaseClient, supabase, type Json } from '@/integrations/supabase'
 import {
   computeValueEvaluation,
@@ -16,6 +21,7 @@ import type {
   UserNotificationRecord,
   WorkspacePreferences,
 } from '@/types'
+import { formatCurrencyFromCents } from '@/utils/currency'
 import { executeService, type ServiceResult } from './base'
 
 const STORAGE_KEYS = {
@@ -210,6 +216,16 @@ export const intelligenceService = {
     entry: Omit<PriceHistoryEntry, 'id' | 'createdAt'>,
   ): Promise<void> {
     if (entry.previousAmountCents === entry.newAmountCents) return
+    if (!isValidCurrencyCode(entry.currency)) return
+
+    const metrics = calculatePriceChangeMetrics(entry.previousAmountCents, entry.newAmountCents)
+    const prefsRes = await this.getPreferences(userId)
+    const alertsEnabled = prefsRes.data?.priceChangeAlertsEnabled ?? true
+
+    const directionWord = metrics.direction === 'increase' ? 'increased' : 'decreased'
+    const signSymbol = metrics.direction === 'increase' ? '+' : '-'
+    const notifTitle = `Price ${directionWord}: ${entry.subscriptionName}`
+    const notifBody = `Updated from ${formatCurrencyFromCents(metrics.previousAmountCents, entry.currency)} to ${formatCurrencyFromCents(metrics.newAmountCents, entry.currency)} (${signSymbol}${formatCurrencyFromCents(metrics.absoluteDifferenceCents, entry.currency)} · ${formatSignedPercentage(metrics.percentageDifference)}).`
 
     if (!supabase) {
       const list = readLocalJson<PriceHistoryEntry[]>(STORAGE_KEYS.priceHistory, [])
@@ -219,19 +235,49 @@ export const intelligenceService = {
         createdAt: new Date().toISOString(),
       }
       writeLocalJson(STORAGE_KEYS.priceHistory, [next, ...list])
+
+      if (alertsEnabled) {
+        const notifications = readLocalJson<UserNotificationRecord[]>(
+          STORAGE_KEYS.notifications,
+          [],
+        )
+        const nextNotif: UserNotificationRecord = {
+          id: `notif-pc-${Date.now()}`,
+          title: notifTitle,
+          body: notifBody,
+          category: 'price_change',
+          readAt: null,
+          createdAt: new Date().toISOString(),
+          source: 'database',
+        }
+        writeLocalJson(STORAGE_KEYS.notifications, [nextNotif, ...notifications].slice(0, 30))
+      }
       return
     }
 
     if (!userId) return
     const client = requireSupabaseClient()
-    await client.from('price_history').insert({
+
+    const previousAmount = Number((metrics.previousAmountCents / 100).toFixed(2))
+    const newAmount = Number((metrics.newAmountCents / 100).toFixed(2))
+
+    await client.from('subscription_price_history').insert({
       user_id: userId,
       subscription_id: entry.subscriptionId,
-      previous_amount_cents: entry.previousAmountCents,
-      new_amount_cents: entry.newAmountCents,
+      previous_amount: previousAmount,
+      new_amount: newAmount,
       currency: entry.currency,
-      effective_on: entry.effectiveOn,
+      effective_date: entry.effectiveOn,
     })
+
+    if (alertsEnabled) {
+      await client.from('notifications').insert({
+        user_id: userId,
+        title: notifTitle,
+        body: notifBody,
+        category: 'price_change',
+      })
+    }
   },
 
   async listPriceHistory(
@@ -254,24 +300,66 @@ export const intelligenceService = {
     return executeService(async () => {
       const client = requireSupabaseClient()
       const { data, error } = await client
-        .from('price_history')
+        .from('subscription_price_history')
         .select('*')
         .eq('user_id', userId)
+        .order('effective_date', { ascending: false })
         .order('created_at', { ascending: false })
-        .limit(20)
+        .limit(50)
 
       if (error) throw error
       return (data ?? []).map((row) => ({
         id: row.id,
         subscriptionId: row.subscription_id,
         subscriptionName: subNameMap.get(row.subscription_id) ?? 'Subscription',
-        previousAmountCents: row.previous_amount_cents,
-        newAmountCents: row.new_amount_cents,
+        previousAmountCents: Math.round(Number(row.previous_amount) * 100),
+        newAmountCents: Math.round(Number(row.new_amount) * 100),
         currency: row.currency,
-        effectiveOn: row.effective_on,
+        effectiveOn: row.effective_date,
         createdAt: row.created_at,
       }))
     }, 'Failed to load price history.')
+  },
+
+  async listSubscriptionPriceHistory(
+    userId: string | null,
+    subscriptionId: string,
+    subscriptionName: string,
+  ): Promise<ServiceResult<PriceHistoryEntry[]>> {
+    if (!supabase) {
+      const local = readLocalJson<PriceHistoryEntry[]>(STORAGE_KEYS.priceHistory, [])
+      return {
+        data: local
+          .filter((item) => item.subscriptionId === subscriptionId)
+          .map((item) => ({ ...item, subscriptionName })),
+        error: null,
+      }
+    }
+
+    if (!userId) return { data: [], error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('subscription_price_history')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('subscription_id', subscriptionId)
+        .order('effective_date', { ascending: false })
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        subscriptionId: row.subscription_id,
+        subscriptionName,
+        previousAmountCents: Math.round(Number(row.previous_amount) * 100),
+        newAmountCents: Math.round(Number(row.new_amount) * 100),
+        currency: row.currency,
+        effectiveOn: row.effective_date,
+        createdAt: row.created_at,
+      }))
+    }, 'Failed to load subscription price history.')
   },
 
   async listScenarios(userId: string | null): Promise<ServiceResult<SavingsScenario[]>> {
@@ -529,6 +617,7 @@ export const intelligenceService = {
       defaultReminderDays: 3,
       renewalRemindersEnabled: true,
       trialRemindersEnabled: true,
+      priceChangeAlertsEnabled: true,
       weeklyDigestEnabled: true,
       onboardingCompleted: false,
     }
@@ -558,6 +647,7 @@ export const intelligenceService = {
         defaultReminderDays: prefRes.data?.default_reminder_days ?? 3,
         renewalRemindersEnabled: prefRes.data?.renewal_reminders_enabled ?? true,
         trialRemindersEnabled: prefRes.data?.trial_reminders_enabled ?? true,
+        priceChangeAlertsEnabled: prefRes.data?.price_change_alerts_enabled ?? true,
         weeklyDigestEnabled: prefRes.data?.weekly_digest_enabled ?? true,
         onboardingCompleted: Boolean(profileRes.data?.onboarding_completed),
       }
@@ -602,6 +692,7 @@ export const intelligenceService = {
           date_format: prefs.dateFormat,
           renewal_reminders_enabled: prefs.renewalRemindersEnabled,
           trial_reminders_enabled: prefs.trialRemindersEnabled,
+          price_change_alerts_enabled: prefs.priceChangeAlertsEnabled,
           weekly_digest_enabled: prefs.weeklyDigestEnabled,
         }),
       ])

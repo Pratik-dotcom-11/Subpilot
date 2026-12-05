@@ -55,6 +55,7 @@ export function SettingsPage() {
     defaultReminderDays: 3,
     renewalRemindersEnabled: true,
     trialRemindersEnabled: true,
+    priceChangeAlertsEnabled: true,
     weeklyDigestEnabled: true,
   })
   const [budgetInput, setBudgetInput] = useState('')
@@ -334,6 +335,11 @@ export function SettingsPage() {
                     key: 'trialRemindersEnabled' as const,
                     label: 'Trial expiration reminders',
                     desc: 'Flag trials before they convert to paid cycles',
+                  },
+                  {
+                    key: 'priceChangeAlertsEnabled' as const,
+                    label: 'Price change alerts',
+                    desc: 'Generate a notification whenever you record a price increase or decrease',
                   },
                   {
                     key: 'weeklyDigestEnabled' as const,
