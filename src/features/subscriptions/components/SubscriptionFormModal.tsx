@@ -3,6 +3,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { DropdownSelect, FormField, Modal } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { TRIAL_REMINDER_OPTIONS } from '@/features/calendar/schedule'
 import { computeValueEvaluation } from '@/features/value-engine'
 import {
   BILLING_CYCLE_LABELS,
@@ -76,6 +77,12 @@ const SATISFACTION_OPTIONS: readonly SelectOption<SatisfactionLevel>[] = [
   { value: 'unsatisfied', label: SATISFACTION_LEVEL_LABELS.unsatisfied },
 ]
 
+const TRIAL_REMINDER_SELECT_OPTIONS: readonly SelectOption<string>[] =
+  TRIAL_REMINDER_OPTIONS.map((opt) => ({
+    value: String(opt.value),
+    label: opt.label,
+  }))
+
 interface FieldErrors {
   name?: string
   amount?: string
@@ -127,9 +134,13 @@ export function SubscriptionFormModal({
     initialValue?.billingCycle ?? 'monthly',
   )
   const [status, setStatus] = useState<SubscriptionStatus>(initialValue?.status ?? 'active')
+  const [trialConvertsToPaid, setTrialConvertsToPaid] = useState<boolean>(
+    initialValue?.trialConvertsToPaid ??
+      Boolean(initialValue && initialValue.status === 'trial' && initialValue.amountCents > 0),
+  )
   const [startedAt, setStartedAt] = useState(initialValue?.startedAt ?? getTodayDate())
   const [nextBillingDate, setNextBillingDate] = useState(
-    initialValue?.nextBillingDate ?? getDefaultNextDate(),
+    initialValue?.trialEndsAt ?? initialValue?.nextBillingDate ?? getDefaultNextDate(),
   )
   const [paymentMethod, setPaymentMethod] = useState(initialValue?.paymentMethod ?? '')
   const [websiteUrl, setWebsiteUrl] = useState(initialValue?.websiteUrl ?? '')
@@ -189,7 +200,9 @@ export function SubscriptionFormModal({
 
     const parsedAmount = Number.parseFloat(priceInput)
     if (!priceInput.trim()) {
-      errs.amount = 'Subscription amount is required.'
+      if (status !== 'trial') {
+        errs.amount = 'Subscription amount is required.'
+      }
     } else if (Number.isNaN(parsedAmount) || !Number.isFinite(parsedAmount) || parsedAmount < 0) {
       errs.amount = 'Enter a valid amount of 0 or greater.'
     }
@@ -222,8 +235,10 @@ export function SubscriptionFormModal({
     event.preventDefault()
     if (!validate()) return
 
-    const parsedAmount = Number.parseFloat(priceInput)
+    const parsedAmount = priceInput.trim() ? Number.parseFloat(priceInput) : 0
     const normalizedUrl = websiteUrl.trim() ? normalizeWebsiteUrl(websiteUrl) : null
+    const resolvedAmountCents =
+      status === 'trial' && !trialConvertsToPaid ? 0 : Math.round(parsedAmount * 100)
 
     setIsSubmitting(true)
     try {
@@ -231,12 +246,14 @@ export function SubscriptionFormModal({
         name: name.trim(),
         vendor: vendor.trim() || null,
         category,
-        amountCents: Math.round(parsedAmount * 100),
+        amountCents: resolvedAmountCents,
         currency,
         billingCycle,
         status,
         startedAt: startedAt || null,
         nextBillingDate,
+        trialEndsAt: status === 'trial' ? nextBillingDate : null,
+        trialConvertsToPaid: status === 'trial' ? Boolean(trialConvertsToPaid && parsedAmount > 0) : false,
         paymentMethod: paymentMethod.trim() || null,
         websiteUrl: normalizedUrl,
         reminderDaysBefore: Math.min(60, Math.max(0, Number.parseInt(reminderDays || '3', 10) || 0)),
@@ -284,14 +301,26 @@ export function SubscriptionFormModal({
         <div className="grid gap-3.5 sm:grid-cols-3">
           <div className="space-y-1">
             <FormField
-              label="Subscription Amount"
+              label={status === 'trial' ? 'Expected First Payment' : 'Subscription Amount'}
               type="number"
               step="0.01"
               min="0"
-              required
-              placeholder={currency === 'INR' ? '199.00' : '15.00'}
+              required={status !== 'trial'}
+              placeholder={
+                status === 'trial'
+                  ? 'Optional (leave 0 if free)'
+                  : currency === 'INR'
+                    ? '199.00'
+                    : '15.00'
+              }
               value={priceInput}
-              onChange={(e) => setPriceInput(e.target.value)}
+              onChange={(e) => {
+                setPriceInput(e.target.value)
+                const v = Number.parseFloat(e.target.value)
+                if (status === 'trial' && !Number.isNaN(v) && v > 0) {
+                  setTrialConvertsToPaid(true)
+                }
+              }}
               error={fieldErrors.amount}
             />
             {monthlyEquivalentPreviewCents !== null && billingCycle !== 'monthly' && (
@@ -342,32 +371,59 @@ export function SubscriptionFormModal({
           </div>
         </div>
 
-        {/* 8, 7 & 9: Start Date, Next Renewal Date, Payment Method */}
+        {/* 8, 7 & 9: Start Date, Next Renewal / Trial End Date, Reminder */}
         <div className="grid gap-3.5 sm:grid-cols-3">
           <FormField
-            label="Start Date"
+            label={status === 'trial' ? 'Trial Start Date' : 'Start Date'}
             type="date"
             value={startedAt}
             onChange={(e) => setStartedAt(e.target.value)}
             error={fieldErrors.startedAt}
           />
           <FormField
-            label="Next Renewal Date"
+            label={status === 'trial' ? 'Trial End Date' : 'Next Renewal Date'}
             type="date"
             required
             value={nextBillingDate}
             onChange={(e) => setNextBillingDate(e.target.value)}
             error={fieldErrors.nextBillingDate}
           />
-          <FormField
-            label="Reminder Lead (days)"
-            type="number"
-            min="0"
-            max="60"
-            value={reminderDays}
-            onChange={(e) => setReminderDays(e.target.value)}
-          />
+          {status === 'trial' ? (
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium text-foreground">Trial Reminder</span>
+              <DropdownSelect
+                value={['0', '1', '3', '7'].includes(reminderDays) ? reminderDays : '3'}
+                onValueChange={setReminderDays}
+                options={TRIAL_REMINDER_SELECT_OPTIONS}
+                ariaLabel="Trial Reminder"
+              />
+            </div>
+          ) : (
+            <FormField
+              label="Reminder Lead (days)"
+              type="number"
+              min="0"
+              max="60"
+              value={reminderDays}
+              onChange={(e) => setReminderDays(e.target.value)}
+            />
+          )}
         </div>
+
+        {status === 'trial' && (
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface-elevated/50 px-3 py-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={trialConvertsToPaid}
+              onChange={(e) => setTrialConvertsToPaid(e.target.checked)}
+              className="h-3.5 w-3.5 accent-primary"
+            />
+            <span>
+              Expected to convert into a paid subscription at the amount above after the trial ends
+              (leave unchecked if not entered).
+            </span>
+          </label>
+        )}
 
         {/* Payment Method + Quick Chips */}
         <div className="space-y-2">

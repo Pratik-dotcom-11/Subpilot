@@ -61,6 +61,8 @@ export interface Database {
           status: 'active' | 'trial' | 'paused' | 'canceled'
           next_billing_date: string
           started_at: string | null
+          trial_ends_at: string | null
+          trial_converts_to_paid: boolean
           canceled_at: string | null
           archived_at: string | null
           payment_method: string | null
@@ -83,6 +85,8 @@ export interface Database {
           status?: 'active' | 'trial' | 'paused' | 'canceled'
           next_billing_date: string
           started_at?: string | null
+          trial_ends_at?: string | null
+          trial_converts_to_paid?: boolean
           canceled_at?: string | null
           archived_at?: string | null
           payment_method?: string | null
@@ -105,6 +109,8 @@ export interface Database {
           status?: 'active' | 'trial' | 'paused' | 'canceled'
           next_billing_date?: string
           started_at?: string | null
+          trial_ends_at?: string | null
+          trial_converts_to_paid?: boolean
           canceled_at?: string | null
           archived_at?: string | null
           payment_method?: string | null

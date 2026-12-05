@@ -25,6 +25,7 @@ export function useSubscriptions() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
   const [priceHistory, setPriceHistory] = useState<PriceHistoryEntry[]>([])
   const [monthlyBudgetCents, setMonthlyBudgetCents] = useState<number | null>(null)
+  const [userTimezone, setUserTimezone] = useState<string>('Asia/Kolkata')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<AppErrorShape | null>(null)
 
@@ -40,6 +41,7 @@ export function useSubscriptions() {
         subs: null,
         history: null,
         budget: prefRes.data?.monthlyBudgetCents ?? null,
+        timezone: prefRes.data?.timezone || 'Asia/Kolkata',
         err: result.error,
       }
     }
@@ -50,6 +52,7 @@ export function useSubscriptions() {
       subs: list,
       history: historyRes.data ?? [],
       budget: prefRes.data?.monthlyBudgetCents ?? null,
+      timezone: prefRes.data?.timezone || 'Asia/Kolkata',
       err: null,
     }
   }, [user?.id])
@@ -66,7 +69,7 @@ export function useSubscriptions() {
 
     setIsLoading(true)
     setError(null)
-    const { subs, history, budget, err } = await loadWorkspaceData()
+    const { subs, history, budget, timezone, err } = await loadWorkspaceData()
     setIsLoading(false)
 
     if (err) {
@@ -76,6 +79,7 @@ export function useSubscriptions() {
     setSubscriptions(subs ?? [])
     setPriceHistory(history ?? [])
     setMonthlyBudgetCents(budget)
+    setUserTimezone(timezone)
   }, [canAccessWorkspace, loadWorkspaceData])
 
   useEffect(() => {
@@ -85,7 +89,7 @@ export function useSubscriptions() {
 
     let isMounted = true
     const runLoad = () => {
-      void loadWorkspaceData().then(({ subs, history, budget, err }) => {
+      void loadWorkspaceData().then(({ subs, history, budget, timezone, err }) => {
         if (!isMounted) return
         if (err) {
           setError(err)
@@ -93,6 +97,7 @@ export function useSubscriptions() {
           setSubscriptions(subs ?? [])
           setPriceHistory(history ?? [])
           setMonthlyBudgetCents(budget)
+          setUserTimezone(timezone)
         }
         setIsLoading(false)
       })
@@ -202,6 +207,7 @@ export function useSubscriptions() {
     archivedSubscriptions: canAccessWorkspace ? archivedSubscriptions : [],
     priceHistory: canAccessWorkspace ? priceHistory : [],
     monthlyBudgetCents: canAccessWorkspace ? monthlyBudgetCents : null,
+    userTimezone,
     isLoading,
     error: canAccessWorkspace ? error : null,
     isLocalMode: !isConfigured,

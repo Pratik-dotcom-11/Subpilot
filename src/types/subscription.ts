@@ -91,6 +91,8 @@ export interface Subscription {
   status: SubscriptionStatus
   nextBillingDate: string
   startedAt: string | null
+  trialEndsAt: string | null
+  trialConvertsToPaid: boolean
   canceledAt: string | null
   archivedAt: string | null
   paymentMethod: string | null
@@ -123,6 +125,8 @@ export interface CreateSubscriptionInput {
   status?: SubscriptionStatus
   nextBillingDate: string
   startedAt?: string | null
+  trialEndsAt?: string | null
+  trialConvertsToPaid?: boolean
   paymentMethod?: string | null
   autoRenew?: boolean
   reminderDaysBefore?: number

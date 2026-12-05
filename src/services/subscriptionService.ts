@@ -50,6 +50,8 @@ function mapRowToSubscription(
     status: row.status as SubscriptionStatus,
     nextBillingDate: row.next_billing_date,
     startedAt: row.started_at,
+    trialEndsAt: row.trial_ends_at ?? null,
+    trialConvertsToPaid: Boolean(row.trial_converts_to_paid),
     canceledAt: row.canceled_at,
     archivedAt: row.archived_at ?? null,
     paymentMethod: row.payment_method ?? null,
@@ -87,6 +89,8 @@ export const subscriptionService = {
           ...sub,
           archivedAt: sub.archivedAt ?? null,
           paymentMethod: sub.paymentMethod ?? null,
+          trialEndsAt: sub.trialEndsAt ?? null,
+          trialConvertsToPaid: Boolean(sub.trialConvertsToPaid),
           evaluation: evaluations[sub.id] ?? sub.evaluation ?? null,
         }))
         .sort((a, b) => a.nextBillingDate.localeCompare(b.nextBillingDate))
@@ -164,6 +168,13 @@ export const subscriptionService = {
           status: input.status ?? 'active',
           nextBillingDate: input.nextBillingDate,
           startedAt: input.startedAt || now.slice(0, 10),
+          trialEndsAt:
+            input.trialEndsAt !== undefined
+              ? input.trialEndsAt
+              : input.status === 'trial'
+                ? input.nextBillingDate
+                : null,
+          trialConvertsToPaid: Boolean(input.trialConvertsToPaid),
           canceledAt: null,
           archivedAt: null,
           paymentMethod: input.paymentMethod?.trim() || null,
@@ -203,6 +214,13 @@ export const subscriptionService = {
           status: input.status ?? 'active',
           next_billing_date: input.nextBillingDate,
           started_at: input.startedAt || new Date().toISOString().slice(0, 10),
+          trial_ends_at:
+            input.trialEndsAt !== undefined
+              ? input.trialEndsAt
+              : input.status === 'trial'
+                ? input.nextBillingDate
+                : null,
+          trial_converts_to_paid: Boolean(input.trialConvertsToPaid),
           payment_method: input.paymentMethod?.trim() ?? null,
           auto_renew: input.autoRenew ?? true,
           reminder_days_before: input.reminderDaysBefore ?? 3,
@@ -295,6 +313,10 @@ export const subscriptionService = {
             ? { nextBillingDate: input.nextBillingDate }
             : {}),
           ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
+          ...(input.trialEndsAt !== undefined ? { trialEndsAt: input.trialEndsAt } : {}),
+          ...(input.trialConvertsToPaid !== undefined
+            ? { trialConvertsToPaid: Boolean(input.trialConvertsToPaid) }
+            : {}),
           ...(input.archivedAt !== undefined ? { archivedAt: input.archivedAt } : {}),
           ...(input.canceledAt !== undefined ? { canceledAt: input.canceledAt } : {}),
           ...(input.paymentMethod !== undefined
@@ -341,6 +363,10 @@ export const subscriptionService = {
             ? { next_billing_date: input.nextBillingDate }
             : {}),
           ...(input.startedAt !== undefined ? { started_at: input.startedAt } : {}),
+          ...(input.trialEndsAt !== undefined ? { trial_ends_at: input.trialEndsAt } : {}),
+          ...(input.trialConvertsToPaid !== undefined
+            ? { trial_converts_to_paid: Boolean(input.trialConvertsToPaid) }
+            : {}),
           ...(input.archivedAt !== undefined ? { archived_at: input.archivedAt } : {}),
           ...(input.canceledAt !== undefined ? { canceled_at: input.canceledAt } : {}),
           ...(input.paymentMethod !== undefined
