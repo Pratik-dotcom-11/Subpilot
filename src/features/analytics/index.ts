@@ -1,4 +1,25 @@
 export {
+  buildMonthlySubscriptionReport,
+  computeActualRecordedExpenses,
+  computeBillingFrequencyDistribution,
+  computeHealthDistribution,
+  computeSpendingByProvider,
+  computeSubscriptionCountTimeline,
+  filterPriceChangesInRange,
+  resolveDateRange,
+  serializeMonthlyReportToCsv,
+} from './reports'
+export type {
+  AnalyticsDateRange,
+  DateRangePreset,
+  FrequencyDistributionPoint,
+  HealthDistributionPoint,
+  MonthlySubscriptionReport,
+  ProviderSpendPoint,
+  RecordedRenewalItem,
+  SubscriptionCountPoint,
+} from './reports'
+export {
   answerAdvisorQuery,
   classifyHealthScore,
   computeHealthEvaluation,

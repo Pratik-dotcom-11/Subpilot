@@ -7,6 +7,7 @@ import { ProtectedRoute } from '@/features/auth'
 import { ROUTES } from '@/lib/constants'
 import {
   AdvisorPage,
+  AnalyticsPage,
   AuthCallbackPage,
   AuthPage,
   CalendarPage,
@@ -72,6 +73,14 @@ export default function App() {
                       element={
                         <ProtectedRoute>
                           <CalendarPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.analytics}
+                      element={
+                        <ProtectedRoute>
+                          <AnalyticsPage />
                         </ProtectedRoute>
                       }
                     />

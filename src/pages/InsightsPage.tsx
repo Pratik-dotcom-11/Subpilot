@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom'
 import { CategoryBreakdownChart, SpendTrendChart } from '@/components/charts'
 import { DropdownSelect, EmptyState, SectionAmbientGlow, ServiceAvatar, StatCard } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   computeSpendByCategory,
@@ -94,13 +95,18 @@ export function InsightsPage() {
               Understand your recurring spending and discover where your money goes.
             </p>
           </div>
-          <div className="w-full sm:w-44">
-            <DropdownSelect
-              value={horizonMonths}
-              onValueChange={setHorizonMonths}
-              options={HORIZON_OPTIONS}
-              ariaLabel="Projection window"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-44">
+              <DropdownSelect
+                value={horizonMonths}
+                onValueChange={setHorizonMonths}
+                options={HORIZON_OPTIONS}
+                ariaLabel="Projection window"
+              />
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.analytics}>Analytics &amp; CSV Report →</Link>
+            </Button>
           </div>
         </div>
 

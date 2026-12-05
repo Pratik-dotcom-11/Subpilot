@@ -19,6 +19,7 @@ export const ROUTES = {
   subscriptions: '/subscriptions',
   subscriptionDetail: (id: string) => `/subscriptions/${id}`,
   calendar: '/calendar',
+  analytics: '/analytics',
   insights: '/insights',
   valueEngine: '/value-engine',
   simulator: '/simulator',

@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   CalendarDays,
   CreditCard,
   HeartPulse,
@@ -49,6 +50,14 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
     icon: HeartPulse,
     section: 'intelligence',
     shortcut: 'G V',
+  },
+  {
+    id: 'analytics',
+    label: 'Analytics & Reports',
+    path: ROUTES.analytics,
+    icon: BarChart3,
+    section: 'intelligence',
+    shortcut: 'G N',
   },
   {
     id: 'insights',

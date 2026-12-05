@@ -12,6 +12,7 @@ import {
   satisfactionToLegacyRating,
   type ValueEvaluationInput,
 } from '@/features/value-engine/scoring'
+import type { RecordedRenewalItem } from '@/features/analytics/reports'
 import { DEFAULT_CURRENCY } from '@/lib/constants'
 import type {
   DateFormatOption,
@@ -27,6 +28,7 @@ import { executeService, type ServiceResult } from './base'
 const STORAGE_KEYS = {
   evaluations: 'subpilot.local.evaluations',
   priceHistory: 'subpilot.local.price_history',
+  renewalRecords: 'subpilot.local.renewal_records',
   scenarios: 'subpilot.local.scenarios',
   notifications: 'subpilot.local.notifications',
   preferences: 'subpilot.local.preferences',
@@ -360,6 +362,38 @@ export const intelligenceService = {
         createdAt: row.created_at,
       }))
     }, 'Failed to load subscription price history.')
+  },
+
+  async listRenewalRecords(
+    userId: string | null,
+  ): Promise<ServiceResult<RecordedRenewalItem[]>> {
+    if (!supabase) {
+      return {
+        data: readLocalJson<RecordedRenewalItem[]>(STORAGE_KEYS.renewalRecords, []),
+        error: null,
+      }
+    }
+    if (!userId) return { data: [], error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('renewal_records')
+        .select('id, subscription_id, billed_on, amount_cents, currency, status')
+        .eq('user_id', userId)
+        .order('billed_on', { ascending: false })
+        .limit(200)
+
+      if (error) throw error
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        subscriptionId: row.subscription_id,
+        billedOn: row.billed_on,
+        amountCents: row.amount_cents,
+        currency: row.currency,
+        status: row.status,
+      }))
+    }, 'Failed to load historical renewal records.')
   },
 
   async listScenarios(userId: string | null): Promise<ServiceResult<SavingsScenario[]>> {

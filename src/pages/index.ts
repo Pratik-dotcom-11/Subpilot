@@ -1,4 +1,5 @@
 export { AdvisorPage } from './AdvisorPage'
+export { AnalyticsPage } from './AnalyticsPage'
 export { AuthCallbackPage } from './AuthCallbackPage'
 export { AuthPage } from './AuthPage'
 export { CalendarPage } from './CalendarPage'
