@@ -22,3 +22,6 @@ enable_signup = true
 
 [functions.renewal-digest]
 verify_jwt = true
+
+[functions.ai-advisor]
+verify_jwt = true
