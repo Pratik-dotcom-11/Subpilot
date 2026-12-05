@@ -36,6 +36,8 @@ const STORAGE_KEYS = {
   scenarios: 'subpilot.local.scenarios',
   notifications: 'subpilot.local.notifications',
   preferences: 'subpilot.local.preferences',
+  advisorConversations: 'subpilot.local.ai_conversations',
+  advisorMessages: 'subpilot.local.ai_messages',
 } as const
 
 function readLocalJson<T>(key: string, fallback: T): T {
@@ -56,6 +58,25 @@ function writeLocalJson<T>(key: string, value: T): void {
 export interface SubscriptionCostContext {
   monthlyCostCents: number
   annualizedCostCents: number
+}
+
+export interface AdvisorConversationRecord {
+  id: string
+  title: string
+  provider: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdvisorMessageRecord {
+  id: string
+  conversationId: string
+  role: 'user' | 'assistant'
+  headline: string | null
+  content: string
+  bullets: string[]
+  provider: string | null
+  createdAt: string
 }
 
 export const intelligenceService = {
@@ -205,7 +226,7 @@ export const intelligenceService = {
         score: evaluated.score,
         classification: evaluated.classification,
         rationale: evaluated.rationale,
-        breakdown: evaluated.breakdown as unknown as Json,
+        breakdown: evaluated.breakdown as unknown as NonNullable<Json>,
         insights: evaluated.insights,
         monthly_cost_cents: evaluated.monthlyCostCents,
         annualized_cost_cents: evaluated.annualizedCostCents,
@@ -395,7 +416,7 @@ export const intelligenceService = {
         billedOn: row.billed_on,
         amountCents: row.amount_cents,
         currency: row.currency,
-        status: row.status,
+        status: row.status as RecordedRenewalItem['status'],
       }))
     }, 'Failed to load historical renewal records.')
   },
@@ -506,7 +527,7 @@ export const intelligenceService = {
         id: row.id,
         title: row.title,
         body: row.body,
-        category: row.category,
+        category: row.category as UserNotificationRecord['category'],
         readAt: row.read_at,
         createdAt: row.created_at,
         source: 'database',
@@ -611,7 +632,7 @@ export const intelligenceService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
-      const [profileRes, prefRes] = await Promise.all([
+      const [profileRes, prefRes, notifPrefRes] = await Promise.all([
         client.from('profiles').upsert({
           id: userId,
           email: input.email || 'user@subpilot.app',
@@ -629,10 +650,17 @@ export const intelligenceService = {
           renewal_reminders_enabled: input.renewalRemindersEnabled,
           trial_reminders_enabled: input.trialRemindersEnabled,
         }),
+        client.from('notification_preferences').upsert({
+          user_id: userId,
+          default_reminder_days: input.defaultReminderDays,
+          renewal_reminders_enabled: input.renewalRemindersEnabled,
+          trial_reminders_enabled: input.trialRemindersEnabled,
+        }),
       ])
 
       if (profileRes.error) throw profileRes.error
       if (prefRes.error) throw prefRes.error
+      if (notifPrefRes.error) throw notifPrefRes.error
     }, 'Failed to complete workspace onboarding.')
   },
 
@@ -676,9 +704,10 @@ export const intelligenceService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
-      const [profileRes, prefRes, authUserRes] = await Promise.all([
+      const [profileRes, prefRes, notifPrefRes, authUserRes] = await Promise.all([
         client.from('profiles').select('*').eq('id', userId).maybeSingle(),
         client.from('user_preferences').select('*').eq('user_id', userId).maybeSingle(),
+        client.from('notification_preferences').select('*').eq('user_id', userId).maybeSingle(),
         client.auth.getUser(),
       ])
 
@@ -702,13 +731,32 @@ export const intelligenceService = {
           (prefRes.data?.preferred_dashboard_view as DashboardViewOption) ?? 'overview',
         defaultBillingDisplay:
           (prefRes.data?.default_billing_display as BillingDisplayOption) ?? 'monthly_equivalent',
-        defaultReminderDays: prefRes.data?.default_reminder_days ?? 3,
-        renewalRemindersEnabled: prefRes.data?.renewal_reminders_enabled ?? true,
-        trialRemindersEnabled: prefRes.data?.trial_reminders_enabled ?? true,
-        priceChangeAlertsEnabled: prefRes.data?.price_change_alerts_enabled ?? true,
-        emailNotificationsEnabled: prefRes.data?.email_notifications_enabled ?? true,
-        inAppNotificationsEnabled: prefRes.data?.in_app_notifications_enabled ?? true,
-        weeklyDigestEnabled: prefRes.data?.weekly_digest_enabled ?? true,
+        defaultReminderDays:
+          notifPrefRes.data?.default_reminder_days ?? prefRes.data?.default_reminder_days ?? 3,
+        renewalRemindersEnabled:
+          notifPrefRes.data?.renewal_reminders_enabled ??
+          prefRes.data?.renewal_reminders_enabled ??
+          true,
+        trialRemindersEnabled:
+          notifPrefRes.data?.trial_reminders_enabled ??
+          prefRes.data?.trial_reminders_enabled ??
+          true,
+        priceChangeAlertsEnabled:
+          notifPrefRes.data?.price_change_alerts_enabled ??
+          prefRes.data?.price_change_alerts_enabled ??
+          true,
+        emailNotificationsEnabled:
+          notifPrefRes.data?.email_notifications_enabled ??
+          prefRes.data?.email_notifications_enabled ??
+          true,
+        inAppNotificationsEnabled:
+          notifPrefRes.data?.in_app_notifications_enabled ??
+          prefRes.data?.in_app_notifications_enabled ??
+          true,
+        weeklyDigestEnabled:
+          notifPrefRes.data?.weekly_digest_enabled ??
+          prefRes.data?.weekly_digest_enabled ??
+          true,
         onboardingCompleted: Boolean(profileRes.data?.onboarding_completed),
       }
     }, 'Failed to load workspace preferences.')
@@ -740,7 +788,7 @@ export const intelligenceService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
-      const [profileRes, prefRes] = await Promise.all([
+      const [profileRes, prefRes, notifPrefRes] = await Promise.all([
         client.from('profiles').upsert({
           id: userId,
           email: nextPrefs.email || 'user@subpilot.app',
@@ -765,10 +813,21 @@ export const intelligenceService = {
           in_app_notifications_enabled: nextPrefs.inAppNotificationsEnabled,
           weekly_digest_enabled: nextPrefs.weeklyDigestEnabled,
         }),
+        client.from('notification_preferences').upsert({
+          user_id: userId,
+          default_reminder_days: nextPrefs.defaultReminderDays,
+          renewal_reminders_enabled: nextPrefs.renewalRemindersEnabled,
+          trial_reminders_enabled: nextPrefs.trialRemindersEnabled,
+          price_change_alerts_enabled: nextPrefs.priceChangeAlertsEnabled,
+          email_notifications_enabled: nextPrefs.emailNotificationsEnabled,
+          in_app_notifications_enabled: nextPrefs.inAppNotificationsEnabled,
+          weekly_digest_enabled: nextPrefs.weeklyDigestEnabled,
+        }),
       ])
 
       if (profileRes.error) throw profileRes.error
       if (prefRes.error) throw prefRes.error
+      if (notifPrefRes.error) throw notifPrefRes.error
 
       // Sync display name / avatar to Auth metadata (best effort)
       await client.auth.updateUser({
@@ -780,6 +839,284 @@ export const intelligenceService = {
 
       return nextPrefs
     }, 'Failed to save preferences.')
+  },
+
+  async listAdvisorConversations(
+    userId: string | null,
+  ): Promise<ServiceResult<AdvisorConversationRecord[]>> {
+    if (!supabase) {
+      const stored = readLocalJson<AdvisorConversationRecord[]>(STORAGE_KEYS.advisorConversations, [])
+      return {
+        data: [...stored].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+        error: null,
+      }
+    }
+
+    if (!userId) return { data: [], error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('ai_conversations')
+        .select('id, title, provider, created_at, updated_at')
+        .eq('user_id', userId)
+        .is('archived_at', null)
+        .order('updated_at', { ascending: false })
+        .limit(25)
+
+      if (error) throw error
+
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        title: row.title,
+        provider: row.provider,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }))
+    }, 'Failed to load AI conversations.')
+  },
+
+  async createAdvisorConversation(
+    userId: string | null,
+    title = 'Subscription Advisor Chat',
+    provider: string | null = null,
+  ): Promise<ServiceResult<AdvisorConversationRecord>> {
+    const cleanTitle = title.trim().slice(0, 120) || 'Subscription Advisor Chat'
+    const now = new Date().toISOString()
+
+    if (!supabase) {
+      return executeService(async () => {
+        const current = readLocalJson<AdvisorConversationRecord[]>(
+          STORAGE_KEYS.advisorConversations,
+          [],
+        )
+        const created: AdvisorConversationRecord = {
+          id: crypto.randomUUID(),
+          title: cleanTitle,
+          provider,
+          createdAt: now,
+          updatedAt: now,
+        }
+        writeLocalJson(STORAGE_KEYS.advisorConversations, [created, ...current])
+        return created
+      }, 'Failed to create local AI conversation.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to start an advisor conversation.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('ai_conversations')
+        .insert({
+          user_id: userId,
+          title: cleanTitle,
+          provider,
+        })
+        .select('id, title, provider, created_at, updated_at')
+        .single()
+
+      if (error) throw error
+
+      return {
+        id: data.id,
+        title: data.title,
+        provider: data.provider,
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+      }
+    }, 'Failed to create AI conversation.')
+  },
+
+  async listAdvisorMessages(
+    userId: string | null,
+    conversationId: string,
+  ): Promise<ServiceResult<AdvisorMessageRecord[]>> {
+    if (!supabase) {
+      const stored = readLocalJson<AdvisorMessageRecord[]>(STORAGE_KEYS.advisorMessages, [])
+      return {
+        data: stored
+          .filter((msg) => msg.conversationId === conversationId)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        error: null,
+      }
+    }
+
+    if (!userId) return { data: [], error: null }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('ai_messages')
+        .select('id, conversation_id, role, headline, content, bullets, provider, created_at')
+        .eq('user_id', userId)
+        .eq('conversation_id', conversationId)
+        .order('created_at', { ascending: true })
+
+      if (error) throw error
+
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        conversationId: row.conversation_id,
+        role: row.role === 'assistant' ? 'assistant' : 'user',
+        headline: row.headline,
+        content: row.content,
+        bullets: row.bullets ?? [],
+        provider: row.provider,
+        createdAt: row.created_at,
+      }))
+    }, 'Failed to load AI conversation messages.')
+  },
+
+  async appendAdvisorTurn(
+    userId: string | null,
+    conversationId: string,
+    turn: {
+      prompt: string
+      answer: { headline: string; summary: string; bullets: string[] }
+      provider: string | null
+    },
+  ): Promise<ServiceResult<AdvisorMessageRecord[]>> {
+    const now = new Date().toISOString()
+
+    if (!supabase) {
+      return executeService(async () => {
+        const current = readLocalJson<AdvisorMessageRecord[]>(STORAGE_KEYS.advisorMessages, [])
+        const userMsg: AdvisorMessageRecord = {
+          id: crypto.randomUUID(),
+          conversationId,
+          role: 'user',
+          headline: null,
+          content: turn.prompt,
+          bullets: [],
+          provider: turn.provider,
+          createdAt: now,
+        }
+        const assistantMsg: AdvisorMessageRecord = {
+          id: crypto.randomUUID(),
+          conversationId,
+          role: 'assistant',
+          headline: turn.answer.headline,
+          content: turn.answer.summary,
+          bullets: turn.answer.bullets,
+          provider: turn.provider,
+          createdAt: new Date(Date.now() + 1).toISOString(),
+        }
+        writeLocalJson(STORAGE_KEYS.advisorMessages, [...current, userMsg, assistantMsg])
+        return [userMsg, assistantMsg]
+      }, 'Failed to save advisor messages locally.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to save advisor messages.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('ai_messages')
+        .insert([
+          {
+            user_id: userId,
+            conversation_id: conversationId,
+            role: 'user',
+            headline: null,
+            content: turn.prompt,
+            bullets: [],
+            provider: turn.provider,
+          },
+          {
+            user_id: userId,
+            conversation_id: conversationId,
+            role: 'assistant',
+            headline: turn.answer.headline,
+            content: turn.answer.summary,
+            bullets: turn.answer.bullets,
+            provider: turn.provider,
+          },
+        ])
+        .select('id, conversation_id, role, headline, content, bullets, provider, created_at')
+
+      if (error) throw error
+
+      const { data: convoRow } = await client
+        .from('ai_conversations')
+        .select('title')
+        .eq('id', conversationId)
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      const nextTitle =
+        convoRow?.title === 'Subscription Advisor Chat'
+          ? turn.prompt.trim().slice(0, 60) || 'Subscription Advisor Chat'
+          : undefined
+
+      await client
+        .from('ai_conversations')
+        .update({
+          ...(nextTitle ? { title: nextTitle } : {}),
+          provider: turn.provider,
+          updated_at: now,
+        })
+        .eq('id', conversationId)
+        .eq('user_id', userId)
+
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        conversationId: row.conversation_id,
+        role: row.role === 'assistant' ? 'assistant' : 'user',
+        headline: row.headline,
+        content: row.content,
+        bullets: row.bullets ?? [],
+        provider: row.provider,
+        createdAt: row.created_at,
+      }))
+    }, 'Failed to save AI advisor turn.')
+  },
+
+  async deleteAdvisorConversation(
+    userId: string | null,
+    conversationId: string,
+  ): Promise<ServiceResult<void>> {
+    if (!supabase) {
+      return executeService(async () => {
+        const convos = readLocalJson<AdvisorConversationRecord[]>(
+          STORAGE_KEYS.advisorConversations,
+          [],
+        ).filter((item) => item.id !== conversationId)
+        const msgs = readLocalJson<AdvisorMessageRecord[]>(STORAGE_KEYS.advisorMessages, []).filter(
+          (item) => item.conversationId !== conversationId,
+        )
+        writeLocalJson(STORAGE_KEYS.advisorConversations, convos)
+        writeLocalJson(STORAGE_KEYS.advisorMessages, msgs)
+      }, 'Failed to delete local AI conversation.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in to delete an advisor conversation.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { error } = await client
+        .from('ai_conversations')
+        .delete()
+        .eq('id', conversationId)
+        .eq('user_id', userId)
+
+      if (error) throw error
+    }, 'Failed to delete AI conversation.')
   },
 
   async deleteAccountAndData(

@@ -65,6 +65,48 @@ function mapRowToSubscription(
   }
 }
 
+export interface SubscriptionListPageQuery {
+  page?: number
+  pageSize?: number
+  category?: string
+  billingCycle?: BillingCycle | 'all'
+  status?: SubscriptionStatus | 'all'
+  search?: string
+  sortBy?: 'next_billing_date' | 'amount_cents' | 'name'
+  ascending?: boolean
+}
+
+export interface SubscriptionListPageResult {
+  items: Subscription[]
+  totalCount: number
+  page: number
+  pageSize: number
+}
+
+async function hydrateSupabaseRows(
+  userId: string,
+  rows: readonly SubscriptionRow[],
+): Promise<Subscription[]> {
+  if (rows.length === 0) return []
+  const costMap = new Map<string, SubscriptionCostContext>(
+    rows.map((row) => [
+      row.id,
+      {
+        monthlyCostCents: normalizeToMonthlyCents(
+          row.amount_cents,
+          row.billing_cycle as BillingCycle,
+        ),
+        annualizedCostCents: normalizeToAnnualCents(
+          row.amount_cents,
+          row.billing_cycle as BillingCycle,
+        ),
+      },
+    ]),
+  )
+  const evaluations = await intelligenceService.listEvaluationsMap(userId, costMap)
+  return rows.map((row) => mapRowToSubscription(row, evaluations[row.id] ?? null))
+}
+
 export const subscriptionService = {
   async list(userId: string | null): Promise<ServiceResult<Subscription[]>> {
     if (!supabase) {
@@ -110,26 +152,111 @@ export const subscriptionService = {
         .order('next_billing_date', { ascending: true })
 
       if (subsRes.error) throw subsRes.error
-      const rows = subsRes.data ?? []
-      const costMap = new Map<string, SubscriptionCostContext>(
-        rows.map((row) => [
-          row.id,
-          {
-            monthlyCostCents: normalizeToMonthlyCents(
-              row.amount_cents,
-              row.billing_cycle as BillingCycle,
-            ),
-            annualizedCostCents: normalizeToAnnualCents(
-              row.amount_cents,
-              row.billing_cycle as BillingCycle,
-            ),
-          },
-        ]),
-      )
-      const evaluations = await intelligenceService.listEvaluationsMap(userId, costMap)
-
-      return rows.map((row) => mapRowToSubscription(row, evaluations[row.id] ?? null))
+      return hydrateSupabaseRows(userId, subsRes.data ?? [])
     }, 'Failed to load subscriptions.')
+  },
+
+  async listPaginated(
+    userId: string | null,
+    query: SubscriptionListPageQuery = {},
+  ): Promise<ServiceResult<SubscriptionListPageResult>> {
+    const page = Math.max(1, query.page ?? 1)
+    const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 20))
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+    const sortBy = query.sortBy ?? 'next_billing_date'
+    const ascending = query.ascending ?? true
+
+    if (!supabase) {
+      const allRes = await this.list(null)
+      if (allRes.error || !allRes.data) {
+        return { data: null, error: allRes.error }
+      }
+      const searchLower = query.search?.trim().toLowerCase() ?? ''
+      const filtered = allRes.data.filter((sub) => {
+        if (query.category && query.category !== 'all' && sub.category !== query.category) {
+          return false
+        }
+        if (
+          query.billingCycle &&
+          query.billingCycle !== 'all' &&
+          sub.billingCycle !== query.billingCycle
+        ) {
+          return false
+        }
+        if (query.status && query.status !== 'all' && sub.status !== query.status) {
+          return false
+        }
+        if (searchLower) {
+          const haystack = `${sub.name} ${sub.vendor ?? ''} ${sub.category}`.toLowerCase()
+          if (!haystack.includes(searchLower)) return false
+        }
+        return true
+      })
+
+      filtered.sort((a, b) => {
+        const cmp =
+          sortBy === 'amount_cents'
+            ? a.amountCents - b.amountCents
+            : sortBy === 'name'
+              ? a.name.localeCompare(b.name)
+              : a.nextBillingDate.localeCompare(b.nextBillingDate)
+        return ascending ? cmp : -cmp
+      })
+
+      return {
+        data: {
+          items: filtered.slice(from, to + 1),
+          totalCount: filtered.length,
+          page,
+          pageSize,
+        },
+        error: null,
+      }
+    }
+
+    if (!userId) {
+      return { data: { items: [], totalCount: 0, page, pageSize }, error: null }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      let req = client
+        .from('subscriptions')
+        .select('*', { count: 'exact' })
+        .eq('user_id', userId)
+
+      if (query.category && query.category !== 'all') {
+        req = req.eq('category', query.category)
+      }
+      if (query.billingCycle && query.billingCycle !== 'all') {
+        req = req.eq('billing_cycle', query.billingCycle)
+      }
+      if (query.status && query.status !== 'all') {
+        req = req.eq('status', query.status)
+      }
+      const searchTerm = query.search?.trim()
+      if (searchTerm) {
+        const escaped = searchTerm.replace(/[%_,]/g, '')
+        if (escaped) {
+          req = req.or(`name.ilike.%${escaped}%,vendor.ilike.%${escaped}%,category.ilike.%${escaped}%`)
+        }
+      }
+
+      const { data, count, error } = await req
+        .order(sortBy, { ascending })
+        .range(from, to)
+
+      if (error) throw error
+      const items = await hydrateSupabaseRows(userId, data ?? [])
+
+      return {
+        items,
+        totalCount: count ?? items.length,
+        page,
+        pageSize,
+      }
+    }, 'Failed to load paginated subscriptions.')
   },
 
   async create(

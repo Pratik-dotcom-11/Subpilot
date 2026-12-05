@@ -83,9 +83,12 @@ Deno.serve(async (req: Request) => {
   const { error: purgeError } = await userClient.rpc('purge_user_workspace_data')
   if (purgeError) {
     // Fallback explicit table cleanup under RLS if RPC migration has not been applied
+    await userClient.from('ai_messages').delete().eq('user_id', user.id)
+    await userClient.from('ai_conversations').delete().eq('user_id', user.id)
     await userClient.from('subscriptions').delete().eq('user_id', user.id)
     await userClient.from('savings_scenarios').delete().eq('user_id', user.id)
     await userClient.from('notifications').delete().eq('user_id', user.id)
+    await userClient.from('notification_preferences').delete().eq('user_id', user.id)
     await userClient.from('user_preferences').delete().eq('user_id', user.id)
     await userClient.from('profiles').delete().eq('id', user.id)
   }

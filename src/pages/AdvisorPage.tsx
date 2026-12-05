@@ -22,7 +22,12 @@ import { useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
 import { AppLayout } from '@/layouts/AppLayout'
 import { DEFAULT_CURRENCY, ROUTES } from '@/lib/constants'
-import { advisorService, intelligenceService, type AdvisorAvailability } from '@/services'
+import {
+  advisorService,
+  intelligenceService,
+  type AdvisorAvailability,
+  type AdvisorMessageRecord,
+} from '@/services'
 import { formatCurrencyFromCents } from '@/utils/currency'
 
 const SUGGESTED_PROMPTS = [
@@ -44,6 +49,37 @@ interface ChatTurn {
   createdAt: string
 }
 
+function messagesToChatTurns(messages: readonly AdvisorMessageRecord[]): ChatTurn[] {
+  const turns: ChatTurn[] = []
+  let pendingPrompt: AdvisorMessageRecord | null = null
+
+  for (const msg of messages) {
+    if (msg.role === 'user') {
+      pendingPrompt = msg
+      continue
+    }
+    if (msg.role === 'assistant') {
+      turns.push({
+        id: msg.id,
+        prompt: pendingPrompt?.content ?? 'Follow-up question',
+        answer: {
+          headline: msg.headline ?? 'Subscription Advisor',
+          summary: msg.content,
+          bullets: msg.bullets,
+        },
+        provider: msg.provider,
+        createdAt: new Date(msg.createdAt).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      })
+      pendingPrompt = null
+    }
+  }
+
+  return turns
+}
+
 export function AdvisorPage() {
   const { user } = useAuth()
   const { subscriptions, isLoading } = useSubscriptions()
@@ -53,7 +89,9 @@ export function AdvisorPage() {
     provider: null,
   })
   const [inputQuery, setInputQuery] = useState('')
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null)
   const [history, setHistory] = useState<ChatTurn[]>([])
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
   const [queryError, setQueryError] = useState<string | null>(null)
   const [isThinking, setIsThinking] = useState(false)
   const [rateLimitRemaining, setRateLimitRemaining] = useState<number | null>(null)
@@ -69,11 +107,31 @@ export function AdvisorPage() {
     void Promise.all([
       advisorService.checkAvailability(),
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
-    ]).then(([availRes, prefRes]) => {
+      intelligenceService.listAdvisorConversations(user?.id ?? null),
+    ]).then(async ([availRes, prefRes, convosRes]) => {
       if (!active) return
       setAvailability(availRes)
       if (!prefRes.error && prefRes.data?.defaultCurrency) {
         setPreferredCurrency(prefRes.data.defaultCurrency)
+      }
+
+      const latestConvo = convosRes.data?.[0]
+      if (!latestConvo) {
+        setActiveConversationId(null)
+        setHistory([])
+        return
+      }
+
+      setActiveConversationId(latestConvo.id)
+      setIsLoadingHistory(true)
+      const msgsRes = await intelligenceService.listAdvisorMessages(
+        user?.id ?? null,
+        latestConvo.id,
+      )
+      if (!active) return
+      setIsLoadingHistory(false)
+      if (!msgsRes.error && msgsRes.data) {
+        setHistory(messagesToChatTurns(msgsRes.data))
       }
     })
     return () => {
@@ -132,13 +190,40 @@ export function AdvisorPage() {
     }
 
     setRateLimitRemaining(res.data.rateLimitRemaining)
+    const answer = res.data.answer
+    const provider = res.data.provider
+
+    let convoId = activeConversationId
+    if (!convoId) {
+      const createdRes = await intelligenceService.createAdvisorConversation(
+        user?.id ?? null,
+        trimmed.slice(0, 60),
+        provider,
+      )
+      if (!createdRes.error && createdRes.data) {
+        convoId = createdRes.data.id
+        setActiveConversationId(convoId)
+      }
+    }
+
+    if (convoId) {
+      const savedRes = await intelligenceService.appendAdvisorTurn(user?.id ?? null, convoId, {
+        prompt: trimmed,
+        answer,
+        provider,
+      })
+      if (savedRes.error) {
+        setQueryError(savedRes.error.message)
+      }
+    }
+
     setHistory((prev) => [
       ...prev,
       {
         id: `turn-${Date.now()}`,
         prompt: trimmed,
-        answer: res.data!.answer,
-        provider: res.data!.provider,
+        answer,
+        provider,
         createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
     ])
@@ -149,9 +234,14 @@ export function AdvisorPage() {
     void askQuestion(inputQuery)
   }
 
-  const handleClearConversation = () => {
+  const handleClearConversation = async () => {
+    const convoId = activeConversationId
     setHistory([])
+    setActiveConversationId(null)
     setQueryError(null)
+    if (convoId) {
+      await intelligenceService.deleteAdvisorConversation(user?.id ?? null, convoId)
+    }
   }
 
   return (
@@ -214,7 +304,7 @@ export function AdvisorPage() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={handleClearConversation}
+                      onClick={() => void handleClearConversation()}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Clear conversation
@@ -225,10 +315,14 @@ export function AdvisorPage() {
             </CardHeader>
 
             <CardContent className="space-y-4 pt-4">
-              {availability.status === 'checking' ? (
+              {availability.status === 'checking' || isLoadingHistory ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
                   <Spinner size="sm" />
-                  <span>Checking secure AI Advisor backend status...</span>
+                  <span>
+                    {availability.status === 'checking'
+                      ? 'Checking secure AI Advisor backend status...'
+                      : 'Loading saved advisor conversation...'}
+                  </span>
                 </div>
               ) : availability.status !== 'ready' ? (
                 <div className="space-y-4 rounded-xl border border-warning/40 bg-warning/[0.06] p-5">
