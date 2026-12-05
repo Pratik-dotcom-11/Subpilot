@@ -10,7 +10,7 @@ import type {
   UpdateSubscriptionInput,
 } from '@/types'
 import { normalizeToAnnualCents, normalizeToMonthlyCents } from '@/utils/currency'
-import { validateSubscriptionMutationInput } from '@/utils/validation'
+import { sanitizeExternalHttpUrl, validateSubscriptionMutationInput } from '@/utils/validation'
 import { executeService, type ServiceResult } from './base'
 import { intelligenceService, type SubscriptionCostContext } from './intelligenceService'
 
@@ -332,8 +332,10 @@ export const subscriptionService = {
         input.amountCents,
         input.nextBillingDate,
         input.startedAt,
+        input.websiteUrl,
       )
       const client = requireSupabaseClient()
+      const safeWebsiteUrl = sanitizeExternalHttpUrl(input.websiteUrl)
       const { data, error } = await client
         .from('subscriptions')
         .insert({
@@ -358,7 +360,7 @@ export const subscriptionService = {
           auto_renew: input.autoRenew ?? true,
           reminder_days_before: input.reminderDaysBefore ?? 3,
           notes: input.notes?.trim() ?? null,
-          website_url: input.websiteUrl?.trim() ?? null,
+          website_url: safeWebsiteUrl,
         })
         .select('*')
         .single()
@@ -392,6 +394,7 @@ export const subscriptionService = {
           input.amountCents,
           input.nextBillingDate,
           input.startedAt,
+          input.websiteUrl,
         )
         const existing = readLocalSubscriptions()
         const target = existing.find((item) => item.id === subscriptionId)
@@ -485,6 +488,7 @@ export const subscriptionService = {
         input.amountCents,
         input.nextBillingDate,
         input.startedAt,
+        input.websiteUrl,
       )
       const client = requireSupabaseClient()
 
@@ -533,7 +537,7 @@ export const subscriptionService = {
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes?.trim() ?? null } : {}),
           ...(input.websiteUrl !== undefined
-            ? { website_url: input.websiteUrl?.trim() ?? null }
+            ? { website_url: sanitizeExternalHttpUrl(input.websiteUrl) }
             : {}),
         })
         .eq('id', subscriptionId)

@@ -54,6 +54,7 @@ import type {
   WorkspacePreferences,
 } from '@/types'
 import { formatShortDate } from '@/utils/date'
+import { sanitizeExternalHttpUrl } from '@/utils/validation'
 
 const CURRENCY_OPTIONS: readonly SelectOption<string>[] = SUPPORTED_CURRENCIES.map((code) => ({
   label: code,
@@ -454,10 +455,11 @@ export function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-4 rounded-xl border border-border bg-background/60 p-3.5">
-                {prefs.avatarUrl && !avatarFailed ? (
+                {sanitizeExternalHttpUrl(prefs.avatarUrl) && !avatarFailed ? (
                   <img
-                    src={prefs.avatarUrl}
+                    src={sanitizeExternalHttpUrl(prefs.avatarUrl)!}
                     alt={prefs.fullName || 'Profile avatar'}
+                    referrerPolicy="no-referrer"
                     onError={() => setAvatarFailed(true)}
                     className="h-14 w-14 shrink-0 rounded-full border border-border object-cover"
                   />

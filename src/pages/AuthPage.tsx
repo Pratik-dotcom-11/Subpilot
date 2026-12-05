@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { ROUTES } from '@/lib/constants'
-import { isValidEmail } from '@/utils/validation'
+import { isValidEmail, sanitizeInternalRedirect } from '@/utils/validation'
 
 function GoogleMark() {
   return (
@@ -60,8 +60,7 @@ export function AuthPage() {
 
   const queryMode = searchParams.get('mode')
   const redirectTarget = searchParams.get('redirect')
-  const safeRedirect =
-    redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : ROUTES.dashboard
+  const safeRedirect = sanitizeInternalRedirect(redirectTarget, ROUTES.dashboard)
 
   const resolvedInitialMode: AuthMode =
     isRecoveryMode || queryMode === 'update-password'

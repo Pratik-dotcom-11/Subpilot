@@ -24,9 +24,31 @@ export function normalizeWebsiteUrl(raw: string): string | null {
   }
 }
 
+export function sanitizeExternalHttpUrl(raw: string | null | undefined): string | null {
+  if (!raw || !raw.trim()) return null
+  return normalizeWebsiteUrl(raw)
+}
+
 export function isValidOptionalUrl(raw: string): boolean {
   if (!raw.trim()) return true
   return normalizeWebsiteUrl(raw) !== null
+}
+
+export function sanitizeInternalRedirect(
+  rawPath: string | null | undefined,
+  fallback = '/overview',
+): string {
+  if (!rawPath) return fallback
+  const trimmed = rawPath.trim()
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    /[\r\n]/.test(trimmed)
+  ) {
+    return fallback
+  }
+  return trimmed
 }
 
 export function isValidIsoCalendarDate(value: string): boolean {
@@ -41,6 +63,7 @@ export function validateSubscriptionMutationInput(
   amountCents: number | undefined,
   nextBillingDate: string | undefined,
   startedAt?: string | null,
+  websiteUrl?: string | null,
 ): void {
   if (amountCents !== undefined && (!Number.isFinite(amountCents) || amountCents < 0)) {
     throw { code: 'INVALID_AMOUNT', message: 'Subscription amount must be zero or greater.' }
@@ -55,6 +78,12 @@ export function validateSubscriptionMutationInput(
     throw {
       code: 'INVALID_DATE_RANGE',
       message: 'Next renewal date cannot be earlier than the start date.',
+    }
+  }
+  if (websiteUrl && websiteUrl.trim() && !sanitizeExternalHttpUrl(websiteUrl)) {
+    throw {
+      code: 'INVALID_URL',
+      message: 'Website URL must be a valid http:// or https:// link.',
     }
   }
 }

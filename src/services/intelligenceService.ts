@@ -15,6 +15,7 @@ import {
 import type { RecordedRenewalItem } from '@/features/analytics/reports'
 import { env } from '@/lib/env'
 import { DEFAULT_CURRENCY } from '@/lib/constants'
+import { sanitizeExternalHttpUrl } from '@/utils/validation'
 import type {
   BillingDisplayOption,
   DashboardViewOption,
@@ -866,12 +867,21 @@ export const intelligenceService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
+      const rawAvatar = nextPrefs.avatarUrl.trim()
+      const safeAvatarUrl = rawAvatar ? sanitizeExternalHttpUrl(rawAvatar) : null
+      if (rawAvatar && !safeAvatarUrl) {
+        throw {
+          code: 'INVALID_AVATAR_URL',
+          message: 'Profile avatar URL must use a valid http:// or https:// link.',
+        }
+      }
+
       const [profileRes, prefRes, notifPrefRes] = await Promise.all([
         client.from('profiles').upsert({
           id: userId,
           email: nextPrefs.email || 'user@subpilot.app',
           full_name: nextPrefs.fullName.trim() || null,
-          avatar_url: nextPrefs.avatarUrl.trim() || null,
+          avatar_url: safeAvatarUrl,
           default_currency: nextPrefs.defaultCurrency,
           monthly_budget_cents: nextPrefs.monthlyBudgetCents,
           timezone: nextPrefs.timezone || 'Asia/Kolkata',
@@ -912,7 +922,7 @@ export const intelligenceService = {
         await client.auth.updateUser({
           data: {
             full_name: nextPrefs.fullName.trim() || null,
-            avatar_url: nextPrefs.avatarUrl.trim() || null,
+            avatar_url: safeAvatarUrl,
           },
         })
       }

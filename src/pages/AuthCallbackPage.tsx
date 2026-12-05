@@ -8,6 +8,7 @@ import { useNotifications } from '@/hooks/useNotifications'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { ROUTES } from '@/lib/constants'
 import { authService } from '@/services/authService'
+import { sanitizeInternalRedirect } from '@/utils/validation'
 
 export function AuthCallbackPage() {
   const [searchParams] = useSearchParams()
@@ -70,7 +71,7 @@ export function AuthCallbackPage() {
         navigate(ROUTES.onboarding, { replace: true })
         return
       }
-      const target = nextPath && nextPath.startsWith('/') ? nextPath : ROUTES.dashboard
+      const target = sanitizeInternalRedirect(nextPath, ROUTES.dashboard)
       notify({
         title: 'Signed in',
         description: 'Welcome to your Subpilot workspace.',

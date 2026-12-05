@@ -14,7 +14,12 @@ const corsHeaders = {
 function jsonResponse(body: unknown, status: number) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'application/json',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store',
+    },
   })
 }
 
@@ -72,11 +77,11 @@ Deno.serve(async (req: Request) => {
       ? body.reason.trim().slice(0, 500)
       : null
 
-  // Record audit trail under RLS & purge user-owned tables in strict order
+  // Record anonymized deletion audit trail under RLS & purge user-owned tables
   await userClient.from('account_deletion_requests').insert({
     user_id: user.id,
-    email: user.email ?? '',
-    reason,
+    email: serviceRoleKey ? 'redacted@deleted.local' : (user.email ?? 'redacted@deleted.local'),
+    reason: serviceRoleKey ? null : reason,
     status: serviceRoleKey ? 'completed' : 'pending',
   })
 
@@ -101,6 +106,7 @@ Deno.serve(async (req: Request) => {
     const { error: deleteUserError } = await adminClient.auth.admin.deleteUser(user.id)
     if (!deleteUserError) {
       authDeleted = true
+      await adminClient.from('account_deletion_requests').delete().eq('user_id', user.id)
     }
   }
 

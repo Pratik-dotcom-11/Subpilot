@@ -2,7 +2,7 @@ import type { Subscription, UserNotificationRecord } from '../../types/subscript
 
 function escapeCsvCell(value: string | number | boolean | null | undefined): string {
   const str = value === null || value === undefined ? '' : String(value)
-  const neutralized = /^[=+\-@]/.test(str) ? `'${str}` : str
+  const neutralized = /^(\s*[=+\-@]|[\t\r])/.test(str) ? `'${str}` : str
   return `"${neutralized.replace(/"/g, '""')}"`
 }
 

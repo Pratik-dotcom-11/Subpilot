@@ -1,6 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js'
 import { requireSupabaseClient, supabase } from '@/integrations/supabase'
 import { env } from '@/lib/env'
+import { sanitizeInternalRedirect } from '@/utils/validation'
 import { executeService, type ServiceResult } from './base'
 
 export interface SignInCredentials {
@@ -79,7 +80,7 @@ export const authService = {
   async signInWithGoogle(nextPath = '/overview'): Promise<ServiceResult<void>> {
     return executeService(async () => {
       const client = requireSupabaseClient()
-      const safeNext = nextPath.startsWith('/') ? nextPath : '/overview'
+      const safeNext = sanitizeInternalRedirect(nextPath, '/overview')
       const redirectTo = `${getAppOrigin()}/auth/callback?next=${encodeURIComponent(safeNext)}`
       const { error } = await client.auth.signInWithOAuth({
         provider: 'google',

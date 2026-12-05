@@ -474,8 +474,8 @@ export function buildMonthlySubscriptionReport(params: {
 
 function escapeCsvCell(value: string | number | null | undefined): string {
   const str = value === null || value === undefined ? '' : String(value)
-  // Guard against spreadsheet formula injection (=, +, -, @)
-  const neutralized = /^[=+\-@]/.test(str) ? `'${str}` : str
+  // Guard against spreadsheet formula injection (=, +, -, @, tab, CR, leading whitespace)
+  const neutralized = /^(\s*[=+\-@]|[\t\r])/.test(str) ? `'${str}` : str
   return `"${neutralized.replace(/"/g, '""')}"`
 }
 

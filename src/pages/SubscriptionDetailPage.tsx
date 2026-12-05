@@ -33,6 +33,7 @@ import {
   normalizeToMonthlyCents,
 } from '@/utils/currency'
 import { formatShortDate } from '@/utils/date'
+import { sanitizeExternalHttpUrl } from '@/utils/validation'
 
 export function SubscriptionDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -123,6 +124,7 @@ export function SubscriptionDetailPage() {
     )
   }
 
+  const safeWebsiteUrl = sanitizeExternalHttpUrl(subscription.websiteUrl)
   const monthlyCents = normalizeToMonthlyCents(subscription.amountCents, subscription.billingCycle)
   const annualCents = normalizeToAnnualCents(subscription.amountCents, subscription.billingCycle)
   const evaluation = subscription.evaluation
@@ -232,15 +234,15 @@ export function SubscriptionDetailPage() {
               </div>
               <div className="rounded-xl border border-border bg-background/60 p-3">
                 <span className="text-[11px] text-muted-foreground">Website</span>
-                {subscription.websiteUrl ? (
+                {safeWebsiteUrl ? (
                   <a
-                    href={subscription.websiteUrl}
+                    href={safeWebsiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-ui mt-1 inline-flex max-w-full items-center gap-1 truncate font-semibold text-primary hover:underline"
                   >
                     <span className="truncate">
-                      {subscription.websiteUrl.replace(/^https?:\/\//, '')}
+                      {safeWebsiteUrl.replace(/^https?:\/\//, '')}
                     </span>
                     <ExternalLink className="h-3 w-3 shrink-0" />
                   </a>
