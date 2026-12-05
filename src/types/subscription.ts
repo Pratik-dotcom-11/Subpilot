@@ -175,17 +175,30 @@ export interface UserNotificationRecord {
 
 export type DateFormatOption = 'MMM d, yyyy' | 'MM/dd/yyyy' | 'dd/MM/yyyy' | 'yyyy-MM-dd'
 
+export type DashboardViewOption = 'overview' | 'compact' | 'analytics'
+
+export type BillingDisplayOption = 'monthly_equivalent' | 'actual_cycle' | 'annualized'
+
+export type ThemePreferenceMode = 'light' | 'dark' | 'system'
+
 export interface WorkspacePreferences {
   fullName: string
   email: string
+  avatarUrl: string
+  accountCreatedAt: string | null
+  theme: ThemePreferenceMode
   defaultCurrency: string
   monthlyBudgetCents: number | null
   timezone: string
   dateFormat: DateFormatOption
+  preferredDashboardView: DashboardViewOption
+  defaultBillingDisplay: BillingDisplayOption
   defaultReminderDays: number
   renewalRemindersEnabled: boolean
   trialRemindersEnabled: boolean
   priceChangeAlertsEnabled: boolean
+  emailNotificationsEnabled: boolean
+  inAppNotificationsEnabled: boolean
   weeklyDigestEnabled: boolean
   onboardingCompleted?: boolean
 }

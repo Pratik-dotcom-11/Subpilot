@@ -26,6 +26,9 @@ export function NotificationDropdown() {
   const { subscriptions } = useSubscriptions()
   const { notifications: sessionToasts, clearAll } = useNotifications()
   const [storedRecords, setStoredRecords] = useState<UserNotificationRecord[]>([])
+  const [inAppEnabled, setInAppEnabled] = useState(true)
+  const [renewalEnabled, setRenewalEnabled] = useState(true)
+  const [trialEnabled, setTrialEnabled] = useState(true)
   const [dismissedDerivedTimestamps, setDismissedDerivedTimestamps] = useState<
     Record<string, string>
   >({})
@@ -33,9 +36,18 @@ export function NotificationDropdown() {
   useEffect(() => {
     let active = true
     const loadNotifications = () => {
-      void intelligenceService.listNotifications(user?.id ?? null).then((res) => {
-        if (active && !res.error && res.data) {
-          setStoredRecords(res.data)
+      void Promise.all([
+        intelligenceService.listNotifications(user?.id ?? null),
+        intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
+      ]).then(([notifRes, prefRes]) => {
+        if (!active) return
+        if (!notifRes.error && notifRes.data) {
+          setStoredRecords(notifRes.data)
+        }
+        if (!prefRes.error && prefRes.data) {
+          setInAppEnabled(prefRes.data.inAppNotificationsEnabled)
+          setRenewalEnabled(prefRes.data.renewalRemindersEnabled)
+          setTrialEnabled(prefRes.data.trialRemindersEnabled)
         }
       })
     }
@@ -45,9 +57,10 @@ export function NotificationDropdown() {
       active = false
       window.removeEventListener('subpilot:subscriptions-changed', loadNotifications)
     }
-  }, [user?.id])
+  }, [user?.email, user?.id])
 
   const derivedAlerts = useMemo<UserNotificationRecord[]>(() => {
+    if (!inAppEnabled) return []
     const alerts: UserNotificationRecord[] = []
     for (const sub of subscriptions) {
       if (sub.archivedAt || (sub.status !== 'active' && sub.status !== 'trial')) continue
@@ -55,7 +68,7 @@ export function NotificationDropdown() {
       if (days === null || days < 0) continue
 
       const lead = Math.max(sub.reminderDaysBefore, 5)
-      if (sub.status === 'trial' && days <= Math.max(lead, 7)) {
+      if (sub.status === 'trial' && trialEnabled && days <= Math.max(lead, 7)) {
         const id = `derived-trial-${sub.id}`
         alerts.push({
           id,
@@ -69,7 +82,7 @@ export function NotificationDropdown() {
           createdAt: sub.updatedAt,
           source: 'derived',
         })
-      } else if (sub.status === 'active' && days <= lead) {
+      } else if (sub.status === 'active' && renewalEnabled && days <= lead) {
         const id = `derived-renewal-${sub.id}`
         alerts.push({
           id,
@@ -86,7 +99,7 @@ export function NotificationDropdown() {
       }
     }
     return alerts
-  }, [dismissedDerivedTimestamps, subscriptions])
+  }, [dismissedDerivedTimestamps, inAppEnabled, renewalEnabled, subscriptions, trialEnabled])
 
   const allItems = useMemo<UserNotificationRecord[]>(() => {
     const toastRecords: UserNotificationRecord[] = sessionToasts.map((item) => ({
@@ -98,8 +111,8 @@ export function NotificationDropdown() {
       createdAt: new Date(item.createdAt).toISOString(),
       source: 'derived',
     }))
-    return [...toastRecords, ...derivedAlerts, ...storedRecords]
-  }, [derivedAlerts, sessionToasts, storedRecords])
+    return [...toastRecords, ...derivedAlerts, ...(inAppEnabled ? storedRecords : [])]
+  }, [derivedAlerts, inAppEnabled, sessionToasts, storedRecords])
 
   const unreadCount = allItems.filter((item) => !item.readAt).length
 

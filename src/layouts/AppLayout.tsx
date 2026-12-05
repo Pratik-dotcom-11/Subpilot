@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { MotionPage } from '@/animations'
 import { AmbientBackground, type AmbientVariant } from '@/components/common/AmbientBackground'
@@ -6,7 +6,9 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { Navbar } from '@/components/navigation/Navbar'
 import { Sidebar } from '@/components/navigation/Sidebar'
 import { useAuth } from '@/hooks/useAuth'
+import { useTheme } from '@/hooks/useTheme'
 import { ROUTES } from '@/lib/constants'
+import { intelligenceService } from '@/services'
 
 interface AppLayoutProps {
   title: string
@@ -43,8 +45,28 @@ export function AppLayout({
 }: AppLayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { isConfigured } = useAuth()
+  const { user, isConfigured } = useAuth()
+  const { setTheme } = useTheme()
   const location = useLocation()
+  const hydratedThemeUserRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!user?.id) {
+      hydratedThemeUserRef.current = null
+      return
+    }
+    if (hydratedThemeUserRef.current === user.id) return
+
+    let active = true
+    void intelligenceService.getPreferences(user.id, user.email ?? '').then((res) => {
+      if (!active || res.error || !res.data) return
+      hydratedThemeUserRef.current = user.id
+      setTheme(res.data.theme)
+    })
+    return () => {
+      active = false
+    }
+  }, [setTheme, user?.email, user?.id])
 
   const activeVariant = backgroundVariant ?? resolveVariantFromPath(location.pathname)
 

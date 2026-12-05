@@ -13,12 +13,16 @@ import {
   type ValueEvaluationInput,
 } from '@/features/value-engine/scoring'
 import type { RecordedRenewalItem } from '@/features/analytics/reports'
+import { env } from '@/lib/env'
 import { DEFAULT_CURRENCY } from '@/lib/constants'
 import type {
+  BillingDisplayOption,
+  DashboardViewOption,
   DateFormatOption,
   PriceHistoryEntry,
   SavingsScenario,
   SubscriptionEvaluation,
+  ThemePreferenceMode,
   UserNotificationRecord,
   WorkspacePreferences,
 } from '@/types'
@@ -644,14 +648,21 @@ export const intelligenceService = {
     const defaults: WorkspacePreferences = {
       fullName: '',
       email,
+      avatarUrl: '',
+      accountCreatedAt: null,
+      theme: 'light',
       defaultCurrency: DEFAULT_CURRENCY,
       monthlyBudgetCents: null,
       timezone: detectedTz,
       dateFormat: 'MMM d, yyyy',
+      preferredDashboardView: 'overview',
+      defaultBillingDisplay: 'monthly_equivalent',
       defaultReminderDays: 3,
       renewalRemindersEnabled: true,
       trialRemindersEnabled: true,
       priceChangeAlertsEnabled: true,
+      emailNotificationsEnabled: true,
+      inAppNotificationsEnabled: true,
       weeklyDigestEnabled: true,
       onboardingCompleted: false,
     }
@@ -665,23 +676,38 @@ export const intelligenceService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
-      const [profileRes, prefRes] = await Promise.all([
+      const [profileRes, prefRes, authUserRes] = await Promise.all([
         client.from('profiles').select('*').eq('id', userId).maybeSingle(),
         client.from('user_preferences').select('*').eq('user_id', userId).maybeSingle(),
+        client.auth.getUser(),
       ])
+
+      const oauthAvatar =
+        typeof authUserRes.data.user?.user_metadata?.avatar_url === 'string'
+          ? authUserRes.data.user.user_metadata.avatar_url
+          : ''
 
       return {
         fullName: profileRes.data?.full_name ?? '',
         email: profileRes.data?.email ?? email,
+        avatarUrl: profileRes.data?.avatar_url ?? oauthAvatar,
+        accountCreatedAt: authUserRes.data.user?.created_at ?? profileRes.data?.created_at ?? null,
+        theme: (prefRes.data?.theme as ThemePreferenceMode) ?? 'light',
         defaultCurrency:
           prefRes.data?.default_currency ?? profileRes.data?.default_currency ?? DEFAULT_CURRENCY,
         monthlyBudgetCents: profileRes.data?.monthly_budget_cents ?? null,
         timezone: profileRes.data?.timezone || detectedTz,
         dateFormat: (prefRes.data?.date_format as DateFormatOption) ?? 'MMM d, yyyy',
+        preferredDashboardView:
+          (prefRes.data?.preferred_dashboard_view as DashboardViewOption) ?? 'overview',
+        defaultBillingDisplay:
+          (prefRes.data?.default_billing_display as BillingDisplayOption) ?? 'monthly_equivalent',
         defaultReminderDays: prefRes.data?.default_reminder_days ?? 3,
         renewalRemindersEnabled: prefRes.data?.renewal_reminders_enabled ?? true,
         trialRemindersEnabled: prefRes.data?.trial_reminders_enabled ?? true,
         priceChangeAlertsEnabled: prefRes.data?.price_change_alerts_enabled ?? true,
+        emailNotificationsEnabled: prefRes.data?.email_notifications_enabled ?? true,
+        inAppNotificationsEnabled: prefRes.data?.in_app_notifications_enabled ?? true,
         weeklyDigestEnabled: prefRes.data?.weekly_digest_enabled ?? true,
         onboardingCompleted: Boolean(profileRes.data?.onboarding_completed),
       }
@@ -693,10 +719,15 @@ export const intelligenceService = {
     prefs: WorkspacePreferences,
     themeMode: 'light' | 'dark' | 'system',
   ): Promise<ServiceResult<WorkspacePreferences>> {
+    const nextPrefs: WorkspacePreferences = {
+      ...prefs,
+      theme: themeMode,
+    }
+
     if (!supabase) {
       return executeService(async () => {
-        writeLocalJson(STORAGE_KEYS.preferences, prefs)
-        return prefs
+        writeLocalJson(STORAGE_KEYS.preferences, nextPrefs)
+        return nextPrefs
       }, 'Failed to save preferences locally.')
     }
 
@@ -712,28 +743,140 @@ export const intelligenceService = {
       const [profileRes, prefRes] = await Promise.all([
         client.from('profiles').upsert({
           id: userId,
-          email: prefs.email || 'user@subpilot.app',
-          full_name: prefs.fullName.trim() || null,
-          default_currency: prefs.defaultCurrency,
-          monthly_budget_cents: prefs.monthlyBudgetCents,
-          timezone: prefs.timezone || 'Asia/Kolkata',
+          email: nextPrefs.email || 'user@subpilot.app',
+          full_name: nextPrefs.fullName.trim() || null,
+          avatar_url: nextPrefs.avatarUrl.trim() || null,
+          default_currency: nextPrefs.defaultCurrency,
+          monthly_budget_cents: nextPrefs.monthlyBudgetCents,
+          timezone: nextPrefs.timezone || 'Asia/Kolkata',
         }),
         client.from('user_preferences').upsert({
           user_id: userId,
           theme: themeMode,
-          default_currency: prefs.defaultCurrency,
-          default_reminder_days: prefs.defaultReminderDays,
-          date_format: prefs.dateFormat,
-          renewal_reminders_enabled: prefs.renewalRemindersEnabled,
-          trial_reminders_enabled: prefs.trialRemindersEnabled,
-          price_change_alerts_enabled: prefs.priceChangeAlertsEnabled,
-          weekly_digest_enabled: prefs.weeklyDigestEnabled,
+          default_currency: nextPrefs.defaultCurrency,
+          default_reminder_days: nextPrefs.defaultReminderDays,
+          date_format: nextPrefs.dateFormat,
+          preferred_dashboard_view: nextPrefs.preferredDashboardView,
+          default_billing_display: nextPrefs.defaultBillingDisplay,
+          renewal_reminders_enabled: nextPrefs.renewalRemindersEnabled,
+          trial_reminders_enabled: nextPrefs.trialRemindersEnabled,
+          price_change_alerts_enabled: nextPrefs.priceChangeAlertsEnabled,
+          email_notifications_enabled: nextPrefs.emailNotificationsEnabled,
+          in_app_notifications_enabled: nextPrefs.inAppNotificationsEnabled,
+          weekly_digest_enabled: nextPrefs.weeklyDigestEnabled,
         }),
       ])
 
       if (profileRes.error) throw profileRes.error
       if (prefRes.error) throw prefRes.error
-      return prefs
+
+      // Sync display name / avatar to Auth metadata (best effort)
+      await client.auth.updateUser({
+        data: {
+          full_name: nextPrefs.fullName.trim() || null,
+          avatar_url: nextPrefs.avatarUrl.trim() || null,
+        },
+      })
+
+      return nextPrefs
     }, 'Failed to save preferences.')
+  },
+
+  async deleteAccountAndData(
+    userId: string | null,
+    confirmation: string,
+    reason?: string,
+  ): Promise<
+    ServiceResult<{ workspacePurged: boolean; authDeleted: boolean; message: string }>
+  > {
+    if (confirmation.trim() !== 'DELETE') {
+      return {
+        data: null,
+        error: {
+          code: 'CONFIRMATION_REQUIRED',
+          message: 'Type DELETE exactly to confirm account and data deletion.',
+        },
+      }
+    }
+
+    if (!supabase) {
+      return executeService(async () => {
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem('subpilot.local.subscriptions')
+          for (const key of Object.values(STORAGE_KEYS)) {
+            window.localStorage.removeItem(key)
+          }
+        }
+        return {
+          workspacePurged: true,
+          authDeleted: true,
+          message: 'Local workspace data cleared completely.',
+        }
+      }, 'Failed to clear local workspace data.')
+    }
+
+    if (!userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in required before deleting an account.' },
+      }
+    }
+
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data: sessionData } = await client.auth.getSession()
+      const token = sessionData.session?.access_token
+
+      if (token && env.supabaseUrl && env.supabaseAnonKey) {
+        try {
+          const response = await fetch(`${env.supabaseUrl}/functions/v1/delete-account`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+              apikey: env.supabaseAnonKey,
+            },
+            body: JSON.stringify({ confirmation: 'DELETE', reason }),
+          })
+
+          if (response.ok) {
+            const payload = (await response.json()) as {
+              workspacePurged?: boolean
+              authDeleted?: boolean
+              message?: string
+            }
+            await client.auth.signOut()
+            return {
+              workspacePurged: Boolean(payload.workspacePurged ?? true),
+              authDeleted: Boolean(payload.authDeleted),
+              message:
+                payload.message ??
+                'Your workspace data has been permanently removed.',
+            }
+          }
+        } catch {
+          // Fall back to user-scoped RLS purge RPC below
+        }
+      }
+
+      const { data: userRes } = await client.auth.getUser()
+      await client.from('account_deletion_requests').insert({
+        user_id: userId,
+        email: userRes.user?.email ?? '',
+        reason: reason?.trim() || null,
+        status: 'pending',
+      })
+
+      const { error: purgeErr } = await client.rpc('purge_user_workspace_data')
+      if (purgeErr) throw purgeErr
+
+      await client.auth.signOut()
+      return {
+        workspacePurged: true,
+        authDeleted: false,
+        message:
+          'All user-owned subscription records and settings were deleted. Deploy the delete-account Edge Function with SUPABASE_SERVICE_ROLE_KEY to also remove the Auth identity automatically.',
+      }
+    }, 'Failed to complete account deletion.')
   },
 }

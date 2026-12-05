@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "node --test tests/value-engine.test.ts tests/savings-simulator.test.ts tests/calendar-schedule.test.ts tests/price-intelligence.test.ts tests/ai-advisor.test.ts tests/analytics-reports.test.ts",
+    "test": "node --test tests/value-engine.test.ts tests/savings-simulator.test.ts tests/calendar-schedule.test.ts tests/price-intelligence.test.ts tests/ai-advisor.test.ts tests/analytics-reports.test.ts tests/settings.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

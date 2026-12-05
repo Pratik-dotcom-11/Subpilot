@@ -14,6 +14,7 @@ export interface Database {
           id: string
           email: string
           full_name: string | null
+          avatar_url: string | null
           default_currency: string
           monthly_budget_cents: number | null
           timezone: string
@@ -26,6 +27,7 @@ export interface Database {
           id: string
           email: string
           full_name?: string | null
+          avatar_url?: string | null
           default_currency?: string
           monthly_budget_cents?: number | null
           timezone?: string
@@ -38,6 +40,7 @@ export interface Database {
           id?: string
           email?: string
           full_name?: string | null
+          avatar_url?: string | null
           default_currency?: string
           monthly_budget_cents?: number | null
           timezone?: string
@@ -407,9 +410,13 @@ export interface Database {
           default_reminder_days: number
           weekly_digest_enabled: boolean
           date_format: string
+          preferred_dashboard_view: string
+          default_billing_display: string
           renewal_reminders_enabled: boolean
           trial_reminders_enabled: boolean
           price_change_alerts_enabled: boolean
+          email_notifications_enabled: boolean
+          in_app_notifications_enabled: boolean
           updated_at: string
         }
         Insert: {
@@ -419,9 +426,13 @@ export interface Database {
           default_reminder_days?: number
           weekly_digest_enabled?: boolean
           date_format?: string
+          preferred_dashboard_view?: string
+          default_billing_display?: string
           renewal_reminders_enabled?: boolean
           trial_reminders_enabled?: boolean
           price_change_alerts_enabled?: boolean
+          email_notifications_enabled?: boolean
+          in_app_notifications_enabled?: boolean
           updated_at?: string
         }
         Update: {
@@ -431,16 +442,52 @@ export interface Database {
           default_reminder_days?: number
           weekly_digest_enabled?: boolean
           date_format?: string
+          preferred_dashboard_view?: string
+          default_billing_display?: string
           renewal_reminders_enabled?: boolean
           trial_reminders_enabled?: boolean
           price_change_alerts_enabled?: boolean
+          email_notifications_enabled?: boolean
+          in_app_notifications_enabled?: boolean
           updated_at?: string
+        }
+        Relationships: []
+      }
+      account_deletion_requests: {
+        Row: {
+          id: string
+          user_id: string
+          email: string
+          reason: string | null
+          status: string
+          requested_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          email: string
+          reason?: string | null
+          status?: string
+          requested_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          email?: string
+          reason?: string | null
+          status?: string
+          requested_at?: string
         }
         Relationships: []
       }
     }
     Views: Record<string, never>
-    Functions: Record<string, never>
+    Functions: {
+      purge_user_workspace_data: {
+        Args: Record<string, never>
+        Returns: undefined
+      }
+    }
     Enums: Record<string, never>
   }
 }
