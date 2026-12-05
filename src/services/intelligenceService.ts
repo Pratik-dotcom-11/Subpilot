@@ -1,14 +1,18 @@
-import { requireSupabaseClient, supabase } from '@/integrations/supabase'
-import { computeHealthEvaluation, type EvaluationFactorsInput } from '@/features/analytics'
+import { requireSupabaseClient, supabase, type Json } from '@/integrations/supabase'
+import {
+  computeValueEvaluation,
+  normalizeImportanceLevel,
+  normalizeSatisfactionLevel,
+  normalizeUsageFrequency,
+  satisfactionToLegacyRating,
+  type ValueEvaluationInput,
+} from '@/features/value-engine/scoring'
 import { DEFAULT_CURRENCY } from '@/lib/constants'
 import type {
-  AffordabilityLevel,
   DateFormatOption,
-  ImportanceLevel,
   PriceHistoryEntry,
   SavingsScenario,
   SubscriptionEvaluation,
-  UsageFrequency,
   UserNotificationRecord,
   WorkspacePreferences,
 } from '@/types'
@@ -37,31 +41,65 @@ function writeLocalJson<T>(key: string, value: T): void {
   window.localStorage.setItem(key, JSON.stringify(value))
 }
 
+export interface SubscriptionCostContext {
+  monthlyCostCents: number
+  annualizedCostCents: number
+}
+
 export const intelligenceService = {
   async listEvaluationsMap(
     userId: string | null,
+    costContextBySubId?: ReadonlyMap<string, SubscriptionCostContext>,
+    monthlyBudgetCents?: number | null,
   ): Promise<Record<string, SubscriptionEvaluation>> {
     if (!supabase) {
-      return readLocalJson<Record<string, SubscriptionEvaluation>>(STORAGE_KEYS.evaluations, {})
+      const stored = readLocalJson<Record<string, SubscriptionEvaluation>>(
+        STORAGE_KEYS.evaluations,
+        {},
+      )
+      if (!costContextBySubId && monthlyBudgetCents === undefined) {
+        return stored
+      }
+      const hydrated: Record<string, SubscriptionEvaluation> = {}
+      for (const [subId, ev] of Object.entries(stored)) {
+        const costs = costContextBySubId?.get(subId)
+        hydrated[subId] = computeValueEvaluation({
+          usageFrequency: ev.usageFrequency,
+          importance: ev.importance,
+          satisfaction: ev.satisfaction,
+          monthlyCostCents: costs?.monthlyCostCents ?? ev.monthlyCostCents ?? 0,
+          annualizedCostCents: costs?.annualizedCostCents ?? ev.annualizedCostCents,
+          monthlyBudgetCents:
+            monthlyBudgetCents !== undefined ? monthlyBudgetCents : (ev.monthlyBudgetCents ?? null),
+          updatedAt: ev.updatedAt,
+        })
+      }
+      return hydrated
     }
     if (!userId) return {}
 
     const client = requireSupabaseClient()
-    const [usageRes, scoresRes] = await Promise.all([
+    const [usageRes, scoresRes, profileRes] = await Promise.all([
       client.from('subscription_usage').select('*').eq('user_id', userId),
       client
         .from('subscription_health_scores')
         .select('*')
         .eq('user_id', userId)
         .order('computed_at', { ascending: false }),
+      monthlyBudgetCents === undefined
+        ? client.from('profiles').select('monthly_budget_cents').eq('id', userId).maybeSingle()
+        : Promise.resolve({ data: { monthly_budget_cents: monthlyBudgetCents } }),
     ])
 
-    const latestScoreBySub = new Map<string, { score: number; rationale: string | null; computedAt: string }>()
+    const resolvedBudget =
+      monthlyBudgetCents !== undefined
+        ? monthlyBudgetCents
+        : (profileRes.data?.monthly_budget_cents ?? null)
+
+    const latestScoreBySub = new Map<string, { computedAt: string }>()
     for (const row of scoresRes.data ?? []) {
       if (!latestScoreBySub.has(row.subscription_id)) {
         latestScoreBySub.set(row.subscription_id, {
-          score: row.score,
-          rationale: row.rationale,
           computedAt: row.computed_at,
         })
       }
@@ -69,19 +107,19 @@ export const intelligenceService = {
 
     const result: Record<string, SubscriptionEvaluation> = {}
     for (const usage of usageRes.data ?? []) {
-      const computed = computeHealthEvaluation({
-        usageFrequency: (usage.usage_frequency as UsageFrequency) || 'weekly',
-        importance: (usage.importance as ImportanceLevel) || 'medium',
-        satisfaction: usage.estimated_value_rating ?? 4,
-        affordability: (usage.affordability as AffordabilityLevel) || 'comfortable',
-      })
+      const costs = costContextBySubId?.get(usage.subscription_id)
       const stored = latestScoreBySub.get(usage.subscription_id)
-      result[usage.subscription_id] = {
-        ...computed,
-        score: stored?.score ?? computed.score,
-        rationale: stored?.rationale ?? computed.rationale,
+      result[usage.subscription_id] = computeValueEvaluation({
+        usageFrequency: normalizeUsageFrequency(usage.usage_frequency),
+        importance: normalizeImportanceLevel(usage.importance),
+        satisfaction: normalizeSatisfactionLevel(
+          usage.satisfaction ?? usage.estimated_value_rating ?? 4,
+        ),
+        monthlyCostCents: costs?.monthlyCostCents ?? usage.monthly_cost_cents ?? 0,
+        annualizedCostCents: costs?.annualizedCostCents,
+        monthlyBudgetCents: resolvedBudget,
         updatedAt: stored?.computedAt ?? usage.updated_at,
-      }
+      })
     }
 
     return result
@@ -90,9 +128,9 @@ export const intelligenceService = {
   async saveEvaluation(
     userId: string | null,
     subscriptionId: string,
-    factors: EvaluationFactorsInput,
+    factors: ValueEvaluationInput,
   ): Promise<ServiceResult<SubscriptionEvaluation>> {
-    const evaluated = computeHealthEvaluation(factors)
+    const evaluated = computeValueEvaluation(factors)
 
     if (!supabase) {
       return executeService(async () => {
@@ -115,6 +153,7 @@ export const intelligenceService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
+      const legacyRating = satisfactionToLegacyRating(evaluated.satisfaction)
 
       const { data: existingUsage } = await client
         .from('subscription_usage')
@@ -127,10 +166,11 @@ export const intelligenceService = {
         const { error } = await client
           .from('subscription_usage')
           .update({
-            usage_frequency: factors.usageFrequency,
-            importance: factors.importance,
-            affordability: factors.affordability,
-            estimated_value_rating: evaluated.satisfaction,
+            usage_frequency: evaluated.usageFrequency,
+            importance: evaluated.importance,
+            satisfaction: evaluated.satisfaction,
+            monthly_cost_cents: evaluated.monthlyCostCents,
+            estimated_value_rating: legacyRating,
           })
           .eq('id', existingUsage.id)
         if (error) throw error
@@ -138,10 +178,11 @@ export const intelligenceService = {
         const { error } = await client.from('subscription_usage').insert({
           user_id: userId,
           subscription_id: subscriptionId,
-          usage_frequency: factors.usageFrequency,
-          importance: factors.importance,
-          affordability: factors.affordability,
-          estimated_value_rating: evaluated.satisfaction,
+          usage_frequency: evaluated.usageFrequency,
+          importance: evaluated.importance,
+          satisfaction: evaluated.satisfaction,
+          monthly_cost_cents: evaluated.monthlyCostCents,
+          estimated_value_rating: legacyRating,
         })
         if (error) throw error
       }
@@ -150,7 +191,13 @@ export const intelligenceService = {
         user_id: userId,
         subscription_id: subscriptionId,
         score: evaluated.score,
+        classification: evaluated.classification,
         rationale: evaluated.rationale,
+        breakdown: evaluated.breakdown as unknown as Json,
+        insights: evaluated.insights,
+        monthly_cost_cents: evaluated.monthlyCostCents,
+        annualized_cost_cents: evaluated.annualizedCostCents,
+        budget_cents_snapshot: evaluated.monthlyBudgetCents,
       })
       if (scoreError) throw scoreError
 

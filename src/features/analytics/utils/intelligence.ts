@@ -1,13 +1,19 @@
 import type { CategorySpendPoint, SpendTrendPoint } from '@/components/charts'
+import {
+  buildEvaluationBreakdown,
+  classifyHealthScore,
+  computeValueEvaluation,
+  type ValueEvaluationInput,
+} from '@/features/value-engine/scoring'
 import { DEFAULT_CURRENCY, SUBSCRIPTION_CATEGORY_LABELS } from '@/lib/constants'
 import type {
-  AffordabilityLevel,
-  HealthClassification,
   ImportanceLevel,
+  SatisfactionLevel,
   Subscription,
   SubscriptionEvaluation,
   SubscriptionSummary,
   UsageFrequency,
+  ValueFactorBreakdown,
 } from '@/types'
 import {
   formatCurrencyFromCents,
@@ -28,117 +34,41 @@ export interface AdvisorRecommendation {
 export interface EvaluationFactorsInput {
   usageFrequency: UsageFrequency
   importance: ImportanceLevel
-  satisfaction: number
-  affordability: AffordabilityLevel
+  satisfaction: SatisfactionLevel
+  monthlyCostCents?: number
+  annualizedCostCents?: number
+  monthlyBudgetCents?: number | null
 }
 
-export interface EvaluationFactorBreakdown {
-  label: string
-  valueLabel: string
-  points: number
-  maxPoints: number
-}
+export type EvaluationFactorBreakdown = ValueFactorBreakdown
 
-const USAGE_POINTS: Record<UsageFrequency, number> = {
-  daily: 35,
-  weekly: 28,
-  monthly: 18,
-  rarely: 8,
-  unused: 0,
-}
-
-const IMPORTANCE_POINTS: Record<ImportanceLevel, number> = {
-  high: 25,
-  medium: 16,
-  low: 6,
-}
-
-const AFFORDABILITY_POINTS: Record<AffordabilityLevel, number> = {
-  comfortable: 15,
-  moderate: 9,
-  tight: 3,
-}
-
-export function classifyHealthScore(score: number): HealthClassification {
-  if (score >= 75) return 'High Value'
-  if (score >= 55) return 'Good Value'
-  if (score >= 35) return 'Review Recommended'
-  return 'Low Value'
-}
+export { classifyHealthScore }
 
 export function getEvaluationBreakdown(
   factors: EvaluationFactorsInput,
 ): EvaluationFactorBreakdown[] {
-  const safeRating = Math.min(5, Math.max(1, Math.round(factors.satisfaction || 3)))
-  return [
-    {
-      label: 'Usage frequency',
-      valueLabel: factors.usageFrequency,
-      points: USAGE_POINTS[factors.usageFrequency] ?? 18,
-      maxPoints: 35,
-    },
-    {
-      label: 'Importance',
-      valueLabel: factors.importance,
-      points: IMPORTANCE_POINTS[factors.importance] ?? 16,
-      maxPoints: 25,
-    },
-    {
-      label: 'Satisfaction',
-      valueLabel: `${safeRating}/5`,
-      points: safeRating * 5,
-      maxPoints: 25,
-    },
-    {
-      label: 'Affordability',
-      valueLabel: factors.affordability,
-      points: AFFORDABILITY_POINTS[factors.affordability] ?? 9,
-      maxPoints: 15,
-    },
-  ]
+  const input: ValueEvaluationInput = {
+    usageFrequency: factors.usageFrequency,
+    importance: factors.importance,
+    satisfaction: factors.satisfaction,
+    monthlyCostCents: factors.monthlyCostCents ?? 0,
+    annualizedCostCents: factors.annualizedCostCents,
+    monthlyBudgetCents: factors.monthlyBudgetCents ?? null,
+  }
+  return buildEvaluationBreakdown(input)
 }
 
 export function computeHealthEvaluation(
   factors: EvaluationFactorsInput,
 ): SubscriptionEvaluation {
-  const breakdown = getEvaluationBreakdown(factors)
-  const score = Math.min(
-    100,
-    Math.max(
-      0,
-      breakdown.reduce((sum, item) => sum + item.points, 0),
-    ),
-  )
-  const classification = classifyHealthScore(score)
-
-  let rationale = ''
-  let suggestedAction = ''
-
-  if (classification === 'High Value') {
-    rationale = `Strong alignment between ${factors.usageFrequency} usage, ${factors.importance} priority, and comfortable fit.`
-    suggestedAction = 'Keep active; consider annual billing if paid monthly.'
-  } else if (classification === 'Good Value') {
-    rationale = `Solid ongoing utility based on your ${factors.usageFrequency} usage and satisfaction rating.`
-    suggestedAction = 'Retain and monitor at next renewal window.'
-  } else if (classification === 'Review Recommended') {
-    rationale = `Moderate-to-low efficiency driven by ${factors.usageFrequency} usage or ${factors.affordability} affordability.`
-    suggestedAction = 'Test removing in Savings Simulator or switch to a lighter tier.'
-  } else {
-    rationale = `Low return on spend (${factors.usageFrequency} usage, ${factors.importance} importance).`
-    suggestedAction = 'Consider pausing or canceling before the next charge.'
-  }
-
-  return {
+  return computeValueEvaluation({
     usageFrequency: factors.usageFrequency,
     importance: factors.importance,
-    satisfaction: Math.min(5, Math.max(1, Math.round(factors.satisfaction || 3))),
-    affordability: factors.affordability,
-    score,
-    classification,
-    rationale,
-    suggestedAction,
-    updatedAt: new Date().toISOString(),
-  }
+    satisfaction: factors.satisfaction,
+    monthlyCostCents: factors.monthlyCostCents ?? 0,
+    annualizedCostCents: factors.annualizedCostCents,
+    monthlyBudgetCents: factors.monthlyBudgetCents ?? null,
+  })
 }
 
 export function computeSubscriptionSummary(
@@ -172,7 +102,7 @@ export function computeSubscriptionSummary(
     const isReviewCandidate =
       sub.evaluation &&
       (sub.evaluation.classification === 'Low Value' ||
-        sub.evaluation.classification === 'Review Recommended')
+        sub.evaluation.classification === 'Review')
     if (isReviewCandidate) {
       return sum + normalizeToAnnualCents(sub.amountCents, sub.billingCycle)
     }
@@ -274,7 +204,7 @@ export function generateAdvisorRecommendations(
     if (
       sub.evaluation &&
       (sub.evaluation.classification === 'Low Value' ||
-        sub.evaluation.classification === 'Review Recommended')
+        sub.evaluation.classification === 'Review')
     ) {
       recommendations.push({
         id: `health-${sub.id}`,
@@ -440,7 +370,7 @@ export function answerAdvisorQuery(
       (s) =>
         s.evaluation &&
         (s.evaluation.classification === 'Low Value' ||
-          s.evaluation.classification === 'Review Recommended'),
+          s.evaluation.classification === 'Review'),
     )
     const unevaluated = activeSubs.filter((s) => !s.evaluation)
     const recs = generateAdvisorRecommendations(activeSubs)

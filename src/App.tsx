@@ -18,6 +18,7 @@ import {
   SettingsPage,
   SimulatorPage,
   SubscriptionsPage,
+  ValueEnginePage,
 } from '@/pages'
 
 export default function App() {
@@ -70,6 +71,14 @@ export default function App() {
                       element={
                         <ProtectedRoute>
                           <InsightsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.valueEngine}
+                      element={
+                        <ProtectedRoute>
+                          <ValueEnginePage />
                         </ProtectedRoute>
                       }
                     />

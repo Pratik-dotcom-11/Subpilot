@@ -20,27 +20,62 @@ export type SubscriptionCategory =
   | 'shopping'
   | 'other'
 
-export type UsageFrequency = 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'
+export type UsageFrequency =
+  | 'daily'
+  | 'several_times_a_week'
+  | 'weekly'
+  | 'monthly'
+  | 'rarely'
+  | 'never'
 
-export type ImportanceLevel = 'high' | 'medium' | 'low'
+export type ImportanceLevel =
+  | 'essential'
+  | 'important'
+  | 'optional'
+  | 'not_important'
 
-export type AffordabilityLevel = 'comfortable' | 'moderate' | 'tight'
+export type SatisfactionLevel =
+  | 'very_satisfied'
+  | 'satisfied'
+  | 'neutral'
+  | 'unsatisfied'
 
 export type HealthClassification =
   | 'High Value'
   | 'Good Value'
-  | 'Review Recommended'
+  | 'Review'
   | 'Low Value'
+
+export type ValueFactorKey =
+  | 'usage'
+  | 'importance'
+  | 'satisfaction'
+  | 'affordability'
+
+export interface ValueFactorBreakdown {
+  key: ValueFactorKey
+  label: string
+  weightPercent: number
+  normalizedScore: number // 0..100
+  weightedPoints: number // 0..weightPercent
+  valueLabel: string
+  detail: string
+}
 
 export interface SubscriptionEvaluation {
   usageFrequency: UsageFrequency
   importance: ImportanceLevel
-  satisfaction: number // 1..5
-  affordability: AffordabilityLevel
+  satisfaction: SatisfactionLevel
+  monthlyCostCents: number
+  annualizedCostCents: number
+  monthlyBudgetCents: number | null
   score: number // 0..100
   classification: HealthClassification
   rationale: string
+  insights: string[]
   suggestedAction: string
+  breakdown: ValueFactorBreakdown[]
+  affordabilityNote: string
   updatedAt: string
 }
 
@@ -96,8 +131,7 @@ export interface CreateSubscriptionInput {
   evaluation?: {
     usageFrequency: UsageFrequency
     importance: ImportanceLevel
-    satisfaction: number
-    affordability: AffordabilityLevel
+    satisfaction: SatisfactionLevel
   }
 }
 

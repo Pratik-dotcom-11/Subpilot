@@ -3,20 +3,23 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { DropdownSelect, FormField, Modal } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { computeHealthEvaluation } from '@/features/analytics'
+import { computeValueEvaluation } from '@/features/value-engine'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
+  IMPORTANCE_LEVEL_LABELS,
   PAYMENT_METHOD_SUGGESTIONS,
+  SATISFACTION_LEVEL_LABELS,
   SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   SUPPORTED_CURRENCIES,
+  USAGE_FREQUENCY_LABELS,
 } from '@/lib/constants'
 import type {
-  AffordabilityLevel,
   BillingCycle,
   CreateSubscriptionInput,
   ImportanceLevel,
+  SatisfactionLevel,
   SelectOption,
   Subscription,
   SubscriptionCategory,
@@ -51,31 +54,26 @@ const CURRENCY_OPTIONS: readonly SelectOption<string>[] = SUPPORTED_CURRENCIES.m
 }))
 
 const USAGE_OPTIONS: readonly SelectOption<UsageFrequency>[] = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'rarely', label: 'Rarely' },
-  { value: 'unused', label: 'Unused' },
+  { value: 'daily', label: USAGE_FREQUENCY_LABELS.daily },
+  { value: 'several_times_a_week', label: USAGE_FREQUENCY_LABELS.several_times_a_week },
+  { value: 'weekly', label: USAGE_FREQUENCY_LABELS.weekly },
+  { value: 'monthly', label: USAGE_FREQUENCY_LABELS.monthly },
+  { value: 'rarely', label: USAGE_FREQUENCY_LABELS.rarely },
+  { value: 'never', label: USAGE_FREQUENCY_LABELS.never },
 ]
 
 const IMPORTANCE_OPTIONS: readonly SelectOption<ImportanceLevel>[] = [
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
+  { value: 'essential', label: IMPORTANCE_LEVEL_LABELS.essential },
+  { value: 'important', label: IMPORTANCE_LEVEL_LABELS.important },
+  { value: 'optional', label: IMPORTANCE_LEVEL_LABELS.optional },
+  { value: 'not_important', label: IMPORTANCE_LEVEL_LABELS.not_important },
 ]
 
-const AFFORDABILITY_OPTIONS: readonly SelectOption<AffordabilityLevel>[] = [
-  { value: 'comfortable', label: 'Comfortable' },
-  { value: 'moderate', label: 'Moderate' },
-  { value: 'tight', label: 'Tight' },
-]
-
-const SATISFACTION_OPTIONS: readonly SelectOption<string>[] = [
-  { value: '5', label: '5 / 5 — Essential' },
-  { value: '4', label: '4 / 5 — Satisfied' },
-  { value: '3', label: '3 / 5 — Neutral' },
-  { value: '2', label: '2 / 5 — Underwhelming' },
-  { value: '1', label: '1 / 5 — Poor' },
+const SATISFACTION_OPTIONS: readonly SelectOption<SatisfactionLevel>[] = [
+  { value: 'very_satisfied', label: SATISFACTION_LEVEL_LABELS.very_satisfied },
+  { value: 'satisfied', label: SATISFACTION_LEVEL_LABELS.satisfied },
+  { value: 'neutral', label: SATISFACTION_LEVEL_LABELS.neutral },
+  { value: 'unsatisfied', label: SATISFACTION_LEVEL_LABELS.unsatisfied },
 ]
 
 interface FieldErrors {
@@ -92,6 +90,7 @@ interface SubscriptionFormModalProps {
   onOpenChange: (open: boolean) => void
   initialValue?: Subscription | null
   defaultCurrency?: string
+  monthlyBudgetCents?: number | null
   onSubmit: (input: CreateSubscriptionInput) => Promise<void>
 }
 
@@ -110,6 +109,7 @@ export function SubscriptionFormModal({
   onOpenChange,
   initialValue,
   defaultCurrency = DEFAULT_CURRENCY,
+  monthlyBudgetCents = null,
   onSubmit,
 }: SubscriptionFormModalProps) {
   const [name, setName] = useState(initialValue?.name ?? '')
@@ -143,13 +143,10 @@ export function SubscriptionFormModal({
     initialValue?.evaluation?.usageFrequency ?? 'weekly',
   )
   const [importance, setImportance] = useState<ImportanceLevel>(
-    initialValue?.evaluation?.importance ?? 'medium',
+    initialValue?.evaluation?.importance ?? 'important',
   )
-  const [satisfaction, setSatisfaction] = useState<string>(
-    String(initialValue?.evaluation?.satisfaction ?? 4),
-  )
-  const [affordability, setAffordability] = useState<AffordabilityLevel>(
-    initialValue?.evaluation?.affordability ?? 'comfortable',
+  const [satisfaction, setSatisfaction] = useState<SatisfactionLevel>(
+    initialValue?.evaluation?.satisfaction ?? 'satisfied',
   )
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -170,13 +167,14 @@ export function SubscriptionFormModal({
 
   const livePreview = useMemo(
     () =>
-      computeHealthEvaluation({
+      computeValueEvaluation({
         usageFrequency,
         importance,
-        satisfaction: Number.parseInt(satisfaction, 10) || 4,
-        affordability,
+        satisfaction,
+        monthlyCostCents: monthlyEquivalentPreviewCents ?? 0,
+        monthlyBudgetCents,
       }),
-    [affordability, importance, satisfaction, usageFrequency],
+    [importance, monthlyBudgetCents, monthlyEquivalentPreviewCents, satisfaction, usageFrequency],
   )
 
   const validate = (): boolean => {
@@ -246,8 +244,7 @@ export function SubscriptionFormModal({
         evaluation: {
           usageFrequency,
           importance,
-          satisfaction: Number.parseInt(satisfaction, 10) || 4,
-          affordability,
+          satisfaction,
         },
       })
       onOpenChange(false)
@@ -429,7 +426,7 @@ export function SubscriptionFormModal({
                 livePreview.classification === 'High Value' ||
                 livePreview.classification === 'Good Value'
                   ? 'success'
-                  : livePreview.classification === 'Review Recommended'
+                  : livePreview.classification === 'Review'
                     ? 'warning'
                     : 'destructive'
               }
@@ -439,7 +436,7 @@ export function SubscriptionFormModal({
             </Badge>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <span className="block text-[11px] font-medium text-muted-foreground">
                 Usage Frequency
@@ -453,13 +450,13 @@ export function SubscriptionFormModal({
             </div>
             <div className="space-y-1">
               <span className="block text-[11px] font-medium text-muted-foreground">
-                Importance
+                Perceived Importance
               </span>
               <DropdownSelect
                 value={importance}
                 onValueChange={setImportance}
                 options={IMPORTANCE_OPTIONS}
-                ariaLabel="Importance"
+                ariaLabel="Perceived Importance"
               />
             </div>
             <div className="space-y-1">
@@ -473,18 +470,11 @@ export function SubscriptionFormModal({
                 ariaLabel="Satisfaction"
               />
             </div>
-            <div className="space-y-1">
-              <span className="block text-[11px] font-medium text-muted-foreground">
-                Affordability
-              </span>
-              <DropdownSelect
-                value={affordability}
-                onValueChange={setAffordability}
-                options={AFFORDABILITY_OPTIONS}
-                ariaLabel="Affordability"
-              />
-            </div>
           </div>
+          <p className="mt-2.5 text-[11px] text-muted-foreground">
+            {livePreview.rationale} Affordability (15%) updates automatically from your monthly
+            cost{monthlyBudgetCents ? ' relative to your budget' : ' (neutral without a budget)'}.
+          </p>
         </div>
 
         <p className="font-ui flex items-center gap-1.5 text-[11px] text-muted-foreground">

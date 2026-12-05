@@ -1,11 +1,13 @@
 import { Calendar, CreditCard, ExternalLink, Info, Pencil, ShieldCheck, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Modal, ServiceAvatar } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { getEvaluationBreakdown } from '@/features/analytics'
 import {
   BILLING_CYCLE_LABELS,
+  ROUTES,
   SUBSCRIPTION_STATUS_LABELS,
+  USAGE_FREQUENCY_LABELS,
   getCategoryLabel,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -35,14 +37,7 @@ export function SubscriptionDetailModal({
   if (!subscription) return null
 
   const evaluation = subscription.evaluation
-  const breakdown = evaluation
-    ? getEvaluationBreakdown({
-        usageFrequency: evaluation.usageFrequency,
-        importance: evaluation.importance,
-        satisfaction: evaluation.satisfaction,
-        affordability: evaluation.affordability,
-      })
-    : []
+  const breakdown = evaluation?.breakdown ?? []
 
   const monthlyCents = normalizeToMonthlyCents(subscription.amountCents, subscription.billingCycle)
   const annualCents = normalizeToAnnualCents(subscription.amountCents, subscription.billingCycle)
@@ -177,7 +172,7 @@ export function SubscriptionDetailModal({
                   evaluation.classification === 'High Value' ||
                   evaluation.classification === 'Good Value'
                     ? 'success'
-                    : evaluation.classification === 'Review Recommended'
+                    : evaluation.classification === 'Review'
                       ? 'warning'
                       : 'destructive'
                 }
@@ -192,39 +187,75 @@ export function SubscriptionDetailModal({
 
           {evaluation ? (
             <div className="mt-3 space-y-3">
+              <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                <span className="rounded-md border border-border bg-surface-elevated/40 px-2 py-1">
+                  Usage: <strong className="text-foreground">{USAGE_FREQUENCY_LABELS[evaluation.usageFrequency]}</strong>
+                </span>
+                <span className="rounded-md border border-border bg-surface-elevated/40 px-2 py-1">
+                  Monthly: <strong className="font-numeric text-foreground">{formatCurrencyFromCents(monthlyCents, subscription.currency)}/mo</strong>
+                </span>
+                <span className="rounded-md border border-border bg-surface-elevated/40 px-2 py-1">
+                  Annualized: <strong className="font-numeric text-foreground">{formatCurrencyFromCents(annualCents, subscription.currency)}/yr</strong>
+                </span>
+              </div>
+
               <div className="grid gap-2 sm:grid-cols-2">
                 {breakdown.map((factor) => (
                   <div
-                    key={factor.label}
+                    key={factor.key}
                     className="rounded-lg border border-border bg-surface-elevated/40 px-3 py-2"
                   >
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-muted-foreground">{factor.label}</span>
+                      <span className="text-muted-foreground">
+                        {factor.label} ({factor.weightPercent}%)
+                      </span>
                       <span className="font-numeric font-semibold text-foreground">
-                        {factor.points}/{factor.maxPoints}
+                        {factor.normalizedScore}/100
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs font-semibold capitalize text-foreground">
+                    <p className="mt-0.5 text-xs font-semibold text-foreground">
                       {factor.valueLabel}
                     </p>
                   </div>
                 ))}
               </div>
-              <p className="font-ui text-xs text-muted-foreground">{evaluation.rationale}</p>
+              <p className="font-ui text-xs font-medium text-foreground">{evaluation.rationale}</p>
+              {evaluation.insights.length > 0 && (
+                <ul className="space-y-1 text-xs text-muted-foreground">
+                  {evaluation.insights.map((tip) => (
+                    <li key={tip} className="flex items-start gap-1.5">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className={cn('text-xs font-medium text-foreground')}>
                 Suggested action: {evaluation.suggestedAction}
               </p>
             </div>
           ) : (
-            <p className="font-ui mt-2 text-xs text-muted-foreground">
-              Edit this subscription or open Insights to evaluate usage frequency, importance,
-              satisfaction, and affordability.
-            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="font-ui text-xs text-muted-foreground">
+                Edit this subscription or open Value Engine to score usage frequency, importance,
+                and satisfaction.
+              </p>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => onOpenChange(false)}
+              >
+                <Link to={ROUTES.valueEngine}>Open Value Engine</Link>
+              </Button>
+            </div>
           )}
 
           <p className="font-ui mt-3 flex items-center gap-1.5 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
             <Info className="h-3.5 w-3.5 shrink-0 text-primary" />
-            Tracking record only — cancel or update billing directly with your service provider.
+            Calculated from your inputs only (not an objective financial measure) — cancel or update
+            billing directly with your provider.
           </p>
         </div>
 

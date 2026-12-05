@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   CreditCard,
+  HeartPulse,
   LayoutDashboard,
   Settings,
   SlidersHorizontal,
@@ -40,6 +41,14 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarDays,
     section: 'workspace',
     shortcut: 'G C',
+  },
+  {
+    id: 'value-engine',
+    label: 'Value Engine',
+    path: ROUTES.valueEngine,
+    icon: HeartPulse,
+    section: 'intelligence',
+    shortcut: 'G V',
   },
   {
     id: 'insights',

@@ -1,5 +1,5 @@
-import { requireSupabaseClient, supabase } from '@/integrations/supabase'
 import type { Database } from '@/integrations/supabase'
+import { requireSupabaseClient, supabase } from '@/integrations/supabase'
 import type {
   BillingCycle,
   CreateSubscriptionInput,
@@ -9,8 +9,9 @@ import type {
   SubscriptionStatus,
   UpdateSubscriptionInput,
 } from '@/types'
+import { normalizeToAnnualCents, normalizeToMonthlyCents } from '@/utils/currency'
 import { executeService, type ServiceResult } from './base'
-import { intelligenceService } from './intelligenceService'
+import { intelligenceService, type SubscriptionCostContext } from './intelligenceService'
 
 type SubscriptionRow = Database['public']['Tables']['subscriptions']['Row']
 
@@ -65,8 +66,23 @@ function mapRowToSubscription(
 export const subscriptionService = {
   async list(userId: string | null): Promise<ServiceResult<Subscription[]>> {
     if (!supabase) {
-      const evaluations = await intelligenceService.listEvaluationsMap(null)
       const local = readLocalSubscriptions()
+      const costMap = new Map<string, SubscriptionCostContext>(
+        local.map((sub) => [
+          sub.id,
+          {
+            monthlyCostCents: normalizeToMonthlyCents(sub.amountCents, sub.billingCycle),
+            annualizedCostCents: normalizeToAnnualCents(sub.amountCents, sub.billingCycle),
+          },
+        ]),
+      )
+      const prefRes = await intelligenceService.getPreferences(null)
+      const evaluations = await intelligenceService.listEvaluationsMap(
+        null,
+        costMap,
+        prefRes.data?.monthlyBudgetCents ?? null,
+      )
+      const hydrated = local
         .map((sub) => ({
           ...sub,
           archivedAt: sub.archivedAt ?? null,
@@ -74,7 +90,7 @@ export const subscriptionService = {
           evaluation: evaluations[sub.id] ?? sub.evaluation ?? null,
         }))
         .sort((a, b) => a.nextBillingDate.localeCompare(b.nextBillingDate))
-      return { data: local, error: null }
+      return { data: hydrated, error: null }
     }
 
     if (!userId) {
@@ -83,19 +99,32 @@ export const subscriptionService = {
 
     return executeService(async () => {
       const client = requireSupabaseClient()
-      const [subsRes, evaluations] = await Promise.all([
-        client
-          .from('subscriptions')
-          .select('*')
-          .eq('user_id', userId)
-          .order('next_billing_date', { ascending: true }),
-        intelligenceService.listEvaluationsMap(userId),
-      ])
+      const subsRes = await client
+        .from('subscriptions')
+        .select('*')
+        .eq('user_id', userId)
+        .order('next_billing_date', { ascending: true })
 
       if (subsRes.error) throw subsRes.error
-      return (subsRes.data ?? []).map((row) =>
-        mapRowToSubscription(row, evaluations[row.id] ?? null),
+      const rows = subsRes.data ?? []
+      const costMap = new Map<string, SubscriptionCostContext>(
+        rows.map((row) => [
+          row.id,
+          {
+            monthlyCostCents: normalizeToMonthlyCents(
+              row.amount_cents,
+              row.billing_cycle as BillingCycle,
+            ),
+            annualizedCostCents: normalizeToAnnualCents(
+              row.amount_cents,
+              row.billing_cycle as BillingCycle,
+            ),
+          },
+        ]),
       )
+      const evaluations = await intelligenceService.listEvaluationsMap(userId, costMap)
+
+      return rows.map((row) => mapRowToSubscription(row, evaluations[row.id] ?? null))
     }, 'Failed to load subscriptions.')
   },
 
@@ -113,7 +142,13 @@ export const subscriptionService = {
 
         let savedEval: SubscriptionEvaluation | null = null
         if (input.evaluation) {
-          const evalRes = await intelligenceService.saveEvaluation(null, id, input.evaluation)
+          const prefRes = await intelligenceService.getPreferences(null)
+          const evalRes = await intelligenceService.saveEvaluation(null, id, {
+            ...input.evaluation,
+            monthlyCostCents: normalizeToMonthlyCents(input.amountCents, input.billingCycle),
+            annualizedCostCents: normalizeToAnnualCents(input.amountCents, input.billingCycle),
+            monthlyBudgetCents: prefRes.data?.monthlyBudgetCents ?? null,
+          })
           savedEval = evalRes.data
         }
 
@@ -181,7 +216,13 @@ export const subscriptionService = {
 
       let savedEval: SubscriptionEvaluation | null = null
       if (input.evaluation) {
-        const evalRes = await intelligenceService.saveEvaluation(userId, data.id, input.evaluation)
+        const prefRes = await intelligenceService.getPreferences(userId)
+        const evalRes = await intelligenceService.saveEvaluation(userId, data.id, {
+          ...input.evaluation,
+          monthlyCostCents: normalizeToMonthlyCents(input.amountCents, input.billingCycle),
+          annualizedCostCents: normalizeToAnnualCents(input.amountCents, input.billingCycle),
+          monthlyBudgetCents: prefRes.data?.monthlyBudgetCents ?? null,
+        })
         savedEval = evalRes.data
       }
 
@@ -213,9 +254,26 @@ export const subscriptionService = {
           })
         }
 
+        const nextAmountCents = input.amountCents ?? target.amountCents
+        const nextCycle = input.billingCycle ?? target.billingCycle
         let savedEval = target.evaluation ?? null
-        if (input.evaluation) {
-          const evalRes = await intelligenceService.saveEvaluation(null, subscriptionId, input.evaluation)
+        if (
+          input.evaluation ||
+          (target.evaluation &&
+            (input.amountCents !== undefined || input.billingCycle !== undefined))
+        ) {
+          const prefRes = await intelligenceService.getPreferences(null)
+          const factors = input.evaluation ?? {
+            usageFrequency: target.evaluation!.usageFrequency,
+            importance: target.evaluation!.importance,
+            satisfaction: target.evaluation!.satisfaction,
+          }
+          const evalRes = await intelligenceService.saveEvaluation(null, subscriptionId, {
+            ...factors,
+            monthlyCostCents: normalizeToMonthlyCents(nextAmountCents, nextCycle),
+            annualizedCostCents: normalizeToAnnualCents(nextAmountCents, nextCycle),
+            monthlyBudgetCents: prefRes.data?.monthlyBudgetCents ?? null,
+          })
           savedEval = evalRes.data
         }
 
@@ -319,12 +377,28 @@ export const subscriptionService = {
       }
 
       let savedEval: SubscriptionEvaluation | null = previousSubscription?.evaluation ?? null
-      if (input.evaluation) {
-        const evalRes = await intelligenceService.saveEvaluation(
-          data.user_id,
-          subscriptionId,
-          input.evaluation,
-        )
+      if (
+        input.evaluation ||
+        (savedEval && (input.amountCents !== undefined || input.billingCycle !== undefined))
+      ) {
+        const prefRes = await intelligenceService.getPreferences(data.user_id)
+        const factors = input.evaluation ?? {
+          usageFrequency: savedEval!.usageFrequency,
+          importance: savedEval!.importance,
+          satisfaction: savedEval!.satisfaction,
+        }
+        const evalRes = await intelligenceService.saveEvaluation(data.user_id, subscriptionId, {
+          ...factors,
+          monthlyCostCents: normalizeToMonthlyCents(
+            data.amount_cents,
+            data.billing_cycle as BillingCycle,
+          ),
+          annualizedCostCents: normalizeToAnnualCents(
+            data.amount_cents,
+            data.billing_cycle as BillingCycle,
+          ),
+          monthlyBudgetCents: prefRes.data?.monthlyBudgetCents ?? null,
+        })
         savedEval = evalRes.data
       }
 

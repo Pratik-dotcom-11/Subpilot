@@ -1,39 +1,26 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
-  CheckCircle2,
   HeartPulse,
-  Info,
   PieChart,
-  ShieldCheck,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { CategoryBreakdownChart, SpendTrendChart } from '@/components/charts'
 import { DropdownSelect, EmptyState, SectionAmbientGlow, ServiceAvatar, StatCard } from '@/components/common'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  computeHealthEvaluation,
   computeSpendByCategory,
   computeSpendTrajectory,
   computeSubscriptionSummary,
-  getEvaluationBreakdown,
 } from '@/features/analytics'
 import { useSubscriptions } from '@/features/subscriptions'
-import { useNotifications } from '@/hooks/useNotifications'
+import { ValueEngineWorkspace } from '@/features/value-engine'
 import { AppLayout } from '@/layouts/AppLayout'
-import { BILLING_CYCLE_LABELS, ROUTES, SUBSCRIPTION_CATEGORY_LABELS } from '@/lib/constants'
+import { SUBSCRIPTION_CATEGORY_LABELS } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import type {
-  AffordabilityLevel,
-  ImportanceLevel,
-  SelectOption,
-  UsageFrequency,
-} from '@/types'
+import type { SelectOption } from '@/types'
 import {
   formatCurrencyFromCents,
   normalizeToAnnualCents,
@@ -47,45 +34,9 @@ const HORIZON_OPTIONS: readonly SelectOption<string>[] = [
   { value: '12', label: 'Next 12 months' },
 ]
 
-const USAGE_OPTIONS: readonly SelectOption<UsageFrequency>[] = [
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'rarely', label: 'Rarely' },
-  { value: 'unused', label: 'Unused' },
-]
-
-const IMPORTANCE_OPTIONS: readonly SelectOption<ImportanceLevel>[] = [
-  { value: 'high', label: 'High' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'low', label: 'Low' },
-]
-
-const AFFORDABILITY_OPTIONS: readonly SelectOption<AffordabilityLevel>[] = [
-  { value: 'comfortable', label: 'Comfortable' },
-  { value: 'moderate', label: 'Moderate' },
-  { value: 'tight', label: 'Tight' },
-]
-
-const SATISFACTION_OPTIONS: readonly SelectOption<string>[] = [
-  { value: '5', label: '5 / 5 — Essential' },
-  { value: '4', label: '4 / 5 — Satisfied' },
-  { value: '3', label: '3 / 5 — Neutral' },
-  { value: '2', label: '2 / 5 — Underwhelming' },
-  { value: '1', label: '1 / 5 — Poor' },
-]
-
 export function InsightsPage() {
-  const { subscriptions, priceHistory, isLoading, error, refresh, saveEvaluation } =
-    useSubscriptions()
-  const { notify } = useNotifications()
+  const { subscriptions, priceHistory, isLoading, error, refresh } = useSubscriptions()
   const [horizonMonths, setHorizonMonths] = useState('6')
-  const [selectedSubId, setSelectedSubId] = useState<string>('')
-  const [usageFreq, setUsageFreq] = useState<UsageFrequency>('weekly')
-  const [importance, setImportance] = useState<ImportanceLevel>('medium')
-  const [satisfaction, setSatisfaction] = useState('4')
-  const [affordability, setAffordability] = useState<AffordabilityLevel>('comfortable')
-  const [isSavingEval, setIsSavingEval] = useState(false)
 
   const summary = useMemo(() => computeSubscriptionSummary(subscriptions), [subscriptions])
   const categoryData = useMemo(() => computeSpendByCategory(subscriptions), [subscriptions])
@@ -116,65 +67,6 @@ export function InsightsPage() {
       scored.reduce((sum, s) => sum + (s.evaluation?.score ?? 0), 0) / scored.length,
     )
   }, [activeSubs])
-
-  const activeTargetSub = useMemo(() => {
-    if (activeSubs.length === 0) return null
-    return activeSubs.find((s) => s.id === selectedSubId) ?? activeSubs[0] ?? null
-  }, [activeSubs, selectedSubId])
-
-  const handleSelectSubForEval = (id: string) => {
-    setSelectedSubId(id)
-    const found = activeSubs.find((s) => s.id === id)
-    if (found?.evaluation) {
-      setUsageFreq(found.evaluation.usageFrequency)
-      setImportance(found.evaluation.importance)
-      setSatisfaction(String(found.evaluation.satisfaction))
-      setAffordability(found.evaluation.affordability)
-    } else {
-      setUsageFreq('weekly')
-      setImportance('medium')
-      setSatisfaction('4')
-      setAffordability('comfortable')
-    }
-  }
-
-  const liveEvalPreview = useMemo(() => {
-    const factors = {
-      usageFrequency: usageFreq,
-      importance,
-      satisfaction: Number.parseInt(satisfaction, 10) || 4,
-      affordability,
-    }
-    return {
-      evaluation: computeHealthEvaluation(factors),
-      breakdown: getEvaluationBreakdown(factors),
-    }
-  }, [affordability, importance, satisfaction, usageFreq])
-
-  const handleSaveEvaluation = async () => {
-    if (!activeTargetSub) return
-    setIsSavingEval(true)
-    const res = await saveEvaluation(activeTargetSub.id, {
-      usageFrequency: usageFreq,
-      importance,
-      satisfaction: Number.parseInt(satisfaction, 10) || 4,
-      affordability,
-    })
-    setIsSavingEval(false)
-    if (res.error) {
-      notify({
-        title: 'Could not save evaluation',
-        description: res.error.message,
-        variant: 'error',
-      })
-      return
-    }
-    notify({
-      title: `Scored ${activeTargetSub.name}`,
-      description: `${res.data?.score ?? liveEvalPreview.evaluation.score}/100 · ${res.data?.classification ?? liveEvalPreview.evaluation.classification}`,
-      variant: 'success',
-    })
-  }
 
   return (
     <AppLayout
@@ -267,217 +159,7 @@ export function InsightsPage() {
         {/* Subscription Value Engine */}
         <div className="relative">
           <SectionAmbientGlow tone="dual" />
-          <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" />
-                  Subscription Value Engine
-                </CardTitle>
-                <CardDescription>
-                  Evaluate each subscription across usage frequency, importance, satisfaction, and
-                  affordability.
-                </CardDescription>
-              </div>
-              <Badge variant="outline">User-evaluated · Not automatic usage tracking</Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {activeSubs.length === 0 ? (
-              <EmptyState
-                icon={HeartPulse}
-                scriptAccent="evaluate your stack"
-                title="No subscriptions to score yet"
-                description="Add recurring services in Subscriptions to generate Health Scores."
-                action={
-                  <Button asChild size="sm">
-                    <Link to={ROUTES.subscriptions}>Go to Subscriptions</Link>
-                  </Button>
-                }
-                className="py-8"
-              />
-            ) : (
-              <div className="grid gap-6 lg:grid-cols-12">
-                {/* Left selector list */}
-                <div className="space-y-2 lg:col-span-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Select Subscription ({activeSubs.length})
-                  </p>
-                  <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                    {activeSubs.map((sub) => {
-                      const isSelected = activeTargetSub?.id === sub.id
-                      const ev = sub.evaluation
-                      return (
-                        <button
-                          key={sub.id}
-                          type="button"
-                          onClick={() => handleSelectSubForEval(sub.id)}
-                          className={cn(
-                            'flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition-all',
-                            isSelected
-                              ? 'border-primary bg-primary/[0.06]'
-                              : 'border-border bg-background/60 hover:border-border-strong',
-                          )}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <ServiceAvatar name={sub.name} category={sub.category} size="sm" />
-                            <div className="min-w-0">
-                              <p className="font-heading truncate text-xs font-semibold text-foreground">
-                                {sub.name}
-                              </p>
-                              <p className="font-ui text-[11px] text-muted-foreground">
-                                {SUBSCRIPTION_CATEGORY_LABELS[sub.category]}
-                              </p>
-                            </div>
-                          </div>
-                          {ev ? (
-                            <Badge
-                              variant={
-                                ev.score >= 75 || ev.score >= 55
-                                  ? 'success'
-                                  : ev.score >= 35
-                                    ? 'warning'
-                                    : 'destructive'
-                              }
-                            >
-                              <span className="font-numeric">{ev.score}/100</span>
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline">Unscored</Badge>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Right scoring inspector & editor */}
-                {activeTargetSub && (
-                  <div className="space-y-4 rounded-xl border border-border bg-background/60 p-4 lg:col-span-7">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-                      <div>
-                        <p className="font-heading text-sm font-bold text-foreground">
-                          {activeTargetSub.name}
-                        </p>
-                        <p className="font-numeric text-xs text-muted-foreground">
-                          {formatCurrencyFromCents(
-                            activeTargetSub.amountCents,
-                            activeTargetSub.currency,
-                          )}{' '}
-                          · {BILLING_CYCLE_LABELS[activeTargetSub.billingCycle]}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <Badge
-                          variant={
-                            liveEvalPreview.evaluation.classification === 'High Value' ||
-                            liveEvalPreview.evaluation.classification === 'Good Value'
-                              ? 'success'
-                              : liveEvalPreview.evaluation.classification === 'Review Recommended'
-                                ? 'warning'
-                                : 'destructive'
-                          }
-                        >
-                          <span className="font-numeric text-sm font-bold">
-                            {liveEvalPreview.evaluation.score}/100
-                          </span>
-                          <span>· {liveEvalPreview.evaluation.classification}</span>
-                        </Badge>
-                      </div>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <span className="block text-[11px] font-medium text-muted-foreground">
-                          Usage Frequency
-                        </span>
-                        <DropdownSelect
-                          value={usageFreq}
-                          onValueChange={setUsageFreq}
-                          options={USAGE_OPTIONS}
-                          ariaLabel="Usage Frequency"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <span className="block text-[11px] font-medium text-muted-foreground">
-                          Importance
-                        </span>
-                        <DropdownSelect
-                          value={importance}
-                          onValueChange={setImportance}
-                          options={IMPORTANCE_OPTIONS}
-                          ariaLabel="Importance"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <span className="block text-[11px] font-medium text-muted-foreground">
-                          Satisfaction
-                        </span>
-                        <DropdownSelect
-                          value={satisfaction}
-                          onValueChange={setSatisfaction}
-                          options={SATISFACTION_OPTIONS}
-                          ariaLabel="Satisfaction"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <span className="block text-[11px] font-medium text-muted-foreground">
-                          Affordability
-                        </span>
-                        <DropdownSelect
-                          value={affordability}
-                          onValueChange={setAffordability}
-                          options={AFFORDABILITY_OPTIONS}
-                          ariaLabel="Affordability"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Transparent Factor Points */}
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {liveEvalPreview.breakdown.map((factor) => (
-                        <div
-                          key={factor.label}
-                          className="rounded-lg border border-border bg-card px-2.5 py-2"
-                        >
-                          <p className="text-[10px] text-muted-foreground">{factor.label}</p>
-                          <p className="font-numeric mt-0.5 text-xs font-bold text-foreground">
-                            {factor.points}/{factor.maxPoints}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="rounded-lg border border-border bg-card p-3 text-xs">
-                      <p className="font-medium text-foreground">
-                        {liveEvalPreview.evaluation.rationale}
-                      </p>
-                      <p className="mt-1 text-muted-foreground">
-                        Suggested action: {liveEvalPreview.evaluation.suggestedAction}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-ui flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <Info className="h-3.5 w-3.5 text-primary" />
-                        Calculated from your inputs; never automatic monitoring.
-                      </span>
-                      <Button
-                        size="sm"
-                        isLoading={isSavingEval}
-                        onClick={() => void handleSaveEvaluation()}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Save evaluation
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+          <ValueEngineWorkspace compact />
         </div>
 
         {/* Most Expensive Subscriptions & Historical Price Changes */}

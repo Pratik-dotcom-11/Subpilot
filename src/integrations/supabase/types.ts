@@ -152,9 +152,10 @@ export interface Database {
           id: string
           user_id: string
           subscription_id: string
-          usage_frequency: 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'
-          importance: 'high' | 'medium' | 'low'
-          affordability: 'comfortable' | 'moderate' | 'tight'
+          usage_frequency: string
+          importance: string
+          satisfaction: string
+          monthly_cost_cents: number
           last_used_at: string | null
           estimated_value_rating: number | null
           created_at: string
@@ -164,9 +165,10 @@ export interface Database {
           id?: string
           user_id: string
           subscription_id: string
-          usage_frequency?: 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'
-          importance?: 'high' | 'medium' | 'low'
-          affordability?: 'comfortable' | 'moderate' | 'tight'
+          usage_frequency?: string
+          importance?: string
+          satisfaction?: string
+          monthly_cost_cents?: number
           last_used_at?: string | null
           estimated_value_rating?: number | null
           created_at?: string
@@ -176,9 +178,10 @@ export interface Database {
           id?: string
           user_id?: string
           subscription_id?: string
-          usage_frequency?: 'daily' | 'weekly' | 'monthly' | 'rarely' | 'unused'
-          importance?: 'high' | 'medium' | 'low'
-          affordability?: 'comfortable' | 'moderate' | 'tight'
+          usage_frequency?: string
+          importance?: string
+          satisfaction?: string
+          monthly_cost_cents?: number
           last_used_at?: string | null
           estimated_value_rating?: number | null
           created_at?: string
@@ -192,7 +195,13 @@ export interface Database {
           user_id: string
           subscription_id: string
           score: number
+          classification: string | null
           rationale: string | null
+          breakdown: Json
+          insights: string[]
+          monthly_cost_cents: number
+          annualized_cost_cents: number
+          budget_cents_snapshot: number | null
           computed_at: string
         }
         Insert: {
@@ -200,7 +209,13 @@ export interface Database {
           user_id: string
           subscription_id: string
           score: number
+          classification?: string | null
           rationale?: string | null
+          breakdown?: Json
+          insights?: string[]
+          monthly_cost_cents?: number
+          annualized_cost_cents?: number
+          budget_cents_snapshot?: number | null
           computed_at?: string
         }
         Update: {
@@ -208,7 +223,13 @@ export interface Database {
           user_id?: string
           subscription_id?: string
           score?: number
+          classification?: string | null
           rationale?: string | null
+          breakdown?: Json
+          insights?: string[]
+          monthly_cost_cents?: number
+          annualized_cost_cents?: number
+          budget_cents_snapshot?: number | null
           computed_at?: string
         }
         Relationships: []

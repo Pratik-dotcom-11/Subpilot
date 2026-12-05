@@ -126,6 +126,7 @@ export function SubscriptionsPage() {
   const {
     subscriptions,
     archivedSubscriptions,
+    monthlyBudgetCents,
     isLoading,
     error,
     isLocalMode,
@@ -746,9 +747,26 @@ export function SubscriptionsPage() {
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
-                      <Badge variant="outline" className="text-[10px]">
-                        {getCategoryLabel(sub.category)}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className="text-[10px]">
+                          {getCategoryLabel(sub.category)}
+                        </Badge>
+                        {sub.evaluation && (
+                          <Badge
+                            variant={
+                              sub.evaluation.classification === 'High Value' ||
+                              sub.evaluation.classification === 'Good Value'
+                                ? 'success'
+                                : sub.evaluation.classification === 'Review'
+                                  ? 'warning'
+                                  : 'destructive'
+                            }
+                            className="text-[10px]"
+                          >
+                            <span className="font-numeric">{sub.evaluation.score}/100</span>
+                          </Badge>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => setDetailSub(sub)}
@@ -799,6 +817,7 @@ export function SubscriptionsPage() {
             onOpenChange={setModalOpen}
             initialValue={editingSub}
             defaultCurrency={preferredCurrency}
+            monthlyBudgetCents={monthlyBudgetCents}
             onSubmit={handleSave}
           />
         )}

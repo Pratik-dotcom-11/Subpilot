@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ThemeMode } from '@/contexts'
-import { useSubscriptions } from '@/features/subscriptions'
+import { broadcastSubscriptionSync, useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useTheme } from '@/hooks/useTheme'
@@ -100,6 +100,7 @@ export function SettingsPage() {
       notify({ title: 'Save failed', description: res.error.message, variant: 'error' })
       return
     }
+    broadcastSubscriptionSync()
     notify({
       title: 'Workspace settings saved',
       description: 'Profile, preferences, and reminder defaults updated.',

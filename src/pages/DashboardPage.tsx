@@ -735,7 +735,7 @@ export function DashboardPage() {
                     </CardDescription>
                   </div>
                   <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                    <Link to={ROUTES.insights}>
+                    <Link to={ROUTES.valueEngine}>
                       Score
                       <ArrowRight className="h-3 w-3" />
                     </Link>
@@ -747,10 +747,10 @@ export function DashboardPage() {
                       icon={HeartPulse}
                       scriptAccent="rate value"
                       title="No subscriptions scored"
-                      description="Rate usage, importance, satisfaction, and affordability to track Health Scores."
+                      description="Evaluate usage, importance, and satisfaction in the Value Engine to track Health Scores."
                       action={
                         <Button asChild variant="outline" size="sm">
-                          <Link to={ROUTES.insights}>Open Value Engine</Link>
+                          <Link to={ROUTES.valueEngine}>Open Value Engine</Link>
                         </Button>
                       }
                       className="py-7"
@@ -778,11 +778,11 @@ export function DashboardPage() {
                               <div
                                 className={cn(
                                   'h-full rounded-full transition-all',
-                                  ev.score >= 75
+                                  ev.score >= 80
                                     ? 'bg-success'
-                                    : ev.score >= 55
+                                    : ev.score >= 60
                                       ? 'bg-emerald-500'
-                                      : ev.score >= 35
+                                      : ev.score >= 40
                                         ? 'bg-primary'
                                         : 'bg-destructive',
                                 )}
@@ -815,6 +815,7 @@ export function DashboardPage() {
             }}
             initialValue={editingSub}
             defaultCurrency={preferredCurrency}
+            monthlyBudgetCents={monthlyBudgetCents}
             onSubmit={handleSave}
           />
         )}

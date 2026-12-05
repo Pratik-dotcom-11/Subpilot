@@ -1,4 +1,11 @@
-import type { BillingCycle, SubscriptionCategory, SubscriptionStatus } from '@/types'
+import type {
+  BillingCycle,
+  ImportanceLevel,
+  SatisfactionLevel,
+  SubscriptionCategory,
+  SubscriptionStatus,
+  UsageFrequency,
+} from '@/types'
 
 export const PRODUCT_IDENTITY = {
   name: 'Subpilot',
@@ -12,6 +19,7 @@ export const ROUTES = {
   subscriptions: '/subscriptions',
   calendar: '/calendar',
   insights: '/insights',
+  valueEngine: '/value-engine',
   simulator: '/simulator',
   advisor: '/advisor',
   settings: '/settings',
@@ -82,3 +90,26 @@ export const PAYMENT_METHOD_SUGGESTIONS = [
   'Apple Pay',
   'Google Pay',
 ] as const
+
+export const USAGE_FREQUENCY_LABELS: Record<UsageFrequency, string> = {
+  daily: 'Daily',
+  several_times_a_week: 'Several times a week',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  rarely: 'Rarely',
+  never: 'Never',
+}
+
+export const IMPORTANCE_LEVEL_LABELS: Record<ImportanceLevel, string> = {
+  essential: 'Essential',
+  important: 'Important',
+  optional: 'Optional',
+  not_important: 'Not important',
+}
+
+export const SATISFACTION_LEVEL_LABELS: Record<SatisfactionLevel, string> = {
+  very_satisfied: 'Very satisfied',
+  satisfied: 'Satisfied',
+  neutral: 'Neutral',
+  unsatisfied: 'Unsatisfied',
+}

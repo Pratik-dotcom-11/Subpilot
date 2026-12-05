@@ -10,10 +10,11 @@ import type {
   Subscription,
   UpdateSubscriptionInput,
 } from '@/types'
+import { normalizeToAnnualCents, normalizeToMonthlyCents } from '@/utils/currency'
 
 const SYNC_EVENT_NAME = 'subpilot:subscriptions-changed'
 
-function broadcastSubscriptionSync(): void {
+export function broadcastSubscriptionSync(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(SYNC_EVENT_NAME))
   }
@@ -23,15 +24,24 @@ export function useSubscriptions() {
   const { user, isConfigured } = useAuth()
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
   const [priceHistory, setPriceHistory] = useState<PriceHistoryEntry[]>([])
+  const [monthlyBudgetCents, setMonthlyBudgetCents] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<AppErrorShape | null>(null)
 
   const canAccessWorkspace = !isConfigured || Boolean(user)
 
   const loadWorkspaceData = useCallback(async () => {
-    const result = await subscriptionService.list(user?.id ?? null)
+    const [result, prefRes] = await Promise.all([
+      subscriptionService.list(user?.id ?? null),
+      intelligenceService.getPreferences(user?.id ?? null),
+    ])
     if (result.error) {
-      return { subs: null, history: null, err: result.error }
+      return {
+        subs: null,
+        history: null,
+        budget: prefRes.data?.monthlyBudgetCents ?? null,
+        err: result.error,
+      }
     }
     const list = result.data ?? []
     const nameMap = new Map(list.map((s) => [s.id, s.name]))
@@ -39,6 +49,7 @@ export function useSubscriptions() {
     return {
       subs: list,
       history: historyRes.data ?? [],
+      budget: prefRes.data?.monthlyBudgetCents ?? null,
       err: null,
     }
   }, [user?.id])
@@ -47,6 +58,7 @@ export function useSubscriptions() {
     if (!canAccessWorkspace) {
       setSubscriptions([])
       setPriceHistory([])
+      setMonthlyBudgetCents(null)
       setError(null)
       setIsLoading(false)
       return
@@ -54,7 +66,7 @@ export function useSubscriptions() {
 
     setIsLoading(true)
     setError(null)
-    const { subs, history, err } = await loadWorkspaceData()
+    const { subs, history, budget, err } = await loadWorkspaceData()
     setIsLoading(false)
 
     if (err) {
@@ -63,6 +75,7 @@ export function useSubscriptions() {
     }
     setSubscriptions(subs ?? [])
     setPriceHistory(history ?? [])
+    setMonthlyBudgetCents(budget)
   }, [canAccessWorkspace, loadWorkspaceData])
 
   useEffect(() => {
@@ -72,13 +85,14 @@ export function useSubscriptions() {
 
     let isMounted = true
     const runLoad = () => {
-      void loadWorkspaceData().then(({ subs, history, err }) => {
+      void loadWorkspaceData().then(({ subs, history, budget, err }) => {
         if (!isMounted) return
         if (err) {
           setError(err)
         } else {
           setSubscriptions(subs ?? [])
           setPriceHistory(history ?? [])
+          setMonthlyBudgetCents(budget)
         }
         setIsLoading(false)
       })
@@ -133,11 +147,23 @@ export function useSubscriptions() {
 
   const saveEvaluation = useCallback(
     async (subscriptionId: string, factors: EvaluationFactorsInput) => {
-      const result = await intelligenceService.saveEvaluation(
-        user?.id ?? null,
-        subscriptionId,
-        factors,
-      )
+      const targetSub = subscriptions.find((s) => s.id === subscriptionId)
+      const monthlyCostCents =
+        factors.monthlyCostCents ??
+        (targetSub ? normalizeToMonthlyCents(targetSub.amountCents, targetSub.billingCycle) : 0)
+      const annualizedCostCents =
+        factors.annualizedCostCents ??
+        (targetSub ? normalizeToAnnualCents(targetSub.amountCents, targetSub.billingCycle) : 0)
+
+      const result = await intelligenceService.saveEvaluation(user?.id ?? null, subscriptionId, {
+        ...factors,
+        monthlyCostCents,
+        annualizedCostCents,
+        monthlyBudgetCents:
+          factors.monthlyBudgetCents !== undefined
+            ? factors.monthlyBudgetCents
+            : monthlyBudgetCents,
+      })
       if (!result.error && result.data) {
         setSubscriptions((prev) =>
           prev.map((item) =>
@@ -148,7 +174,7 @@ export function useSubscriptions() {
       }
       return result
     },
-    [user?.id],
+    [monthlyBudgetCents, subscriptions, user?.id],
   )
 
   const deleteSubscription = useCallback(async (id: string) => {
@@ -175,6 +201,7 @@ export function useSubscriptions() {
     allSubscriptions: canAccessWorkspace ? subscriptions : [],
     archivedSubscriptions: canAccessWorkspace ? archivedSubscriptions : [],
     priceHistory: canAccessWorkspace ? priceHistory : [],
+    monthlyBudgetCents: canAccessWorkspace ? monthlyBudgetCents : null,
     isLoading,
     error: canAccessWorkspace ? error : null,
     isLocalMode: !isConfigured,
