@@ -32,7 +32,7 @@ export function EmptyState({
         <Icon className="h-6 w-6" aria-hidden="true" />
       </div>
       {scriptAccent && (
-        <span className="font-script mb-0.5 text-xl leading-none text-[#FF6B1A]">
+        <span className="font-script mb-0.5 text-xl leading-none text-primary">
           {scriptAccent}
         </span>
       )}

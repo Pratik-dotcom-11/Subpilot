@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MotionReveal } from '@/animations'
+import logoUrl from '@/assets/subpilot-logo.svg'
 import { Modal } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { PRODUCT_IDENTITY, ROUTES } from '@/lib/constants'
@@ -16,43 +17,36 @@ export function ClosingSection() {
   const [legalTopic, setLegalTopic] = useState<LegalTopic>(null)
 
   return (
-    <div className="border-t border-black/[0.06]">
+    <div className="border-t border-white/[0.06]">
       {/* Final CTA */}
       <MotionSection className="px-5 py-14 sm:px-8 sm:py-16">
         <MotionReveal
           variant="fadeScale"
-          className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 rounded-2xl border border-black/[0.08] bg-white px-6 py-10 text-center shadow-[0_12px_36px_rgba(0,0,0,0.04)] sm:px-10 lg:flex-row lg:text-left"
+          className="relative mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 overflow-hidden rounded-2xl border border-white/[0.1] bg-gradient-to-br from-[#191529] via-[#121218] to-[#121218] px-6 py-10 text-center shadow-[0_20px_60px_rgba(0,0,0,0.55)] sm:px-10 lg:flex-row lg:text-left"
         >
-          <div className="max-w-xl">
-            <h2 className="type-h2 text-[#18191B]">
+          <div className="relative z-10 max-w-xl">
+            <h2 className="type-h2 text-white">
               Take control of every{' '}
-              <span className="font-script text-[1.4em] font-normal leading-none text-[#FF6B1A]">
+              <span className="font-script text-[1.4em] font-normal leading-none text-[#A78BFA]">
                 subscription.
               </span>
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-[#52525B]">
+            <p className="mt-2.5 text-sm leading-relaxed text-[#9A9AA8]">
               Stop losing track of recurring payments. Start understanding where your money goes.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="relative z-10 flex flex-wrap items-center justify-center gap-3">
             <Link
               to={`${ROUTES.auth}?mode=signup`}
-              className="group inline-flex rounded-[18px] bg-gradient-to-b from-[#E4E4E7] to-[#D4D4D8] p-[3px] shadow-[0_12px_26px_rgba(24,25,27,0.16)] transition-transform active:scale-[0.98]"
+              className="inline-flex h-12 items-center justify-center rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-7 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_rgba(124,58,237,0.45)] transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
             >
-              <span className="relative inline-flex h-11 items-center justify-center overflow-hidden rounded-[15px] bg-[#18191B] px-8 text-sm font-semibold text-white transition-colors group-hover:bg-[#242529]">
-                <span>Get Started with Subpilot</span>
-                <span
-                  aria-hidden="true"
-                  className="absolute right-2 top-2 h-4 w-4 rounded-[2px] bg-[#FF6B1A] transition-transform group-hover:scale-110"
-                  style={{ clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }}
-                />
-              </span>
+              Get Started with Subpilot
             </Link>
 
             <Link
               to={ROUTES.dashboard}
-              className="inline-flex h-[50px] items-center justify-center gap-1.5 rounded-[16px] border border-black/12 bg-white px-6 text-sm font-semibold text-[#18191B] transition-colors hover:bg-zinc-50 active:scale-[0.98]"
+              className="inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-white/[0.14] bg-white/[0.04] px-6 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
             >
               <span>Open App</span>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -62,69 +56,70 @@ export function ClosingSection() {
       </MotionSection>
 
       {/* Minimal Footer */}
-      <footer className="border-t border-black/[0.08] px-5 py-10 sm:px-8">
+      <footer className="border-t border-white/[0.06] px-5 py-10 sm:px-8">
         <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-8 md:flex-row md:items-start">
           <div className="max-w-xs">
             <Link
               to={ROUTES.landing}
-              className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight text-[#18191B]"
+              className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight text-white"
             >
-              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M2 3.5H16.5L9.5 17.5L2 3.5Z" fill="#FF6B1A" />
-              </svg>
+              <img src={logoUrl} alt="" className="h-6 w-6 rounded-md" aria-hidden="true" />
               <span>{PRODUCT_IDENTITY.name}</span>
             </Link>
-            <p className="mt-2 text-xs leading-relaxed text-[#52525B]">
+            <p className="mt-2 text-xs leading-relaxed text-[#9A9AA8]">
               Subscription management and intelligence platform.{' '}
-              <span className="font-editorial text-sm italic text-[#18191B]">
+              <span className="font-editorial text-sm italic text-zinc-200">
                 {PRODUCT_IDENTITY.tagline}
               </span>
             </p>
           </div>
 
-          <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-[#3F3F46]">
+          <nav
+            aria-label="Footer navigation"
+            className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-zinc-400"
+          >
             <button
               type="button"
               onClick={() => scrollToSection('problem-solution')}
-              className="hover:text-[#18191B]"
+              className="hover:text-white"
             >
               Product
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('features')}
-              className="hover:text-[#18191B]"
+              className="hover:text-white"
             >
               Features
             </button>
             <button
               type="button"
               onClick={() => scrollToSection('faq')}
-              className="hover:text-[#18191B]"
+              className="hover:text-white"
             >
               FAQ
             </button>
             <button
               type="button"
               onClick={() => setLegalTopic('privacy')}
-              className="hover:text-[#18191B]"
+              className="hover:text-white"
             >
               Privacy Policy
             </button>
             <button
               type="button"
               onClick={() => setLegalTopic('terms')}
-              className="hover:text-[#18191B]"
+              className="hover:text-white"
             >
               Terms of Service
             </button>
-            <Link to={ROUTES.auth} className="font-semibold text-[#FF6B1A] hover:underline">
+            <Link to={ROUTES.auth} className="font-semibold text-[#A78BFA] hover:underline">
               Login
             </Link>
           </nav>
         </div>
 
-        <div className="mx-auto mt-8 flex max-w-[1200px] flex-col items-start justify-between gap-2 border-t border-black/[0.06] pt-5 text-[11px] text-zinc-500 sm:flex-row sm:items-center">
+        <div className="mx-auto mt-8 flex max-w-[1200px] flex-col items-start justify-between gap-2 border-t border-white/[0.06] pt-5 text-[11px] text-zinc-500 sm:flex-row sm:items-center">
           <p>© {CURRENT_YEAR} {PRODUCT_IDENTITY.name}. All rights reserved.</p>
           <p>Awareness · Intelligence · Financial control</p>
         </div>

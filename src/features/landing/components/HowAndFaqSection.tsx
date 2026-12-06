@@ -72,51 +72,56 @@ export function HowAndFaqSection() {
   return (
     <MotionSection
       id="how-it-works"
-      className="border-t border-black/[0.06] px-5 py-16 sm:px-8 sm:py-20"
+      className="border-t border-white/[0.06] px-5 py-16 sm:px-8 sm:py-20"
     >
       <div className="mx-auto max-w-[1200px] space-y-12">
         {/* HOW IT WORKS */}
         <div>
-          <span className="font-heading inline-flex items-center rounded-full border border-black/10 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+          <span className="font-heading inline-flex items-center rounded-full border border-white/[0.1] bg-[#14141A] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
             How It Works
           </span>
-          <h2 className="type-h2 mt-3 text-[#18191B]">
+          <h2 className="type-h2 mt-3 text-white">
             Three steps to{' '}
-            <span className="font-editorial font-semibold italic text-[#FF6B1A]">clarity.</span>
+            <span className="font-editorial font-semibold italic text-[#A78BFA]">clarity.</span>
           </h2>
           <MotionStaggerGroup className="mt-5 grid gap-4 md:grid-cols-3">
             {STEPS.map((step) => (
               <MotionStaggerItem
                 key={step.number}
-                className="rounded-2xl border border-black/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-sm"
+                className="rounded-2xl border border-white/[0.08] bg-[#121218] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B5CF6]/40 hover:bg-[#16161F]"
               >
-                <span className="font-numeric text-xs font-bold text-[#FF6B1A]">{step.number}</span>
-                <h3 className="mt-2 text-base font-bold tracking-tight text-[#18191B]">
-                  {step.title}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#52525B]">{step.description}</p>
+                <span className="font-numeric text-xs font-bold text-[#A78BFA]">
+                  {step.number}
+                </span>
+                <h3 className="mt-2 text-base font-bold tracking-tight text-white">{step.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#9A9AA8]">{step.description}</p>
               </MotionStaggerItem>
             ))}
           </MotionStaggerGroup>
         </div>
 
         {/* FAQ */}
-        <div id="faq" className="scroll-mt-24 grid gap-8 border-t border-black/[0.06] pt-12 lg:grid-cols-12">
+        <div
+          id="faq"
+          className="scroll-mt-24 grid gap-8 border-t border-white/[0.06] pt-12 lg:grid-cols-12"
+        >
           <div className="lg:col-span-4">
-            <span className="inline-flex items-center rounded-full border border-[#FF6B1A]/25 bg-[#FF6B1A]/8 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#FF6B1A]">
+            <span className="inline-flex items-center rounded-full border border-[#8B5CF6]/30 bg-[#7C3AED]/12 px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#C4B5FD]">
               FAQ
             </span>
-            <h2 className="type-h2 mt-3 text-[#18191B]">
+            <h2 className="type-h2 mt-3 text-white">
               Common questions,{' '}
-              <span className="font-editorial font-semibold italic">clear answers.</span>
+              <span className="font-editorial font-semibold italic text-zinc-300">
+                clear answers.
+              </span>
             </h2>
-            <p className="mt-2.5 text-xs leading-relaxed text-[#52525B] sm:text-sm">
+            <p className="mt-2.5 text-xs leading-relaxed text-[#9A9AA8] sm:text-sm">
               Everything you need to know about tracking subscriptions, scoring value, and keeping
               your data private.
             </p>
           </div>
 
-          <div className="divide-y divide-black/[0.08] border-y border-black/[0.08] lg:col-span-8">
+          <div className="divide-y divide-white/[0.08] border-y border-white/[0.08] lg:col-span-8">
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openIndex === idx
               return (
@@ -125,13 +130,13 @@ export function HowAndFaqSection() {
                     type="button"
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 py-3.5 text-left text-sm font-semibold text-[#18191B] transition-colors hover:text-[#FF6B1A]"
+                    className="flex w-full items-center justify-between gap-4 py-3.5 text-left text-sm font-semibold text-white transition-colors hover:text-[#A78BFA]"
                   >
                     <span>{item.question}</span>
                     <Plus
                       className={cn(
-                        'h-4 w-4 shrink-0 text-zinc-500 transition-transform duration-200',
-                        isOpen && 'rotate-45 text-[#FF6B1A]',
+                        'h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200',
+                        isOpen && 'rotate-45 text-[#A78BFA]',
                       )}
                       aria-hidden="true"
                     />
@@ -145,7 +150,7 @@ export function HowAndFaqSection() {
                         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                         className="overflow-hidden"
                       >
-                        <p className="pb-3.5 pr-8 text-xs leading-relaxed text-[#52525B] sm:text-sm">
+                        <p className="pb-3.5 pr-8 text-xs leading-relaxed text-[#9A9AA8] sm:text-sm">
                           {item.answer}
                         </p>
                       </motion.div>

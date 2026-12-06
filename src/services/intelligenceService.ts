@@ -752,7 +752,7 @@ export const intelligenceService = {
       email,
       avatarUrl: '',
       accountCreatedAt: null,
-      theme: 'light',
+      theme: 'dark',
       defaultCurrency: DEFAULT_CURRENCY,
       monthlyBudgetCents: null,
       timezone: detectedTz,
@@ -799,7 +799,7 @@ export const intelligenceService = {
         email: profileRes.data?.email ?? email,
         avatarUrl: profileRes.data?.avatar_url ?? oauthAvatar,
         accountCreatedAt: authUserRes.data.user?.created_at ?? profileRes.data?.created_at ?? null,
-        theme: (prefRes.data?.theme as ThemePreferenceMode) ?? 'light',
+        theme: (prefRes.data?.theme as ThemePreferenceMode) ?? 'dark',
         defaultCurrency:
           prefRes.data?.default_currency ?? profileRes.data?.default_currency ?? DEFAULT_CURRENCY,
         monthlyBudgetCents: profileRes.data?.monthly_budget_cents ?? null,

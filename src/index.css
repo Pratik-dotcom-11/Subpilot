@@ -70,118 +70,118 @@
   --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   --radius: 0.75rem;
-  --background: #F5F4F2;
-  --foreground: #191919;
-  --surface-elevated: #ECEAE6;
+  --background: #F6F6FA;
+  --foreground: #121218;
+  --surface-elevated: #EDECF4;
   --card: #FFFFFF;
-  --card-foreground: #191919;
+  --card-foreground: #121218;
   --popover: #FFFFFF;
-  --popover-foreground: #191919;
+  --popover-foreground: #121218;
 
-  --primary: #FF641C;
+  --primary: #7C3AED;
   --primary-foreground: #FFFFFF;
-  --secondary: #EFECE8;
-  --secondary-foreground: #191919;
-  --muted: #EFECE8;
-  --muted-foreground: #777777;
-  --accent: #FFF1EA;
-  --accent-foreground: #C8450B;
+  --secondary: #EFEFF5;
+  --secondary-foreground: #121218;
+  --muted: #EFEFF5;
+  --muted-foreground: #626273;
+  --accent: #F3EEFF;
+  --accent-foreground: #6D28D9;
 
   --success: #16A34A;
   --success-foreground: #FFFFFF;
-  --warning: #D97706;
+  --warning: #EA580C;
   --warning-foreground: #FFFFFF;
   --destructive: #DC2626;
   --destructive-foreground: #FFFFFF;
   --info: #2563EB;
   --info-foreground: #FFFFFF;
 
-  --border: #E7E5E2;
-  --border-strong: #D4D0CA;
-  --input: #DDD9D3;
-  --ring: #FF641C;
+  --border: #E4E4ED;
+  --border-strong: #CFD0DF;
+  --input: #DDDDE8;
+  --ring: #7C3AED;
 
-  --chart-1: #FF641C;
+  --chart-1: #7C3AED;
   --chart-2: #16A34A;
-  --chart-3: #191919;
-  --chart-4: #D97706;
-  --chart-5: #777777;
+  --chart-3: #F97316;
+  --chart-4: #2563EB;
+  --chart-5: #A78BFA;
 
-  --sidebar: #FAF9F7;
-  --sidebar-foreground: #191919;
-  --sidebar-primary: #FF641C;
+  --sidebar: #FAFAFD;
+  --sidebar-foreground: #121218;
+  --sidebar-primary: #7C3AED;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EFECE8;
-  --sidebar-accent-foreground: #191919;
-  --sidebar-border: #E7E5E2;
-  --sidebar-ring: #FF641C;
+  --sidebar-accent: #F2EEFC;
+  --sidebar-accent-foreground: #121218;
+  --sidebar-border: #E4E4ED;
+  --sidebar-ring: #7C3AED;
 
-  --ambient-orange-soft: rgba(255, 100, 28, 0.085);
-  --ambient-peach-soft: rgba(255, 174, 128, 0.12);
-  --ambient-warmgrey-soft: rgba(166, 159, 149, 0.15);
-  --ambient-ivory-soft: rgba(255, 253, 249, 0.88);
+  --ambient-orange-soft: rgba(124, 58, 237, 0.085);
+  --ambient-peach-soft: rgba(139, 92, 246, 0.08);
+  --ambient-warmgrey-soft: rgba(148, 150, 168, 0.14);
+  --ambient-ivory-soft: rgba(255, 255, 255, 0.88);
   --ambient-sage-soft: rgba(22, 163, 74, 0.045);
-  --ambient-grid-line: rgba(25, 25, 25, 0.045);
-  --ambient-dot-color: rgba(25, 25, 25, 0.075);
-  --ambient-grain-opacity: 0.036;
+  --ambient-grid-line: rgba(18, 18, 24, 0.045);
+  --ambient-dot-color: rgba(18, 18, 24, 0.075);
+  --ambient-grain-opacity: 0.032;
 }
 
-/* Charcoal Dark Mode with Orange Brand Accents */
+/* Obsidian Studio Dark Mode with Electric Violet, Emerald & Amber Accents */
 .dark {
-  --background: #111113;
-  --foreground: #F5F4F2;
-  --surface-elevated: #202124;
-  --card: #18191B;
-  --card-foreground: #F5F4F2;
-  --popover: #1C1D20;
-  --popover-foreground: #F5F4F2;
+  --background: #08080B;
+  --foreground: #F4F4F7;
+  --surface-elevated: #17171F;
+  --card: #121218;
+  --card-foreground: #F4F4F7;
+  --popover: #16161E;
+  --popover-foreground: #F4F4F7;
 
-  --primary: #FF641C;
+  --primary: #7C3AED;
   --primary-foreground: #FFFFFF;
-  --secondary: #222327;
-  --secondary-foreground: #EAE8E4;
-  --muted: #1E1F23;
-  --muted-foreground: #9A9893;
-  --accent: #2D1B12;
-  --accent-foreground: #FF8A4C;
+  --secondary: #1B1B23;
+  --secondary-foreground: #E8E8F0;
+  --muted: #17171F;
+  --muted-foreground: #9696A6;
+  --accent: #221A38;
+  --accent-foreground: #C4B5FD;
 
   --success: #22C55E;
   --success-foreground: #052E16;
-  --warning: #F59E0B;
-  --warning-foreground: #1C1917;
+  --warning: #F97316;
+  --warning-foreground: #FFFFFF;
   --destructive: #EF4444;
   --destructive-foreground: #FFFFFF;
-  --info: #3B82F6;
-  --info-foreground: #FFFFFF;
+  --info: #38BDF8;
+  --info-foreground: #082F49;
 
-  --border: #28292E;
-  --border-strong: #37383F;
-  --input: #2F3037;
-  --ring: #FF641C;
+  --border: #23232D;
+  --border-strong: #323240;
+  --input: #2C2C38;
+  --ring: #8B5CF6;
 
-  --chart-1: #FF641C;
+  --chart-1: #8B5CF6;
   --chart-2: #22C55E;
-  --chart-3: #E5E3DF;
-  --chart-4: #F59E0B;
-  --chart-5: #9A9893;
+  --chart-3: #F97316;
+  --chart-4: #38BDF8;
+  --chart-5: #A78BFA;
 
-  --sidebar: #141517;
-  --sidebar-foreground: #F5F4F2;
-  --sidebar-primary: #FF641C;
+  --sidebar: #0D0D12;
+  --sidebar-foreground: #F4F4F7;
+  --sidebar-primary: #8B5CF6;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #212226;
-  --sidebar-accent-foreground: #F5F4F2;
-  --sidebar-border: #26272C;
-  --sidebar-ring: #FF641C;
+  --sidebar-accent: #181823;
+  --sidebar-accent-foreground: #F4F4F7;
+  --sidebar-border: #1F1F28;
+  --sidebar-ring: #8B5CF6;
 
-  --ambient-orange-soft: rgba(255, 100, 28, 0.095);
-  --ambient-peach-soft: rgba(255, 125, 64, 0.055);
-  --ambient-warmgrey-soft: rgba(128, 124, 118, 0.085);
-  --ambient-ivory-soft: rgba(255, 255, 255, 0.032);
-  --ambient-sage-soft: rgba(34, 197, 94, 0.04);
+  --ambient-orange-soft: rgba(124, 58, 237, 0.14);
+  --ambient-peach-soft: rgba(139, 92, 246, 0.08);
+  --ambient-warmgrey-soft: rgba(148, 150, 168, 0.065);
+  --ambient-ivory-soft: rgba(255, 255, 255, 0.042);
+  --ambient-sage-soft: rgba(34, 197, 94, 0.048);
   --ambient-grid-line: rgba(255, 255, 255, 0.042);
-  --ambient-dot-color: rgba(255, 255, 255, 0.065);
-  --ambient-grain-opacity: 0.042;
+  --ambient-dot-color: rgba(255, 255, 255, 0.068);
+  --ambient-grain-opacity: 0.038;
 }
 
 @layer base {

@@ -1,26 +1,31 @@
-import { ArrowRight, Bell, CalendarClock, CreditCard, MessageSquare, Sparkles, TrendingUp } from 'lucide-react'
+import {
+  ArrowRight,
+  Bell,
+  CalendarClock,
+  CreditCard,
+  MessageSquare,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react'
 import { AppShowcaseMarquee } from './AppShowcaseMarquee'
 import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSection'
 
 export function FeaturesBentoSection() {
   return (
-    <MotionSection
-      id="features"
-      className="border-t border-black/[0.06] py-16 sm:py-20"
-    >
+    <MotionSection id="features" className="border-t border-white/[0.06] py-16 sm:py-20">
       <div className="mx-auto max-w-[1200px] px-5 sm:px-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-xl">
-            <span className="font-heading inline-flex items-center rounded-full border border-black/10 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-600">
+            <span className="font-heading inline-flex items-center rounded-full border border-white/[0.1] bg-[#14141A] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
               Everything You Need, In One Place
             </span>
-            <h2 className="type-h2 mt-3 text-[#18191B]">
+            <h2 className="type-h2 mt-3 text-white">
               More than just{' '}
-              <span className="font-editorial font-semibold italic text-[#FF6B1A]">tracking</span>{' '}
+              <span className="font-editorial font-semibold italic text-[#A78BFA]">tracking</span>{' '}
               subscriptions.
             </h2>
           </div>
-          <p className="max-w-sm text-sm leading-relaxed text-[#52525B]">
+          <p className="max-w-sm text-sm leading-relaxed text-[#9A9AA8]">
             Everything you need to manage, understand and optimize your recurring expenses.
           </p>
         </div>
@@ -28,12 +33,12 @@ export function FeaturesBentoSection() {
         {/* Clean 6-item bento grid */}
         <MotionStaggerGroup className="mt-8 grid gap-4 lg:grid-cols-12">
           {/* FEATURE 03 — Subscription Value Engine (Highlighted differentiator) */}
-          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl bg-[#18191B] p-6 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md lg:col-span-6">
+          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-[#8B5CF6]/35 bg-gradient-to-br from-[#1B1530] via-[#14141C] to-[#121218] p-6 text-white shadow-[0_14px_40px_rgba(124,58,237,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B5CF6]/55 lg:col-span-6">
             <div>
               <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#4ADE80]">
                 FEATURE 03 · SIGNATURE ENGINE
               </span>
-              <h3 className="mt-1.5 text-xl font-bold tracking-tight">
+              <h3 className="mt-1.5 text-xl font-bold tracking-tight text-white">
                 Subscription Value Engine
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
@@ -42,55 +47,65 @@ export function FeaturesBentoSection() {
               </p>
             </div>
 
-            <div className="mt-5 rounded-xl border border-white/10 bg-[#22242A] p-4">
+            <div className="mt-5 rounded-xl border border-white/10 bg-[#1B1B24]/90 p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold">Spotify</p>
+                  <p className="text-sm font-bold text-white">Spotify</p>
                   <p className="text-[11px] text-[#4ADE80]">High Value</p>
                 </div>
                 <span className="font-numeric text-2xl font-extrabold text-[#4ADE80]">85/100</span>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-zinc-300">
-                <div className="rounded bg-black/25 px-2.5 py-1.5">Usage: Daily</div>
-                <div className="rounded bg-black/25 px-2.5 py-1.5">Importance: High</div>
-                <div className="rounded bg-black/25 px-2.5 py-1.5">Satisfaction: 4.5/5</div>
-                <div className="rounded bg-black/25 px-2.5 py-1.5">Affordability: Good</div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
+                  Usage: Daily
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
+                  Importance: High
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
+                  Satisfaction: 4.5/5
+                </div>
+                <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
+                  Affordability: Good
+                </div>
               </div>
             </div>
           </MotionStaggerItem>
 
           {/* FEATURE 01 — Subscription Management */}
-          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-sm lg:col-span-6">
+          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-6 shadow-[0_8px_28px_rgba(0,0,0,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.16] lg:col-span-6">
             <div>
-              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#FF6B1A]">FEATURE 01</span>
-              <h3 className="mt-1.5 text-xl font-bold tracking-tight text-[#18191B]">
+              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#A78BFA]">
+                FEATURE 01
+              </span>
+              <h3 className="mt-1.5 text-xl font-bold tracking-tight text-white">
                 Subscription Management
               </h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#52525B]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[#9A9AA8]">
                 Add, organize, edit and monitor all recurring subscriptions from one dashboard.
               </p>
             </div>
 
-            <div className="mt-5 rounded-xl border border-black/[0.07] bg-[#FAFAFB] p-4">
+            <div className="mt-5 rounded-xl border border-white/[0.07] bg-[#17171F] p-4">
               <div className="grid grid-cols-3 gap-3 text-xs">
                 <div>
-                  <span className="text-[10px] uppercase text-zinc-400">Service</span>
-                  <p className="mt-0.5 font-semibold text-[#18191B]">Figma Pro</p>
+                  <span className="text-[10px] uppercase text-zinc-500">Service</span>
+                  <p className="mt-0.5 font-semibold text-white">Figma Pro</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-zinc-400">Amount</span>
-                  <p className="font-numeric mt-0.5 font-semibold text-[#18191B]">₹1,200/mo</p>
+                  <span className="text-[10px] uppercase text-zinc-500">Amount</span>
+                  <p className="font-numeric mt-0.5 font-semibold text-white">₹1,200/mo</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-zinc-400">Next Renewal</span>
-                  <p className="font-numeric mt-0.5 font-medium text-[#FF6B1A]">Dec 18</p>
+                  <span className="text-[10px] uppercase text-zinc-500">Next Renewal</span>
+                  <p className="font-numeric mt-0.5 font-medium text-[#FB923C]">Dec 18</p>
                 </div>
               </div>
-              <div className="mt-3 flex items-center justify-between border-t border-zinc-200 pt-2.5 text-[11px] text-zinc-500">
+              <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2.5 text-[11px] text-zinc-400">
                 <span className="inline-flex items-center gap-1">
-                  <CreditCard className="h-3 w-3 text-[#2563EB]" /> Productivity
+                  <CreditCard className="h-3 w-3 text-[#38BDF8]" /> Productivity
                 </span>
-                <span className="rounded bg-[#16A34A]/12 px-2 py-0.5 font-semibold text-[#15803D]">
+                <span className="rounded bg-[#22C55E]/15 px-2 py-0.5 font-semibold text-[#4ADE80]">
                   Active
                 </span>
               </div>
@@ -98,77 +113,83 @@ export function FeaturesBentoSection() {
           </MotionStaggerItem>
 
           {/* FEATURE 02 — Renewal & Trial Protection */}
-          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-sm lg:col-span-3">
+          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.16] lg:col-span-3">
             <div>
-              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#2563EB]">FEATURE 02</span>
-              <h3 className="mt-1 text-base font-bold text-[#18191B]">
+              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#38BDF8]">
+                FEATURE 02
+              </span>
+              <h3 className="mt-1 text-base font-bold text-white">
                 Renewal &amp; Trial Protection
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+              <p className="mt-1 text-xs leading-relaxed text-[#9A9AA8]">
                 Track upcoming renewal dates, free-trial expirations and expected payments.
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between rounded-xl border border-[#FF6B1A]/20 bg-[#FF6B1A]/5 px-3 py-2.5 text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#18191B]">
-                <Bell className="h-3.5 w-3.5 text-[#FF6B1A]" /> Cloud Trial
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-[#F97316]/30 bg-[#F97316]/10 px-3 py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                <Bell className="h-3.5 w-3.5 text-[#F97316]" /> Cloud Trial
               </span>
-              <span className="font-numeric inline-flex items-center gap-1 text-[11px] font-bold text-[#FF6B1A]">
+              <span className="font-numeric inline-flex items-center gap-1 text-[11px] font-bold text-[#FB923C]">
                 <CalendarClock className="h-3 w-3" /> 2d left
               </span>
             </div>
           </MotionStaggerItem>
 
           {/* FEATURE 04 — Savings Simulator */}
-          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-sm lg:col-span-3">
+          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.16] lg:col-span-3">
             <div>
-              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#7C3AED]">FEATURE 04</span>
-              <h3 className="mt-1 text-base font-bold text-[#18191B]">Savings Simulator</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#A78BFA]">
+                FEATURE 04
+              </span>
+              <h3 className="mt-1 text-base font-bold text-white">Savings Simulator</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#9A9AA8]">
                 Simulate cancelling selected subscriptions and understand potential monthly and
                 annualized savings.
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between rounded-xl border border-zinc-200 bg-[#FAFAFB] px-3 py-2.5">
-              <span className="font-numeric text-xs text-zinc-400 line-through">₹1,846</span>
-              <ArrowRight className="h-3.5 w-3.5 text-[#FF6B1A]" />
-              <span className="font-numeric text-xs font-bold text-[#16A34A]">₹1,048/mo</span>
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#17171F] px-3 py-2.5">
+              <span className="font-numeric text-xs text-zinc-500 line-through">₹1,846</span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#A78BFA]" />
+              <span className="font-numeric text-xs font-bold text-[#4ADE80]">₹1,048/mo</span>
             </div>
           </MotionStaggerItem>
 
           {/* FEATURE 05 — Price Intelligence */}
-          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-sm lg:col-span-3">
+          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.16] lg:col-span-3">
             <div>
-              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#16A34A]">FEATURE 05</span>
-              <h3 className="mt-1 text-base font-bold text-[#18191B]">Price Intelligence</h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#22C55E]">
+                FEATURE 05
+              </span>
+              <h3 className="mt-1 text-base font-bold text-white">Price Intelligence</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#9A9AA8]">
                 Maintain historical subscription prices and understand recorded price increases.
               </p>
             </div>
-            <div className="mt-4 flex items-center justify-between rounded-xl border border-zinc-200 bg-[#FAFAFB] px-3 py-2.5">
-              <span className="font-numeric text-xs text-zinc-400 line-through">₹499</span>
-              <span className="font-numeric text-xs font-bold text-[#18191B]">₹649</span>
-              <span className="font-numeric inline-flex items-center gap-0.5 rounded bg-[#EF4444]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#EF4444]">
+            <div className="mt-4 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#17171F] px-3 py-2.5">
+              <span className="font-numeric text-xs text-zinc-500 line-through">₹499</span>
+              <span className="font-numeric text-xs font-bold text-white">₹649</span>
+              <span className="font-numeric inline-flex items-center gap-0.5 rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#F87171]">
                 <TrendingUp className="h-2.5 w-2.5" /> +30%
               </span>
             </div>
           </MotionStaggerItem>
 
           {/* FEATURE 06 — AI Subscription Advisor */}
-          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-black/[0.08] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/15 hover:shadow-sm lg:col-span-3">
+          <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-5 shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.16] lg:col-span-3">
             <div>
-              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#7C3AED]">FEATURE 06</span>
-              <h3 className="mt-1 text-base font-bold text-[#18191B]">
-                AI Subscription Advisor
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
+              <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#A78BFA]">
+                FEATURE 06
+              </span>
+              <h3 className="mt-1 text-base font-bold text-white">AI Subscription Advisor</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#9A9AA8]">
                 Ask questions about spending, expensive plans, savings and upcoming payments using
                 your stored subscription data.
               </p>
             </div>
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-zinc-200 bg-[#FAFAFB] px-3 py-2.5 text-[11px] font-medium text-[#18191B]">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#7C3AED]" />
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-white/[0.07] bg-[#17171F] px-3 py-2.5 text-[11px] font-medium text-zinc-200">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#A78BFA]" />
               <span className="truncate">&ldquo;What could I save annually?&rdquo;</span>
-              <MessageSquare className="ml-auto h-3 w-3 shrink-0 text-zinc-400" />
+              <MessageSquare className="ml-auto h-3 w-3 shrink-0 text-zinc-500" />
             </div>
           </MotionStaggerItem>
         </MotionStaggerGroup>

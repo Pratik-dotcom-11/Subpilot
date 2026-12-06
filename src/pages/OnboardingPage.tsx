@@ -223,7 +223,7 @@ export function OnboardingPage() {
                     type="checkbox"
                     checked={renewalRemindersEnabled}
                     onChange={(e) => setRenewalRemindersEnabled(e.target.checked)}
-                    className="h-4 w-4 accent-[#FF641C]"
+                    className="h-4 w-4 accent-primary"
                   />
                 </label>
                 <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
@@ -234,7 +234,7 @@ export function OnboardingPage() {
                     type="checkbox"
                     checked={trialRemindersEnabled}
                     onChange={(e) => setTrialRemindersEnabled(e.target.checked)}
-                    className="h-4 w-4 accent-[#FF641C]"
+                    className="h-4 w-4 accent-primary"
                   />
                 </label>
               </div>

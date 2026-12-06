@@ -785,7 +785,7 @@ export function SettingsPage() {
                         onChange={(e) =>
                           setPrefs((p) => ({ ...p, [item.key]: e.target.checked }))
                         }
-                        className="h-4 w-4 accent-[#FF641C]"
+                        className="h-4 w-4 accent-primary"
                       />
                     </label>
                   )

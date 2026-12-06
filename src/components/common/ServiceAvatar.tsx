@@ -13,7 +13,7 @@ interface ServiceAvatarProps {
 const CATEGORY_TONES: Record<string, string> = {
   entertainment: 'bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/20',
   music: 'bg-[#16A34A]/12 text-[#15803D] border-[#16A34A]/20 dark:text-[#22C55E]',
-  productivity: 'bg-[#FF641C]/12 text-[#D9480F] border-[#FF641C]/20',
+  productivity: 'bg-[#7C3AED]/12 text-[#7C3AED] border-[#7C3AED]/20 dark:text-[#A78BFA]',
   education: 'bg-[#2563EB]/10 text-[#2563EB] border-[#2563EB]/20',
   cloud_storage: 'bg-[#0891B2]/10 text-[#0E7490] border-[#0891B2]/20 dark:text-[#22D3EE]',
   software: 'bg-[#191919]/8 text-[#191919] border-[#191919]/15 dark:bg-white/10 dark:text-white dark:border-white/15',

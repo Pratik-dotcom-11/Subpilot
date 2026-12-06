@@ -263,7 +263,7 @@ export function BrandMarquee({
           <span
             key={item.label}
             className={cn(
-              'inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#18191B]',
+              'inline-flex items-center gap-2 rounded-full border border-border bg-card/85 px-3.5 py-1.5 text-xs font-semibold text-foreground',
               itemClassName,
             )}
           >
@@ -306,7 +306,7 @@ export function BrandMarquee({
               <span
                 key={`${dupIndex}-${item.label}`}
                 className={cn(
-                  'inline-flex shrink-0 items-center gap-2 rounded-full border border-black/[0.08] bg-white px-4 py-1.5 text-xs font-semibold text-[#18191B] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors hover:border-black/20',
+                  'inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card/85 px-4 py-1.5 text-xs font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors hover:border-border-strong',
                   itemClassName,
                 )}
               >

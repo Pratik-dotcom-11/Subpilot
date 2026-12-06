@@ -72,37 +72,38 @@ function OnboardingIllustration() {
       fill="none"
       aria-hidden="true"
     >
-      <circle cx="130" cy="70" r="60" fill="#FF641C" fillOpacity="0.08" />
-      <circle cx="130" cy="70" r="42" stroke="#FF641C" strokeOpacity="0.2" strokeDasharray="4 4" />
+      <circle cx="130" cy="70" r="60" fill="#7C3AED" fillOpacity="0.1" />
+      <circle cx="130" cy="70" r="42" stroke="#8B5CF6" strokeOpacity="0.28" strokeDasharray="4 4" />
       {/* Back green card */}
       <g transform="rotate(-10 92 78)">
-        <rect x="46" y="42" width="84" height="58" rx="10" fill="#16A34A" />
+        <rect x="46" y="42" width="84" height="58" rx="10" fill="#22C55E" />
         <rect x="56" y="52" width="28" height="6" rx="3" fill="#FFFFFF" fillOpacity="0.85" />
         <rect x="56" y="78" width="44" height="8" rx="4" fill="#FFFFFF" fillOpacity="0.3" />
       </g>
       {/* Middle dark card */}
       <g transform="rotate(8 168 78)">
-        <rect x="130" y="42" width="84" height="58" rx="10" fill="#191919" />
+        <rect x="130" y="42" width="84" height="58" rx="10" fill="#181822" stroke="#FFFFFF" strokeOpacity="0.14" />
         <rect x="140" y="52" width="34" height="6" rx="3" fill="#FFFFFF" fillOpacity="0.85" />
-        <rect x="140" y="78" width="40" height="8" rx="4" fill="#FF641C" fillOpacity="0.85" />
+        <rect x="140" y="78" width="40" height="8" rx="4" fill="#8B5CF6" fillOpacity="0.88" />
       </g>
-      {/* Front orange card */}
+      {/* Front violet card */}
       <rect
         x="84"
         y="34"
         width="92"
         height="64"
         rx="12"
-        fill="#FFFFFF"
-        stroke="#E7E5E2"
+        fill="#1E1E28"
+        stroke="#8B5CF6"
+        strokeOpacity="0.45"
         strokeWidth="1.5"
       />
-      <rect x="96" y="46" width="16" height="16" rx="5" fill="#FF641C" fillOpacity="0.14" />
-      <path d="M100 50H108L104 58L100 50Z" fill="#FF641C" />
-      <rect x="118" y="48" width="44" height="6" rx="3" fill="#191919" />
-      <rect x="118" y="58" width="28" height="4" rx="2" fill="#777777" fillOpacity="0.5" />
-      <rect x="96" y="74" width="68" height="10" rx="5" fill="#F5F4F2" />
-      <rect x="99" y="77" width="38" height="4" rx="2" fill="#16A34A" />
+      <rect x="96" y="46" width="16" height="16" rx="5" fill="#7C3AED" fillOpacity="0.22" />
+      <path d="M100 50H108L104 58L100 50Z" fill="#A78BFA" />
+      <rect x="118" y="48" width="44" height="6" rx="3" fill="#F4F4F7" />
+      <rect x="118" y="58" width="28" height="4" rx="2" fill="#9A9AA8" fillOpacity="0.7" />
+      <rect x="96" y="74" width="68" height="10" rx="5" fill="#121218" />
+      <rect x="99" y="77" width="38" height="4" rx="2" fill="#22C55E" />
     </svg>
   )
 }

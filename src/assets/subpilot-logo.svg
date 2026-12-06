@@ -1,5 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
-  <rect width="36" height="36" rx="10" fill="#191919" />
-  <rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="#FFFFFF" stroke-opacity="0.12" />
-  <path d="M9.5 10.5H26.5L18 27L9.5 10.5Z" fill="#FF641C" />
+  <defs>
+    <linearGradient id="sp-brand-bg" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#6D28D9" />
+    </linearGradient>
+  </defs>
+  <rect width="36" height="36" rx="10" fill="url(#sp-brand-bg)" />
+  <rect x="0.5" y="0.5" width="35" height="35" rx="9.5" stroke="#FFFFFF" stroke-opacity="0.22" />
+  <path
+    d="M10.5 19.25C10.5 15.246 13.746 12 17.75 12H25.25L22.25 15.5H17.75C15.679 15.5 14 17.179 14 19.25C14 21.321 15.679 23 17.75 23H21.5L18.5 26.5H17.75C13.746 26.5 10.5 23.254 10.5 19.25Z"
+    fill="#FAFAFA"
+  />
+  <circle cx="23.5" cy="19.25" r="2.25" fill="#DDD6FE" />
 </svg>

@@ -4,12 +4,12 @@ import { ChartCard } from './ChartCard'
 import type { CategorySpendPoint } from './CategoryBreakdownChart'
 
 const DONUT_COLORS = [
-  '#FF641C',
-  '#16A34A',
-  '#191919',
-  '#D97706',
-  '#2563EB',
-  '#777777',
+  '#8B5CF6',
+  '#22C55E',
+  '#F97316',
+  '#38BDF8',
+  '#A78BFA',
+  '#64748B',
 ] as const
 
 interface CategoryDonutChartProps {

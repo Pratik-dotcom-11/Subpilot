@@ -3,7 +3,7 @@ import type { FrequencyDistributionPoint } from '@/features/analytics'
 import { formatCurrencyFromCents } from '@/utils/currency'
 import { ChartCard } from './ChartCard'
 
-const PIE_COLORS = ['#FF641C', '#16A34A', '#D97706', '#2563EB', '#191919', '#777777'] as const
+const PIE_COLORS = ['#8B5CF6', '#22C55E', '#F97316', '#38BDF8', '#A78BFA', '#64748B'] as const
 
 interface BillingFrequencyPieChartProps {
   data: readonly FrequencyDistributionPoint[]
