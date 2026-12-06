@@ -79,6 +79,7 @@ const STATUS_FILTER_OPTIONS: readonly SelectOption<string>[] = [
   { value: 'paused', label: SUBSCRIPTION_STATUS_LABELS.paused },
   { value: 'canceled', label: SUBSCRIPTION_STATUS_LABELS.canceled },
   { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
+  { value: 'payment_failed', label: SUBSCRIPTION_STATUS_LABELS.payment_failed },
 ]
 
 const CATEGORY_FILTER_OPTIONS: readonly SelectOption<string>[] = [
@@ -107,7 +108,7 @@ const SORT_OPTIONS: readonly SelectOption<SortOption>[] = [
 
 function getStatusBadgeVariant(
   status: SubscriptionStatus,
-): 'success' | 'warning' | 'secondary' | 'outline' {
+): 'success' | 'warning' | 'secondary' | 'outline' | 'destructive' {
   switch (status) {
     case 'active':
       return 'success'
@@ -115,6 +116,8 @@ function getStatusBadgeVariant(
       return 'warning'
     case 'paused':
       return 'secondary'
+    case 'payment_failed':
+      return 'destructive'
     case 'canceled':
       return 'outline'
   }

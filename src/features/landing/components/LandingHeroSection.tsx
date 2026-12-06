@@ -67,8 +67,8 @@ export function LandingHeroSection() {
               transition={{ duration: 0.52, delay: 0.14, ease: ANIMATION_EASING.easeOut }}
               className="mx-auto mt-4 max-w-md text-xs leading-relaxed text-[#9A9AA8] sm:text-sm"
             >
-              Personal subscription intelligence tailored for every recurring payment, free trial,
-              and value decision.
+              Personal subscription intelligence with read-only Gmail discovery, directory import,
+              renewal calendars, and payment management.
             </motion.p>
 
             <motion.div
@@ -131,7 +131,7 @@ export function LandingHeroSection() {
                 <div className="flex flex-1 flex-col justify-between rounded-xl border border-white/[0.08] bg-[#14141A] p-3">
                   <div>
                     <div className="mb-2.5 flex items-center justify-between text-[11px] font-medium text-zinc-200">
-                      <span>Subscriptions</span>
+                      <span>Subscriptions &amp; Gmail Sync</span>
                       <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
                     </div>
 
@@ -167,7 +167,7 @@ export function LandingHeroSection() {
 
                   <div className="mt-2.5 flex items-center justify-center gap-1 pt-1 text-[10px] text-zinc-500">
                     <Plus className="h-3 w-3" aria-hidden="true" />
-                    <span>Add Subscription</span>
+                    <span>Import or Connect Gmail</span>
                   </div>
                 </div>
 

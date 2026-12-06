@@ -60,7 +60,7 @@ export type Database = {
           provider?: string | null
           title?: string
           updated_at?: string
-          user_id: string
+          user_id?: string
         }
         Update: {
           archived_at?: string | null
@@ -95,7 +95,7 @@ export type Database = {
           id?: string
           provider?: string | null
           role: string
-          user_id: string
+          user_id?: string
         }
         Update: {
           bullets?: string[]
@@ -114,6 +114,206 @@ export type Database = {
             columns: ["conversation_id"]
             isOneToOne: false
             referencedRelation: "ai_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      connected_email_accounts: {
+        Row: {
+          created_at: string
+          email: string
+          error_message: string | null
+          id: string
+          last_history_id: string | null
+          last_synced_at: string | null
+          provider: string
+          scopes: string[]
+          status: string
+          token_expires_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          error_message?: string | null
+          id?: string
+          last_history_id?: string | null
+          last_synced_at?: string | null
+          provider?: string
+          scopes?: string[]
+          status?: string
+          token_expires_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          error_message?: string | null
+          id?: string
+          last_history_id?: string | null
+          last_synced_at?: string | null
+          provider?: string
+          scopes?: string[]
+          status?: string
+          token_expires_at?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      detected_subscriptions: {
+        Row: {
+          account_id: string | null
+          amount_cents: number | null
+          billing_cycle: string | null
+          category: string
+          confidence: string
+          created_at: string
+          currency: string | null
+          detected_at: string
+          detected_status: string
+          email_category: string
+          id: string
+          last_payment_date: string | null
+          logo_url: string | null
+          next_billing_date: string | null
+          payment_method: string | null
+          plan_name: string | null
+          raw_excerpt: string | null
+          review_status: string
+          reviewed_at: string | null
+          sender_email: string
+          service_name: string
+          source_message_id: string
+          source_thread_id: string | null
+          subject: string
+          subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id?: string | null
+          amount_cents?: number | null
+          billing_cycle?: string | null
+          category?: string
+          confidence: string
+          created_at?: string
+          currency?: string | null
+          detected_at?: string
+          detected_status?: string
+          email_category: string
+          id?: string
+          last_payment_date?: string | null
+          logo_url?: string | null
+          next_billing_date?: string | null
+          payment_method?: string | null
+          plan_name?: string | null
+          raw_excerpt?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          sender_email: string
+          service_name: string
+          source_message_id: string
+          source_thread_id?: string | null
+          subject: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string | null
+          amount_cents?: number | null
+          billing_cycle?: string | null
+          category?: string
+          confidence?: string
+          created_at?: string
+          currency?: string | null
+          detected_at?: string
+          detected_status?: string
+          email_category?: string
+          id?: string
+          last_payment_date?: string | null
+          logo_url?: string | null
+          next_billing_date?: string | null
+          payment_method?: string | null
+          plan_name?: string | null
+          raw_excerpt?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          sender_email?: string
+          service_name?: string
+          source_message_id?: string
+          source_thread_id?: string | null
+          subject?: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "detected_subscriptions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "connected_email_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "detected_subscriptions_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_sync_jobs: {
+        Row: {
+          account_id: string
+          completed_at: string | null
+          detections_created: number
+          error_message: string | null
+          id: string
+          messages_scanned: number
+          next_page_token: string | null
+          started_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          completed_at?: string | null
+          detections_created?: number
+          error_message?: string | null
+          id?: string
+          messages_scanned?: number
+          next_page_token?: string | null
+          started_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          completed_at?: string | null
+          detections_created?: number
+          error_message?: string | null
+          id?: string
+          messages_scanned?: number
+          next_page_token?: string | null
+          started_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_sync_jobs_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "connected_email_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -186,6 +386,165 @@ export type Database = {
           read_at?: string | null
           title?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      payment_methods: {
+        Row: {
+          brand: string | null
+          created_at: string
+          id: string
+          is_default: boolean
+          label: string
+          last4: string | null
+          method_type: string
+          provider: string
+          updated_at: string
+          upi_handle: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand?: string | null
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          label: string
+          last4?: string | null
+          method_type: string
+          provider?: string
+          updated_at?: string
+          upi_handle?: string | null
+          user_id: string
+        }
+        Update: {
+          brand?: string | null
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          label?: string
+          last4?: string | null
+          method_type?: string
+          provider?: string
+          updated_at?: string
+          upi_handle?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      payment_transactions: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          currency: string
+          due_date: string | null
+          failure_reason: string | null
+          id: string
+          idempotency_key: string
+          notes: string | null
+          paid_at: string | null
+          payment_method_id: string | null
+          provider: string
+          provider_order_id: string | null
+          provider_payment_id: string | null
+          receipt_url: string | null
+          status: string
+          subscription_id: string | null
+          updated_at: string
+          user_id: string
+          verification_source: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          currency?: string
+          due_date?: string | null
+          failure_reason?: string | null
+          id?: string
+          idempotency_key: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method_id?: string | null
+          provider?: string
+          provider_order_id?: string | null
+          provider_payment_id?: string | null
+          receipt_url?: string | null
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+          verification_source?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          due_date?: string | null
+          failure_reason?: string | null
+          id?: string
+          idempotency_key?: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method_id?: string | null
+          provider?: string
+          provider_order_id?: string | null
+          provider_payment_id?: string | null
+          receipt_url?: string | null
+          status?: string
+          subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+          verification_source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_transactions_payment_method_id_fkey"
+            columns: ["payment_method_id"]
+            isOneToOne: false
+            referencedRelation: "payment_methods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_transactions_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_webhook_events: {
+        Row: {
+          created_at: string
+          event_id: string
+          event_type: string
+          id: string
+          payload_summary: NonNullable<Json>
+          processed_at: string
+          provider: string
+          signature_verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          event_type: string
+          id?: string
+          payload_summary?: NonNullable<Json>
+          processed_at?: string
+          provider: string
+          signature_verified?: boolean
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          event_type?: string
+          id?: string
+          payload_summary?: NonNullable<Json>
+          processed_at?: string
+          provider?: string
+          signature_verified?: boolean
         }
         Relationships: []
       }
@@ -386,6 +745,48 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_activity_logs: {
+        Row: {
+          created_at: string
+          event_type: string
+          id: string
+          metadata: NonNullable<Json>
+          source: string
+          subscription_id: string | null
+          summary: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_type: string
+          id?: string
+          metadata?: NonNullable<Json>
+          source?: string
+          subscription_id?: string | null
+          summary: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          source?: string
+          subscription_id?: string | null
+          summary?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_activity_logs_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_health_scores: {
         Row: {
           annualized_cost_cents: number
@@ -482,6 +883,55 @@ export type Database = {
           },
         ]
       }
+      subscription_services: {
+        Row: {
+          billing_portal_url: string | null
+          category: string
+          created_at: string
+          default_currency: string
+          description: string | null
+          id: string
+          logo_domain: string
+          name: string
+          payment_integration_status: string
+          slug: string
+          supported_cycles: string[]
+          typical_monthly_cents: number | null
+          website_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_portal_url?: string | null
+          category: string
+          created_at?: string
+          default_currency?: string
+          description?: string | null
+          id?: string
+          logo_domain: string
+          name: string
+          payment_integration_status?: string
+          slug: string
+          supported_cycles?: string[]
+          typical_monthly_cents?: number | null
+          website_url: string
+        }
+        Update: {
+          billing_portal_url?: string | null
+          category?: string
+          created_at?: string
+          default_currency?: string
+          description?: string | null
+          id?: string
+          logo_domain?: string
+          name?: string
+          payment_integration_status?: string
+          slug?: string
+          supported_cycles?: string[]
+          typical_monthly_cents?: number | null
+          website_url?: string
+        }
+        Relationships: []
+      }
       subscription_usage: {
         Row: {
           affordability: string
@@ -542,6 +992,7 @@ export type Database = {
           archived_at: string | null
           auto_renew: boolean
           billing_cycle: string
+          billing_day: number | null
           canceled_at: string | null
           category: string
           created_at: string
@@ -550,8 +1001,12 @@ export type Database = {
           name: string
           next_billing_date: string
           notes: string | null
+          payment_integration_status: string
           payment_method: string | null
+          plan_name: string | null
+          receipt_storage_path: string | null
           reminder_days_before: number
+          source: string
           started_at: string | null
           status: string
           trial_converts_to_paid: boolean
@@ -567,6 +1022,7 @@ export type Database = {
           archived_at?: string | null
           auto_renew?: boolean
           billing_cycle?: string
+          billing_day?: number | null
           canceled_at?: string | null
           category?: string
           created_at?: string
@@ -575,8 +1031,12 @@ export type Database = {
           name: string
           next_billing_date: string
           notes?: string | null
+          payment_integration_status?: string
           payment_method?: string | null
+          plan_name?: string | null
+          receipt_storage_path?: string | null
           reminder_days_before?: number
+          source?: string
           started_at?: string | null
           status?: string
           trial_converts_to_paid?: boolean
@@ -591,6 +1051,7 @@ export type Database = {
           archived_at?: string | null
           auto_renew?: boolean
           billing_cycle?: string
+          billing_day?: number | null
           canceled_at?: string | null
           category?: string
           created_at?: string
@@ -599,8 +1060,12 @@ export type Database = {
           name?: string
           next_billing_date?: string
           notes?: string | null
+          payment_integration_status?: string
           payment_method?: string | null
+          plan_name?: string | null
+          receipt_storage_path?: string | null
           reminder_days_before?: number
+          source?: string
           started_at?: string | null
           status?: string
           trial_converts_to_paid?: boolean
@@ -809,4 +1274,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-

@@ -97,8 +97,8 @@ export function ProblemSolutionSection() {
               <span className="font-editorial font-semibold italic text-[#4ADE80]">control.</span>
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-[#9A9AA8]">
-              Subpilot brings your subscriptions together, gives you a clear view of recurring
-              expenses and helps you make smarter decisions about what you pay for.
+              Subpilot brings your subscriptions together with read-only Gmail discovery, directory
+              import, payment tracking, renewal calendars, and AI spend analysis.
             </p>
           </div>
         </div>

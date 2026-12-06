@@ -32,12 +32,12 @@ import { formatCurrencyFromCents } from '@/utils/currency'
 
 const SUGGESTED_PROMPTS = [
   'How much do I spend monthly?',
+  'Which subscriptions have payment failures?',
   'What are my most expensive subscriptions?',
   'Which subscriptions have low health scores?',
   'How much could I save annually?',
   'What renewals are coming next?',
   'Which subscriptions should I review?',
-  'How much do I spend on entertainment?',
   'Show my subscription spending trends.',
 ] as const
 
@@ -82,7 +82,9 @@ function messagesToChatTurns(messages: readonly AdvisorMessageRecord[]): ChatTur
 
 export function AdvisorPage() {
   const { user } = useAuth()
-  const { subscriptions, isLoading } = useSubscriptions()
+  const { subscriptions, isLoading, updateSubscription } = useSubscriptions()
+  const [confirmPauseSubId, setConfirmPauseSubId] = useState<string | null>(null)
+  const [isApplyingAction, setIsApplyingAction] = useState(false)
   const [preferredCurrency, setPreferredCurrency] = useState<string>(DEFAULT_CURRENCY)
   const [availability, setAvailability] = useState<AdvisorAvailability>({
     status: 'checking',
@@ -569,11 +571,69 @@ export function AdvisorPage() {
                           <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                       </Button>
+                      {(() => {
+                        const recSubId = /^(?:health|trial|annual)-(.+)$/.exec(rec.id)?.[1] ?? null
+                        if (!recSubId) return null
+                        return (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setConfirmPauseSubId(recSubId)}
+                          >
+                            Confirm Pause
+                          </Button>
+                        )
+                      })()}
                     </div>
                   </CardContent>
                 </Card>
               ))}
             </div>
+          </div>
+        )}
+        {confirmPauseSubId && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Confirm subscription pause"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          >
+            <Card className="w-full max-w-md border-border">
+              <CardHeader>
+                <CardTitle className="text-base">Confirm Action</CardTitle>
+                <CardDescription>
+                  AI Advisor never modifies subscriptions automatically. Confirm if you want to mark{' '}
+                  <strong>
+                    {subscriptions.find((s) => s.id === confirmPauseSubId)?.name ?? 'this plan'}
+                  </strong>{' '}
+                  as paused in Subpilot.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmPauseSubId(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  isLoading={isApplyingAction}
+                  onClick={async () => {
+                    setIsApplyingAction(true)
+                    await updateSubscription(confirmPauseSubId, { status: 'paused' })
+                    setIsApplyingAction(false)
+                    setConfirmPauseSubId(null)
+                  }}
+                >
+                  Yes, Pause in Subpilot
+                </Button>
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>

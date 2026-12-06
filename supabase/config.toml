@@ -49,3 +49,15 @@ verify_jwt = true
 
 [functions.delete-account]
 verify_jwt = true
+
+[functions.gmail-oauth]
+verify_jwt = true
+
+[functions.gmail-sync]
+verify_jwt = true
+
+[functions.payment-checkout]
+verify_jwt = true
+
+[functions.payment-webhook]
+verify_jwt = false

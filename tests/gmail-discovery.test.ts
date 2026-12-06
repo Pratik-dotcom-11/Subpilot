@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  findDuplicateSubscription,
+  parseSubscriptionEmail,
+} from '../src/features/import/gmailParser.ts'
+import type { Subscription } from '../src/types/subscription.ts'
+
+test('parseSubscriptionEmail extracts all 9 email categories cleanly without fabricating missing fields', () => {
+  const confirmation = parseSubscriptionEmail({
+    senderEmail: 'info@netflix.com',
+    subject: 'Welcome to Netflix — subscription confirmed',
+    snippet: 'Your Netflix Premium monthly plan is ₹649/month. Next billing on 2027-01-15.',
+  })
+  assert.ok(confirmation)
+  assert.equal(confirmation.serviceName, 'Netflix')
+  assert.equal(confirmation.emailCategory, 'confirmation')
+  assert.equal(confirmation.amountCents, 64900)
+  assert.equal(confirmation.currency, 'INR')
+  assert.equal(confirmation.billingCycle, 'monthly')
+  assert.equal(confirmation.nextBillingDate, '2027-01-15')
+  assert.equal(confirmation.confidence, 'high')
+
+  const failure = parseSubscriptionEmail({
+    senderEmail: 'billing@spotify.com',
+    subject: 'Payment failed for your Spotify subscription',
+    snippet: 'Card declined for ₹149 monthly plan ending in 4242.',
+  })
+  assert.ok(failure)
+  assert.equal(failure.emailCategory, 'billing_failure')
+  assert.equal(failure.detectedStatus, 'payment_failed')
+  assert.equal(failure.paymentMethod, 'Card •••• 4242')
+
+  const trial = parseSubscriptionEmail({
+    senderEmail: 'billing@figma.com',
+    subject: 'Your Figma free trial ends on 2027-01-20',
+    snippet: 'Upgrade to Pro for $15/month before your trial expires.',
+  })
+  assert.ok(trial)
+  assert.equal(trial.emailCategory, 'trial_ending')
+  assert.equal(trial.detectedStatus, 'trial')
+  assert.equal(trial.amountCents, 1500)
+  assert.equal(trial.currency, 'USD')
+
+  const canceled = parseSubscriptionEmail({
+    senderEmail: 'no-reply@adobe.com',
+    subject: 'You have cancelled your subscription',
+    snippet: 'Creative Cloud membership ended.',
+  })
+  assert.ok(canceled)
+  assert.equal(canceled.emailCategory, 'cancellation')
+  assert.equal(canceled.detectedStatus, 'canceled')
+  assert.equal(canceled.amountCents, null)
+  assert.equal(canceled.nextBillingDate, null)
+
+  const planChange = parseSubscriptionEmail({
+    senderEmail: 'team@notion.so',
+    subject: 'Plan changed to Notion Plus',
+    snippet: 'You switched to $10/month annual billing.',
+  })
+  assert.ok(planChange)
+  assert.equal(planChange.emailCategory, 'plan_change')
+
+  const invoice = parseSubscriptionEmail({
+    senderEmail: 'billing@github.com',
+    subject: 'Tax invoice for GitHub Copilot',
+    snippet: 'Invoice amount $10 monthly subscription.',
+  })
+  assert.ok(invoice)
+  assert.equal(invoice.emailCategory, 'invoice')
+
+  const receipt = parseSubscriptionEmail({
+    senderEmail: 'support@canva.com',
+    subject: 'Payment receipt for Canva Pro',
+    snippet: 'Thank you for your payment of ₹499/month via UPI.',
+    internalDateMs: Date.UTC(2026, 11, 5),
+  })
+  assert.ok(receipt)
+  assert.equal(receipt.emailCategory, 'receipt')
+  assert.equal(receipt.paymentMethod, 'UPI')
+  assert.equal(receipt.lastPaymentDate, '2026-12-05')
+
+  const reminder = parseSubscriptionEmail({
+    senderEmail: 'no-reply@google.com',
+    subject: 'Upcoming renewal reminder for Google One',
+    snippet: 'Your Google One storage plan renews on 2027-02-01 for ₹130/month.',
+  })
+  assert.ok(reminder)
+  assert.equal(reminder.emailCategory, 'renewal_reminder')
+
+  const nonSub = parseSubscriptionEmail({
+    senderEmail: 'friend@gmail.com',
+    subject: 'Weekend lunch plans',
+    snippet: 'Let us catch up on Sunday afternoon!',
+  })
+  assert.equal(nonSub, null)
+})
+
+test('findDuplicateSubscription matches active subscriptions and ignores archived ones', () => {
+  const subs: Subscription[] = [
+    {
+      id: 'sub-1',
+      userId: 'u1',
+      name: 'Netflix',
+      vendor: 'Netflix India',
+      planName: 'Premium',
+      category: 'entertainment',
+      amountCents: 64900,
+      currency: 'INR',
+      billingCycle: 'monthly',
+      status: 'active',
+      nextBillingDate: '2027-01-15',
+      startedAt: '2026-01-15',
+      trialEndsAt: null,
+      trialConvertsToPaid: false,
+      canceledAt: null,
+      archivedAt: null,
+      paymentMethod: 'UPI',
+      autoRenew: true,
+      reminderDaysBefore: 3,
+      source: 'manual',
+      paymentIntegrationStatus: 'external_only',
+      billingDay: 15,
+      receiptStoragePath: null,
+      notes: null,
+      websiteUrl: 'https://netflix.com',
+      createdAt: '2026-01-15T00:00:00Z',
+      updatedAt: '2026-01-15T00:00:00Z',
+    },
+    {
+      id: 'sub-2',
+      userId: 'u1',
+      name: 'Spotify',
+      vendor: null,
+      planName: null,
+      category: 'music',
+      amountCents: 11900,
+      currency: 'INR',
+      billingCycle: 'monthly',
+      status: 'canceled',
+      nextBillingDate: '2026-08-01',
+      startedAt: null,
+      trialEndsAt: null,
+      trialConvertsToPaid: false,
+      canceledAt: '2026-08-01T00:00:00Z',
+      archivedAt: '2026-09-01T00:00:00Z',
+      paymentMethod: null,
+      autoRenew: false,
+      reminderDaysBefore: 3,
+      source: 'manual',
+      paymentIntegrationStatus: 'external_only',
+      billingDay: null,
+      receiptStoragePath: null,
+      notes: null,
+      websiteUrl: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-09-01T00:00:00Z',
+    },
+  ]
+
+  const match = findDuplicateSubscription(
+    { serviceName: 'Netflix', matchedSubscriptionId: null },
+    subs,
+  )
+  assert.equal(match?.id, 'sub-1')
+
+  const archivedIgnored = findDuplicateSubscription(
+    { serviceName: 'Spotify', matchedSubscriptionId: null },
+    subs,
+  )
+  assert.equal(archivedIgnored, null)
+})

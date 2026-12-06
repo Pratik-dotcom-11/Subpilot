@@ -44,6 +44,7 @@ function mapRowToSubscription(
     userId: row.user_id,
     name: row.name,
     vendor: row.vendor,
+    planName: row.plan_name ?? null,
     category: (row.category as SubscriptionCategory) || 'other',
     amountCents: row.amount_cents,
     currency: row.currency,
@@ -58,6 +59,12 @@ function mapRowToSubscription(
     paymentMethod: row.payment_method ?? null,
     autoRenew: row.auto_renew,
     reminderDaysBefore: row.reminder_days_before,
+    source: (row.source as Subscription['source']) || 'manual',
+    paymentIntegrationStatus:
+      (row.payment_integration_status as Subscription['paymentIntegrationStatus']) ||
+      'external_only',
+    billingDay: row.billing_day ?? null,
+    receiptStoragePath: row.receipt_storage_path ?? null,
     notes: row.notes,
     websiteUrl: row.website_url,
     evaluation: evaluation ?? null,
@@ -130,10 +137,15 @@ export const subscriptionService = {
       const hydrated = local
         .map((sub) => ({
           ...sub,
+          planName: sub.planName ?? null,
           archivedAt: sub.archivedAt ?? null,
           paymentMethod: sub.paymentMethod ?? null,
           trialEndsAt: sub.trialEndsAt ?? null,
           trialConvertsToPaid: Boolean(sub.trialConvertsToPaid),
+          source: sub.source ?? 'manual',
+          paymentIntegrationStatus: sub.paymentIntegrationStatus ?? 'external_only',
+          billingDay: sub.billingDay ?? null,
+          receiptStoragePath: sub.receiptStoragePath ?? null,
           evaluation: evaluations[sub.id] ?? sub.evaluation ?? null,
         }))
         .sort((a, b) => a.nextBillingDate.localeCompare(b.nextBillingDate))
@@ -289,6 +301,7 @@ export const subscriptionService = {
           userId: 'local-workspace',
           name: input.name.trim(),
           vendor: input.vendor?.trim() || null,
+          planName: input.planName?.trim() || null,
           category: input.category,
           amountCents: input.amountCents,
           currency: input.currency,
@@ -308,6 +321,10 @@ export const subscriptionService = {
           paymentMethod: input.paymentMethod?.trim() || null,
           autoRenew: input.autoRenew ?? true,
           reminderDaysBefore: input.reminderDaysBefore ?? 3,
+          source: input.source ?? 'manual',
+          paymentIntegrationStatus: input.paymentIntegrationStatus ?? 'external_only',
+          billingDay: input.billingDay ?? null,
+          receiptStoragePath: input.receiptStoragePath ?? null,
           notes: input.notes?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           evaluation: savedEval,
@@ -342,6 +359,7 @@ export const subscriptionService = {
           user_id: userId,
           name: input.name.trim(),
           vendor: input.vendor?.trim() ?? null,
+          plan_name: input.planName?.trim() ?? null,
           category: input.category,
           amount_cents: input.amountCents,
           currency: input.currency,
@@ -359,6 +377,10 @@ export const subscriptionService = {
           payment_method: input.paymentMethod?.trim() ?? null,
           auto_renew: input.autoRenew ?? true,
           reminder_days_before: input.reminderDaysBefore ?? 3,
+          source: input.source ?? 'manual',
+          payment_integration_status: input.paymentIntegrationStatus ?? 'external_only',
+          billing_day: input.billingDay ?? null,
+          receipt_storage_path: input.receiptStoragePath ?? null,
           notes: input.notes?.trim() ?? null,
           website_url: safeWebsiteUrl,
         })
@@ -441,6 +463,7 @@ export const subscriptionService = {
           ...target,
           ...(input.name !== undefined ? { name: input.name.trim() } : {}),
           ...(input.vendor !== undefined ? { vendor: input.vendor?.trim() || null } : {}),
+          ...(input.planName !== undefined ? { planName: input.planName?.trim() || null } : {}),
           ...(input.category !== undefined ? { category: input.category } : {}),
           ...(input.amountCents !== undefined ? { amountCents: input.amountCents } : {}),
           ...(input.currency !== undefined ? { currency: input.currency } : {}),
@@ -467,6 +490,14 @@ export const subscriptionService = {
           ...(input.autoRenew !== undefined ? { autoRenew: input.autoRenew } : {}),
           ...(input.reminderDaysBefore !== undefined
             ? { reminderDaysBefore: input.reminderDaysBefore }
+            : {}),
+          ...(input.source !== undefined ? { source: input.source } : {}),
+          ...(input.paymentIntegrationStatus !== undefined
+            ? { paymentIntegrationStatus: input.paymentIntegrationStatus }
+            : {}),
+          ...(input.billingDay !== undefined ? { billingDay: input.billingDay } : {}),
+          ...(input.receiptStoragePath !== undefined
+            ? { receiptStoragePath: input.receiptStoragePath }
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {}),
           ...(input.websiteUrl !== undefined
@@ -508,6 +539,7 @@ export const subscriptionService = {
         .update({
           ...(input.name !== undefined ? { name: input.name.trim() } : {}),
           ...(input.vendor !== undefined ? { vendor: input.vendor?.trim() ?? null } : {}),
+          ...(input.planName !== undefined ? { plan_name: input.planName?.trim() ?? null } : {}),
           ...(input.category !== undefined ? { category: input.category } : {}),
           ...(input.amountCents !== undefined ? { amount_cents: input.amountCents } : {}),
           ...(input.currency !== undefined ? { currency: input.currency } : {}),
@@ -534,6 +566,14 @@ export const subscriptionService = {
           ...(input.autoRenew !== undefined ? { auto_renew: input.autoRenew } : {}),
           ...(input.reminderDaysBefore !== undefined
             ? { reminder_days_before: input.reminderDaysBefore }
+            : {}),
+          ...(input.source !== undefined ? { source: input.source } : {}),
+          ...(input.paymentIntegrationStatus !== undefined
+            ? { payment_integration_status: input.paymentIntegrationStatus }
+            : {}),
+          ...(input.billingDay !== undefined ? { billing_day: input.billingDay } : {}),
+          ...(input.receiptStoragePath !== undefined
+            ? { receipt_storage_path: input.receiptStoragePath }
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes?.trim() ?? null } : {}),
           ...(input.websiteUrl !== undefined
@@ -605,5 +645,54 @@ export const subscriptionService = {
       const { error } = await client.from('subscriptions').delete().eq('id', subscriptionId)
       if (error) throw error
     }, 'Failed to delete subscription.')
+  },
+
+  async uploadReceipt(
+    userId: string | null,
+    file: File,
+  ): Promise<ServiceResult<string>> {
+    const allowedMime = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp'])
+    if (!allowedMime.has(file.type)) {
+      return {
+        data: null,
+        error: { code: 'INVALID_FILE_TYPE', message: 'Upload PDF, PNG, JPEG, or WebP receipts only.' },
+      }
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return {
+        data: null,
+        error: { code: 'FILE_TOO_LARGE', message: 'Receipt file must be 5 MB or smaller.' },
+      }
+    }
+    if (!supabase || !userId) {
+      return {
+        data: null,
+        error: { code: 'AUTH_REQUIRED', message: 'Sign in with Supabase to store receipts securely.' },
+      }
+    }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const safeExt = (file.name.split('.').pop() || 'pdf').replace(/[^a-z0-9]/gi, '').toLowerCase()
+      const objectPath = `${userId}/${crypto.randomUUID()}.${safeExt || 'pdf'}`
+      const { error } = await client.storage
+        .from('subscription-receipts')
+        .upload(objectPath, file, { contentType: file.type, upsert: false })
+      if (error) throw error
+      return objectPath
+    }, 'Failed to upload receipt file.')
+  },
+
+  async getReceiptSignedUrl(storagePath: string): Promise<ServiceResult<string>> {
+    if (!supabase) {
+      return { data: null, error: { code: 'UNAVAILABLE', message: 'Supabase storage unavailable.' } }
+    }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client.storage
+        .from('subscription-receipts')
+        .createSignedUrl(storagePath, 120)
+      if (error || !data?.signedUrl) throw error ?? new Error('Unable to create signed URL.')
+      return data.signedUrl
+    }, 'Failed to access receipt file.')
   },
 }

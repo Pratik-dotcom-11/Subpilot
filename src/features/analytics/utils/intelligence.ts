@@ -91,6 +91,7 @@ export function computeSubscriptionSummary(
   )
 
   const trialCount = activeOrTrial.filter((sub) => sub.status === 'trial').length
+  const paymentFailedCount = unarchived.filter((sub) => sub.status === 'payment_failed').length
 
   const upcomingRenewalsCount = activeOrTrial.filter((sub) => {
     const days = daysUntilDate(sub.nextBillingDate)
@@ -117,6 +118,7 @@ export function computeSubscriptionSummary(
     annualProjectedCents,
     activeCount: activeOrTrial.length,
     trialCount,
+    paymentFailedCount,
     upcomingRenewalsCount,
     potentialAnnualSavingsCents,
     currency,

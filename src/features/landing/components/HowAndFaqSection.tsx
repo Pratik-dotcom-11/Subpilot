@@ -7,18 +7,21 @@ import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSe
 const STEPS = [
   {
     number: 'Step 1',
-    title: 'Add your subscriptions.',
-    description: 'Bring your recurring services into one place.',
+    title: 'Discover or import plans.',
+    description:
+      'Connect Gmail in read-only mode to spot billing emails, pick from the directory, or add custom plans.',
   },
   {
     number: 'Step 2',
-    title: 'Understand your spending.',
-    description: 'Review your expenses, upcoming renewals and subscription value.',
+    title: 'Track renewals & payments.',
+    description:
+      'Monitor trial expirations, payment failures, Razorpay Sandbox checkout, and official provider portals.',
   },
   {
     number: 'Step 3',
-    title: 'Make smarter decisions.',
-    description: 'Explore potential savings and manage your subscriptions confidently.',
+    title: 'Optimize with Subpilot AI.',
+    description:
+      'Score usage value, simulate cancellations, and save confidently with server-verified AI guidance.',
   },
 ] as const
 
@@ -29,14 +32,14 @@ const FAQ_ITEMS = [
       'Subpilot is a subscription management and intelligence platform that helps you organize recurring subscriptions, monitor upcoming renewals, evaluate subscription value, and identify potential savings in one place.',
   },
   {
-    question: '2. Can I add subscriptions manually?',
+    question: '2. Can I import subscriptions or add custom plans?',
     answer:
-      'Yes. You can add, edit, pause, or remove subscriptions directly in Subpilot with control over pricing, currency, billing frequency, renewal dates, and reminder preferences.',
+      'Yes. You can import from our searchable service directory, add custom subscriptions with private invoice/receipt uploads, or confirm detections from read-only Gmail discovery.',
   },
   {
-    question: '3. Does Subpilot automatically detect subscriptions?',
+    question: '3. How does Gmail Subscription Discovery work?',
     answer:
-      'No. Subpilot does not connect to bank accounts or automatically detect external transactions. You manage your subscription records directly inside your workspace.',
+      'When you authorize Google OAuth with the strictly read-only gmail.readonly scope, Subpilot scans billing receipts, confirmations, trial notices, and payment failure alerts for your review. It never modifies or deletes email and never creates subscriptions without your confirmation.',
   },
   {
     question: '4. Can I track free trials and renewal dates?',
@@ -49,9 +52,9 @@ const FAQ_ITEMS = [
       'The Health Score uses the usage frequency, perceived importance, satisfaction, and affordability details you provide to help you review whether a subscription is worth its cost.',
   },
   {
-    question: '6. Does the Savings Simulator cancel subscriptions?',
+    question: '6. How does the Payment Center handle billing?',
     answer:
-      'No. The Savings Simulator models what-if monthly and annual savings inside Subpilot; you remain responsible for canceling or changing plans with each provider.',
+      'Supported plans offer server-verified Razorpay Sandbox checkout (UPI, Card, NetBanking). Services billed externally display an honest "External payment" badge with a link to the official merchant portal and explicit manual confirmation logging.',
   },
   {
     question: '7. Does Subpilot support multiple currencies?',

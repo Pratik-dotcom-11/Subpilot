@@ -1,14 +1,18 @@
 import {
+  Archive,
+  ArchiveRestore,
   ArrowLeft,
   Calendar,
   CreditCard,
   ExternalLink,
+  FileText,
+  History,
   Info,
   Pencil,
   ShieldCheck,
   Trash2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { EmptyState, Modal, ServiceAvatar } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
@@ -16,17 +20,20 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PriceHistorySection } from '@/features/price-intelligence'
 import { SubscriptionFormModal, useSubscriptions } from '@/features/subscriptions'
+import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
   getCategoryLabel,
+  PAYMENT_INTEGRATION_LABELS,
   ROUTES,
   SUBSCRIPTION_STATUS_LABELS,
   USAGE_FREQUENCY_LABELS,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import type { CreateSubscriptionInput } from '@/types'
+import { paymentService, subscriptionService } from '@/services'
+import type { CreateSubscriptionInput, SubscriptionActivityLog } from '@/types'
 import {
   formatCurrencyFromCents,
   normalizeToAnnualCents,
@@ -38,6 +45,7 @@ import { sanitizeExternalHttpUrl } from '@/utils/validation'
 export function SubscriptionDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const { notify } = useNotifications()
   const {
     allSubscriptions,
@@ -51,6 +59,7 @@ export function SubscriptionDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [activityLogs, setActivityLogs] = useState<SubscriptionActivityLog[]>([])
 
   const subscription = useMemo(
     () => allSubscriptions.find((item) => item.id === id) ?? null,
@@ -61,6 +70,43 @@ export function SubscriptionDetailPage() {
     () => (subscription ? priceHistory.filter((h) => h.subscriptionId === subscription.id) : []),
     [priceHistory, subscription],
   )
+
+  useEffect(() => {
+    if (!subscription?.id) return
+    void paymentService.listActivityLogs(user?.id ?? null, subscription.id).then((res) => {
+      setActivityLogs(res.data ?? [])
+    })
+  }, [subscription?.id, user?.id])
+
+  const handleToggleArchive = async () => {
+    if (!subscription) return
+    const nextArchived = subscription.archivedAt ? null : new Date().toISOString()
+    const res = await updateSubscription(subscription.id, { archivedAt: nextArchived })
+    if (res.error) {
+      notify({ title: 'Archive failed', description: res.error.message, variant: 'error' })
+      return
+    }
+    await paymentService.appendActivityLog(
+      user?.id ?? null,
+      subscription.id,
+      nextArchived ? 'archived' : 'restored',
+      nextArchived ? 'Subscription archived' : 'Subscription restored from archive',
+    )
+    notify({
+      title: nextArchived ? `${subscription.name} archived` : `${subscription.name} restored`,
+      variant: 'success',
+    })
+  }
+
+  const handleOpenReceipt = async () => {
+    if (!subscription?.receiptStoragePath) return
+    const res = await subscriptionService.getReceiptSignedUrl(subscription.receiptStoragePath)
+    if (res.error || !res.data) {
+      notify({ title: 'Receipt unavailable', description: res.error?.message, variant: 'error' })
+      return
+    }
+    window.open(res.data, '_blank', 'noopener,noreferrer')
+  }
 
   const handleSaveEdit = async (input: CreateSubscriptionInput): Promise<boolean> => {
     if (!subscription) return false
@@ -143,7 +189,26 @@ export function SubscriptionDetailPage() {
               Back to Subscriptions
             </Link>
           </Button>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => void handleToggleArchive()}>
+              {subscription.archivedAt ? (
+                <>
+                  <ArchiveRestore className="h-3.5 w-3.5" />
+                  <span>Restore</span>
+                </>
+              ) : (
+                <>
+                  <Archive className="h-3.5 w-3.5" />
+                  <span>Archive</span>
+                </>
+              )}
+            </Button>
+            {subscription.receiptStoragePath && (
+              <Button type="button" variant="outline" size="sm" onClick={() => void handleOpenReceipt()}>
+                <FileText className="h-3.5 w-3.5" />
+                <span>View Receipt</span>
+              </Button>
+            )}
             <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
               <Pencil className="h-3.5 w-3.5" />
               Edit Price &amp; Details
@@ -181,13 +246,19 @@ export function SubscriptionDetailPage() {
                           ? 'success'
                           : subscription.status === 'trial'
                             ? 'warning'
-                            : 'secondary'
+                            : subscription.status === 'payment_failed'
+                              ? 'destructive'
+                              : 'secondary'
                       }
                     >
                       {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
                     </Badge>
+                    <Badge variant="outline">
+                      {PAYMENT_INTEGRATION_LABELS[subscription.paymentIntegrationStatus]}
+                    </Badge>
                   </div>
                   <CardDescription className="mt-1">
+                    {subscription.planName ? `${subscription.planName} · ` : ''}
                     {subscription.vendor ? `${subscription.vendor} · ` : ''}
                     {getCategoryLabel(subscription.category)} ·{' '}
                     {BILLING_CYCLE_LABELS[subscription.billingCycle]}
@@ -267,6 +338,36 @@ export function SubscriptionDetailPage() {
 
         {/* Price Change Intelligence Section */}
         <PriceHistorySection subscription={subscription} entries={subHistory} />
+
+        {/* Activity Timeline */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <History className="h-4 w-4 text-primary" />
+              Activity &amp; Billing Audit Log
+            </CardTitle>
+            <CardDescription>
+              Chronological events across Gmail discovery, manual edits, and verified payments.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {activityLogs.length === 0 ? (
+              <p className="text-muted-foreground">No recorded activity events yet.</p>
+            ) : (
+              activityLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-surface-elevated/40 px-3 py-2"
+                >
+                  <span className="font-medium text-foreground">{log.summary}</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {formatShortDate(log.createdAt)} · {log.source}
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
 
         {/* Value Engine Evaluation Card */}
         <Card>

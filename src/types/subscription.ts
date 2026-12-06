@@ -6,7 +6,39 @@ export type BillingCycle =
   | 'annual'
   | 'one_time'
 
-export type SubscriptionStatus = 'active' | 'trial' | 'paused' | 'canceled'
+export type SubscriptionStatus =
+  | 'active'
+  | 'trial'
+  | 'paused'
+  | 'canceled'
+  | 'payment_failed'
+
+export type SubscriptionSource = 'manual' | 'directory' | 'gmail_discovery'
+
+export type PaymentIntegrationStatus = 'direct_razorpay' | 'external_only'
+
+export type EmailCategory =
+  | 'confirmation'
+  | 'receipt'
+  | 'recurring_billing'
+  | 'renewal_reminder'
+  | 'trial_ending'
+  | 'cancellation'
+  | 'invoice'
+  | 'billing_failure'
+  | 'plan_change'
+
+export type DetectionConfidence = 'high' | 'medium' | 'low'
+
+export type DetectionReviewStatus = 'pending' | 'confirmed' | 'ignored' | 'not_subscription'
+
+export type EmailConnectionStatus = 'connected' | 'disconnected' | 'revoked' | 'expired'
+
+export type PaymentMethodType = 'card' | 'upi' | 'netbanking' | 'wallet'
+
+export type PaymentTransactionStatus = 'upcoming' | 'due' | 'pending' | 'completed' | 'failed'
+
+export type PaymentVerificationSource = 'razorpay_verified' | 'manual_user_record' | 'unverified'
 
 export type SubscriptionCategory =
   | 'entertainment'
@@ -84,6 +116,7 @@ export interface Subscription {
   userId: string
   name: string
   vendor: string | null
+  planName: string | null
   category: SubscriptionCategory
   amountCents: number
   currency: string
@@ -98,6 +131,10 @@ export interface Subscription {
   paymentMethod: string | null
   autoRenew: boolean
   reminderDaysBefore: number
+  source: SubscriptionSource
+  paymentIntegrationStatus: PaymentIntegrationStatus
+  billingDay: number | null
+  receiptStoragePath: string | null
   notes: string | null
   websiteUrl: string | null
   evaluation?: SubscriptionEvaluation | null
@@ -110,6 +147,7 @@ export interface SubscriptionSummary {
   annualProjectedCents: number
   activeCount: number
   trialCount: number
+  paymentFailedCount: number
   upcomingRenewalsCount: number
   potentialAnnualSavingsCents: number
   currency: string
@@ -118,6 +156,7 @@ export interface SubscriptionSummary {
 export interface CreateSubscriptionInput {
   name: string
   vendor?: string | null
+  planName?: string | null
   category: SubscriptionCategory
   amountCents: number
   currency: string
@@ -130,6 +169,10 @@ export interface CreateSubscriptionInput {
   paymentMethod?: string | null
   autoRenew?: boolean
   reminderDaysBefore?: number
+  source?: SubscriptionSource
+  paymentIntegrationStatus?: PaymentIntegrationStatus
+  billingDay?: number | null
+  receiptStoragePath?: string | null
   notes?: string | null
   websiteUrl?: string | null
   evaluation?: {
@@ -201,4 +244,112 @@ export interface WorkspacePreferences {
   inAppNotificationsEnabled: boolean
   weeklyDigestEnabled: boolean
   onboardingCompleted?: boolean
+}
+
+export interface DirectoryService {
+  id: string
+  slug: string
+  name: string
+  category: SubscriptionCategory
+  defaultBillingCycle: BillingCycle
+  typicalPriceCents: number | null
+  defaultCurrency: string
+  logoUrl: string | null
+  officialBillingUrl: string | null
+  supportsDirectPayment: boolean
+}
+
+export interface ConnectedEmailAccount {
+  id: string
+  provider: string
+  email: string
+  scopes: string[]
+  status: EmailConnectionStatus
+  tokenExpiresAt: string | null
+  lastSyncedAt: string | null
+  errorMessage: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface EmailSyncJob {
+  id: string
+  accountId: string
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'rate_limited'
+  messagesScanned: number
+  detectionsCreated: number
+  errorMessage: string | null
+  startedAt: string
+  completedAt: string | null
+}
+
+export interface DetectedSubscription {
+  id: string
+  accountId: string
+  sourceMessageId: string
+  sourceThreadId: string | null
+  senderEmail: string
+  subject: string
+  serviceName: string
+  logoUrl: string | null
+  planName: string | null
+  amountCents: number | null
+  currency: string | null
+  billingCycle: BillingCycle | null
+  nextBillingDate: string | null
+  lastPaymentDate: string | null
+  detectedStatus: SubscriptionStatus
+  paymentMethod: string | null
+  category: SubscriptionCategory
+  emailCategory: EmailCategory
+  confidence: DetectionConfidence
+  reviewStatus: DetectionReviewStatus
+  matchedSubscriptionId: string | null
+  rawExcerpt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaymentMethodRecord {
+  id: string
+  label: string
+  methodType: PaymentMethodType
+  brand: string | null
+  last4: string | null
+  upiHandleMasked: string | null
+  expiryMonth: number | null
+  expiryYear: number | null
+  isDefault: boolean
+  createdAt: string
+}
+
+export interface PaymentTransactionRecord {
+  id: string
+  subscriptionId: string | null
+  subscriptionName?: string
+  paymentMethodId: string | null
+  amountCents: number
+  currency: string
+  status: PaymentTransactionStatus
+  verificationSource: PaymentVerificationSource
+  provider: string | null
+  providerOrderId: string | null
+  providerPaymentId: string | null
+  dueDate: string | null
+  paidAt: string | null
+  failureReason: string | null
+  externalPortalUrl: string | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SubscriptionActivityLog {
+  id: string
+  subscriptionId: string
+  eventType: string
+  summary: string
+  source: string
+  metadata: Record<string, unknown>
+  createdAt: string
 }

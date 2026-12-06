@@ -722,7 +722,12 @@ export function CalendarPage() {
                                   {ev.subscription.name}
                                 </p>
                                 <p className="font-ui truncate text-[11px] text-muted-foreground">
-                                  {ev.eventType === 'trial' ? 'Trial expiration' : 'Renewal'} ·{' '}
+                                  {ev.eventType === 'trial'
+                                    ? 'Trial expiration'
+                                    : ev.eventType === 'payment_failed'
+                                      ? 'Payment failure'
+                                      : 'Renewal'}{' '}
+                                  ·{' '}
                                   {BILLING_CYCLE_LABELS[ev.subscription.billingCycle]} ·{' '}
                                   {SUBSCRIPTION_STATUS_LABELS[ev.subscription.status]}
                                 </p>

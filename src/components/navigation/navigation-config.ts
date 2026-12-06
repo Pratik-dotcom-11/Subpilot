@@ -3,11 +3,13 @@ import {
   CalendarDays,
   CreditCard,
   HeartPulse,
+  Inbox,
   LayoutDashboard,
   Settings,
   SlidersHorizontal,
   Sparkles,
   TrendingUp,
+  Wallet,
 } from 'lucide-react'
 import { ROUTES } from '@/lib/constants'
 import type { NavItem, NavSection } from '@/types'
@@ -34,6 +36,22 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
     icon: CreditCard,
     section: 'workspace',
     shortcut: 'G S',
+  },
+  {
+    id: 'import',
+    label: 'Import & Gmail',
+    path: ROUTES.import,
+    icon: Inbox,
+    section: 'workspace',
+    shortcut: 'G D',
+  },
+  {
+    id: 'payments',
+    label: 'Payments',
+    path: ROUTES.payments,
+    icon: Wallet,
+    section: 'workspace',
+    shortcut: 'G P',
   },
   {
     id: 'calendar',

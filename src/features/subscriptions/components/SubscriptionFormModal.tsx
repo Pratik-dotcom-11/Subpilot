@@ -47,6 +47,7 @@ const STATUS_OPTIONS: readonly SelectOption<SubscriptionStatus>[] = [
   { value: 'paused', label: SUBSCRIPTION_STATUS_LABELS.paused },
   { value: 'canceled', label: SUBSCRIPTION_STATUS_LABELS.canceled },
   { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
+  { value: 'payment_failed', label: SUBSCRIPTION_STATUS_LABELS.payment_failed },
 ]
 
 const CURRENCY_OPTIONS: readonly SelectOption<string>[] = SUPPORTED_CURRENCIES.map((code) => ({
@@ -123,6 +124,7 @@ export function SubscriptionFormModal({
 }: SubscriptionFormModalProps) {
   const [name, setName] = useState(initialValue?.name ?? '')
   const [vendor, setVendor] = useState(initialValue?.vendor ?? '')
+  const [planName, setPlanName] = useState(initialValue?.planName ?? '')
   const [category, setCategory] = useState<SubscriptionCategory>(
     initialValue?.category && initialValue.category in SUBSCRIPTION_CATEGORY_LABELS
       ? initialValue.category
@@ -288,6 +290,7 @@ export function SubscriptionFormModal({
       const result = await onSubmit({
         name: name.trim(),
         vendor: vendor.trim() || null,
+        planName: planName.trim() || null,
         category,
         amountCents: resolvedAmountCents,
         currency,
@@ -328,8 +331,8 @@ export function SubscriptionFormModal({
       size="lg"
     >
       <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4" noValidate>
-        {/* 1 & 2: Name & Provider */}
-        <div className="grid gap-3.5 sm:grid-cols-2">
+        {/* 1 & 2: Name, Provider & Plan */}
+        <div className="grid gap-3.5 sm:grid-cols-3">
           <FormField
             label="Subscription Name"
             required
@@ -343,6 +346,12 @@ export function SubscriptionFormModal({
             placeholder="e.g. Spotify AB, Figma Inc."
             value={vendor}
             onChange={(e) => setVendor(e.target.value)}
+          />
+          <FormField
+            label="Plan Name (optional)"
+            placeholder="e.g. Premium Duo, Pro"
+            value={planName}
+            onChange={(e) => setPlanName(e.target.value)}
           />
         </div>
 

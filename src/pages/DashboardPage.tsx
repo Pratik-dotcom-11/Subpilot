@@ -384,6 +384,14 @@ export function DashboardPage() {
               <RefreshCw className={cn('h-4 w-4', isRefreshing && 'animate-spin')} />
             </Button>
 
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.import}>Import &amp; Gmail</Link>
+            </Button>
+
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.payments}>Payments</Link>
+            </Button>
+
             <Button
               size="sm"
               onClick={() => {
@@ -419,9 +427,9 @@ export function DashboardPage() {
           </Card>
         )}
 
-        {/* SUMMARY CARDS (5 Metrics) */}
+        {/* SUMMARY CARDS (6 Metrics) */}
         <section aria-label="Key metrics">
-          <MotionStaggerGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <MotionStaggerGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <MotionStaggerItem>
               <StatCard
                 label="Total Monthly Spending"
@@ -467,6 +475,26 @@ export function DashboardPage() {
                 formatNumericValue={(count) => String(count)}
                 description="Due within the next 14 days"
                 icon={CalendarClock}
+                isLoading={isLoading}
+              />
+            </MotionStaggerItem>
+            <MotionStaggerItem>
+              <StatCard
+                label="Payment Failures"
+                value={String(summary.paymentFailedCount)}
+                numericValue={summary.paymentFailedCount}
+                formatNumericValue={(count) => String(count)}
+                description={
+                  summary.paymentFailedCount > 0
+                    ? 'Review in Payment Center'
+                    : 'All active bills clear'
+                }
+                icon={ShieldAlert}
+                trend={
+                  summary.paymentFailedCount > 0
+                    ? { label: 'Action needed', tone: 'negative' }
+                    : undefined
+                }
                 isLoading={isLoading}
               />
             </MotionStaggerItem>

@@ -255,7 +255,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // Fetch only authenticated user's non-PII financial records via RLS
-  const [subsRes, usageRes, scoresRes, priceRes, profileRes] = await Promise.all([
+  const [subsRes, usageRes, scoresRes, priceRes, profileRes, paymentsRes] = await Promise.all([
     supabase
       .from('subscriptions')
       .select(
@@ -282,6 +282,12 @@ Deno.serve(async (req: Request) => {
       .select('default_currency, monthly_budget_cents, timezone')
       .eq('id', user.id)
       .maybeSingle(),
+    supabase
+      .from('payment_transactions')
+      .select('subscription_id, amount_cents, currency, status, due_date, failure_reason')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(15),
   ])
 
   if (subsRes.error) {
@@ -345,6 +351,7 @@ Deno.serve(async (req: Request) => {
       trialCount: activeOrTrial.filter((s) => s.status === 'trial').length,
       pausedCount: subs.filter((s) => s.status === 'paused').length,
       canceledCount: subs.filter((s) => s.status === 'canceled').length,
+      paymentFailedCount: subs.filter((s) => s.status === 'payment_failed').length,
       normalizedMonthlySpend: toUnits(monthlySpendCents),
       projectedAnnualSpend: toUnits(annualSpendCents),
       potentialAnnualSavings: toUnits(potentialAnnualSavingsCents),
@@ -417,6 +424,22 @@ Deno.serve(async (req: Request) => {
       newAmount: Number(pc.new_amount),
       currency: pc.currency,
       effectiveOn: pc.effective_date,
+    })),
+    paymentFailures: subs
+      .filter((s) => s.status === 'payment_failed')
+      .map((s) => ({
+        name: s.name,
+        amount: toUnits(s.amount_cents),
+        currency: s.currency,
+        dueDate: s.next_billing_date,
+      })),
+    recentPayments: (paymentsRes.data ?? []).map((pt) => ({
+      subscriptionName: pt.subscription_id ? (nameMap.get(pt.subscription_id) ?? 'Subscription') : 'Subscription',
+      amount: toUnits(pt.amount_cents),
+      currency: pt.currency,
+      status: pt.status,
+      dueDate: pt.due_date,
+      failureReason: pt.failure_reason,
     })),
   }
 

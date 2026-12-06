@@ -1,6 +1,6 @@
 import type { BillingCycle, Subscription } from '../../types/subscription.ts'
 
-export type CalendarEventType = 'renewal' | 'trial'
+export type CalendarEventType = 'renewal' | 'trial' | 'payment_failed'
 
 export interface CalendarEventItem {
   id: string
@@ -255,6 +255,22 @@ export function projectCalendarEvents(
         }
         cursor = advanceBillingDate(cursor, sub.billingCycle, anchorParts.day)
         guard += 1
+      }
+      continue
+    }
+
+    if (sub.status === 'payment_failed') {
+      const dueIso = sub.nextBillingDate.slice(0, 10)
+      if (parseIsoDateParts(dueIso) && dueIso >= rangeStartIso && dueIso <= rangeEndIso) {
+        events.push({
+          id: `${sub.id}:payment_failed:${dueIso}`,
+          subscription: sub,
+          dateIso: dueIso,
+          eventType: 'payment_failed',
+          expectedAmountCents: sub.amountCents,
+          daysFromToday: daysBetweenIsoDates(todayIso, dueIso) ?? 0,
+          isProjectedOccurrence: false,
+        })
       }
       continue
     }

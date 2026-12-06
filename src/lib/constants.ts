@@ -1,6 +1,8 @@
 import type {
   BillingCycle,
+  EmailCategory,
   ImportanceLevel,
+  PaymentIntegrationStatus,
   SatisfactionLevel,
   SubscriptionCategory,
   SubscriptionStatus,
@@ -18,6 +20,8 @@ export const ROUTES = {
   dashboard: '/overview',
   subscriptions: '/subscriptions',
   subscriptionDetail: (id: string) => `/subscriptions/${id}`,
+  import: '/import',
+  payments: '/payments',
   calendar: '/calendar',
   analytics: '/analytics',
   insights: '/insights',
@@ -61,6 +65,24 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
   paused: 'Paused',
   canceled: 'Cancelled',
   trial: 'Trial',
+  payment_failed: 'Payment Failed',
+}
+
+export const EMAIL_CATEGORY_LABELS: Record<EmailCategory, string> = {
+  confirmation: 'Confirmation',
+  receipt: 'Payment Receipt',
+  recurring_billing: 'Recurring Billing',
+  renewal_reminder: 'Renewal Reminder',
+  trial_ending: 'Trial Ending',
+  cancellation: 'Cancellation',
+  invoice: 'Invoice',
+  billing_failure: 'Billing Failure',
+  plan_change: 'Plan Change',
+}
+
+export const PAYMENT_INTEGRATION_LABELS: Record<PaymentIntegrationStatus, string> = {
+  direct_razorpay: 'Direct Sandbox Checkout',
+  external_only: 'External payment',
 }
 
 export const SUBSCRIPTION_CATEGORY_LABELS: Record<SubscriptionCategory, string> = {

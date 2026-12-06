@@ -12,10 +12,12 @@ import {
   AuthPage,
   CalendarPage,
   DashboardPage,
+  ImportSubscriptionPage,
   InsightsPage,
   LandingPage,
   NotFoundPage,
   OnboardingPage,
+  PaymentsPage,
   SettingsPage,
   SimulatorPage,
   SubscriptionDetailPage,
@@ -65,6 +67,22 @@ export default function App() {
                       element={
                         <ProtectedRoute>
                           <SubscriptionDetailPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.import}
+                      element={
+                        <ProtectedRoute>
+                          <ImportSubscriptionPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.payments}
+                      element={
+                        <ProtectedRoute>
+                          <PaymentsPage />
                         </ProtectedRoute>
                       }
                     />

@@ -77,9 +77,11 @@ export function SubscriptionDetailModal({
                       ? 'success'
                       : subscription.status === 'trial'
                         ? 'warning'
-                        : subscription.status === 'paused'
-                          ? 'secondary'
-                          : 'outline'
+                        : subscription.status === 'payment_failed'
+                          ? 'destructive'
+                          : subscription.status === 'paused'
+                            ? 'secondary'
+                            : 'outline'
                   }
                 >
                   {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
