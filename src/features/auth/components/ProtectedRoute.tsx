@@ -21,7 +21,13 @@ export function ProtectedRoute({
   const location = useLocation()
 
   if (!isConfigured) {
-    return <>{children}</>
+    const redirectTarget = `${location.pathname}${location.search}`
+    return (
+      <Navigate
+        to={`${ROUTES.auth}?redirect=${encodeURIComponent(redirectTarget)}`}
+        replace
+      />
+    )
   }
 
   if (isLoading || profileLoading) {

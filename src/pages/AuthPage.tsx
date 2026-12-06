@@ -257,7 +257,7 @@ export function AuthPage() {
             {!isConfigured && (
               <ErrorState
                 title="Supabase Auth unavailable"
-                message="Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local to enable Google OAuth, email signup, verification, and cloud session sync. You can still test the local workspace."
+                message="Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY) in .env.local or your Vercel project environment variables to connect your Subpilot Supabase backend."
               />
             )}
 
@@ -488,16 +488,6 @@ export function AuthPage() {
                       className="font-medium text-primary hover:underline"
                     >
                       Back to sign in
-                    </button>
-                  )}
-
-                  {!isConfigured && (
-                    <button
-                      type="button"
-                      onClick={() => navigate(ROUTES.dashboard)}
-                      className="hover:text-foreground hover:underline"
-                    >
-                      Open local workspace →
                     </button>
                   )}
                 </div>

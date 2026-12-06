@@ -25,7 +25,7 @@ export function requireSupabaseClient(): SupabaseClient<Database> {
     throw {
       code: 'SUPABASE_NOT_CONFIGURED',
       message:
-        'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.',
+        'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (or VITE_SUPABASE_ANON_KEY) in your environment configuration.',
     }
   }
   return clientInstance
