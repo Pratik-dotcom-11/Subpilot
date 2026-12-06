@@ -440,6 +440,97 @@
   }
 }
 
+@keyframes hero-glow-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-24deg) scale(1);
+    opacity: 0.72;
+  }
+  35% {
+    transform: translate3d(28px, 16px, 0) rotate(-22deg) scale(1.05);
+    opacity: 0.88;
+  }
+  70% {
+    transform: translate3d(-14px, 24px, 0) rotate(-26deg) scale(0.98);
+    opacity: 0.76;
+  }
+}
+
+@keyframes hero-glow-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(28deg) scale(1);
+    opacity: 0.68;
+  }
+  45% {
+    transform: translate3d(-24px, 18px, 0) rotate(25deg) scale(1.06);
+    opacity: 0.84;
+  }
+  75% {
+    transform: translate3d(12px, -14px, 0) rotate(30deg) scale(0.97);
+    opacity: 0.64;
+  }
+}
+
+@keyframes hero-glow-drift-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(-18px, -14px, 0) scale(1.08);
+    opacity: 0.82;
+  }
+}
+
+@keyframes hero-cta-bloom {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.52;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 0.82;
+  }
+}
+
+@keyframes hero-particle-float-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(var(--drift-x, 8px), calc(var(--drift-y, -12px) * 0.7), 0) scale(1.1);
+  }
+  66% {
+    transform: translate3d(calc(var(--drift-x, 8px) * -0.55), var(--drift-y, -12px), 0) scale(0.94);
+  }
+}
+
+@keyframes hero-particle-float-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(var(--drift-x, -10px), var(--drift-y, -14px), 0) scale(1.14);
+  }
+}
+
+@keyframes hero-particle-pulse {
+  0%,
+  100% {
+    opacity: var(--p-min, 0.48);
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: var(--p-max, 0.96);
+    transform: scale(1.18);
+  }
+}
+
 .bg-ambient-grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   background-repeat: repeat;
@@ -469,6 +560,41 @@
 .animate-ambient-counter {
   animation: ambient-drift-counter 34s ease-in-out infinite;
   will-change: transform;
+}
+
+.animate-hero-glow-a {
+  animation: hero-glow-drift-a 19s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-hero-glow-b {
+  animation: hero-glow-drift-b 23s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-hero-glow-c {
+  animation: hero-glow-drift-c 17s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-hero-cta-bloom {
+  animation: hero-cta-bloom 4.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-particle-float-a {
+  animation: hero-particle-float-a var(--float-dur, 9s) ease-in-out var(--float-delay, 0s) infinite;
+  will-change: transform;
+}
+
+.animate-particle-float-b {
+  animation: hero-particle-float-b var(--float-dur, 10s) ease-in-out var(--float-delay, 0s) infinite;
+  will-change: transform;
+}
+
+.animate-particle-pulse {
+  animation: hero-particle-pulse var(--pulse-dur, 4.2s) ease-in-out var(--pulse-delay, 0s) infinite;
+  will-change: transform, opacity;
 }
 
 .animate-page-enter {
@@ -537,7 +663,14 @@
   .animate-toast-in,
   .animate-shimmer,
   .animate-ambient-slow,
-  .animate-ambient-counter {
+  .animate-ambient-counter,
+  .animate-hero-glow-a,
+  .animate-hero-glow-b,
+  .animate-hero-glow-c,
+  .animate-hero-cta-bloom,
+  .animate-particle-float-a,
+  .animate-particle-float-b,
+  .animate-particle-pulse {
     animation: none;
   }
 }

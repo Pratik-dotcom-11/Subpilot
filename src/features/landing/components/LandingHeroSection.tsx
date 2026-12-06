@@ -1,18 +1,12 @@
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Plus, Send, Sparkles, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { ANIMATION_EASING, VIEWPORT_ONCE } from '@/animations'
 import { useAuth } from '@/hooks/useAuth'
 import { ROUTES } from '@/lib/constants'
-
-const SPARK_DOTS = [
-  { top: '14%', left: '19%', color: '#F97316', size: 'h-2 w-2', glow: '0 0 12px #F97316' },
-  { top: '12%', left: '66%', color: '#22C55E', size: 'h-2 w-2', glow: '0 0 12px #22C55E' },
-  { top: '23%', left: '11%', color: '#F97316', size: 'h-1.5 w-1.5', glow: '0 0 8px #F97316' },
-  { top: '26%', left: '78%', color: '#22C55E', size: 'h-1.5 w-1.5', glow: '0 0 8px #22C55E' },
-  { top: '31%', left: '84%', color: '#8B5CF6', size: 'h-1.5 w-1.5', glow: '0 0 10px #8B5CF6' },
-  { top: '37%', left: '18%', color: '#22C55E', size: 'h-1.5 w-1.5', glow: '0 0 8px #22C55E' },
-  { top: '42%', left: '34%', color: '#8B5CF6', size: 'h-2 w-2', glow: '0 0 12px #8B5CF6' },
-  { top: '43%', left: '68%', color: '#F97316', size: 'h-1.5 w-1.5', glow: '0 0 8px #F97316' },
-] as const
+import { cn } from '@/lib/utils'
+import { FloatingParticles } from './FloatingParticles'
+import { HeroGlow } from './HeroGlow'
 
 const TRIAL_MATRIX = [
   0, 0, 0, 0, 0, 0, 0,
@@ -42,81 +36,94 @@ const GAUGE_TICKS = Array.from({ length: 32 }, (_, index) => {
 
 export function LandingHeroSection() {
   const { user } = useAuth()
+  const prefersReduced = useReducedMotion()
 
   return (
     <section className="relative px-2.5 pb-12 pt-2.5 sm:px-5 sm:pb-16 sm:pt-4">
       {/* Studio Dark Rounded Hero Frame matching reference layout */}
       <div className="relative mx-auto max-w-[1280px]">
         <div className="relative overflow-hidden rounded-[26px] border border-white/[0.08] bg-gradient-to-b from-[#111116] via-[#15151C] to-[#1A1A22] px-4 pb-36 pt-24 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)] sm:rounded-[38px] sm:px-10 sm:pb-52 sm:pt-28 lg:pb-64">
-          {/* Diagonal Violet Spotlight Beam (top-left to center) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -left-32 -top-24 h-[520px] w-[760px] -rotate-[24deg] rounded-full opacity-75 blur-3xl"
-            style={{
-              background:
-                'radial-gradient(ellipse at center, rgba(124, 58, 237, 0.34) 0%, rgba(139, 92, 246, 0.14) 45%, transparent 74%)',
-            }}
-          />
-
-          {/* Secondary Silver-White Studio Beam (right side) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-24 top-8 h-[460px] w-[640px] rotate-[28deg] rounded-full opacity-75 blur-3xl"
-            style={{
-              background:
-                'radial-gradient(ellipse at center, rgba(255, 255, 255, 0.14) 0%, rgba(161, 161, 175, 0.06) 45%, transparent 72%)',
-            }}
-          />
-
-          {/* Subtle Top Vignette & Floating Micro-Particles */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_50%_20%,rgba(255,255,255,0.03),transparent_70%)]"
-          />
-
-          {SPARK_DOTS.map((dot, idx) => (
-            <span
-              key={idx}
-              aria-hidden="true"
-              className={`pointer-events-none hidden rounded-full sm:block absolute ${dot.size}`}
-              style={{
-                top: dot.top,
-                left: dot.left,
-                backgroundColor: dot.color,
-                boxShadow: dot.glow,
-                opacity: 0.85,
-              }}
-            />
-          ))}
+          {/* Layered Animated Ambient Lighting & Floating Luminous Particles */}
+          <HeroGlow />
+          <FloatingParticles />
 
           {/* Centered Display Headline + Subtitle + Single Luminous CTA */}
           <div className="relative z-10 mx-auto max-w-3xl text-center">
-            <h1 className="font-heading text-[clamp(1.75rem,5.2vw,4.15rem)] font-medium leading-[1.08] tracking-[-0.03em] text-white">
+            <motion.h1
+              initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.56, ease: ANIMATION_EASING.easeOut }}
+              className="font-heading text-[clamp(1.75rem,5.2vw,4.15rem)] font-medium leading-[1.08] tracking-[-0.03em] text-white"
+            >
               <span className="block">Turn Subscriptions Into</span>
               <span className="block bg-gradient-to-b from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent">
                 Financial Clarity
               </span>
-            </h1>
+            </motion.h1>
 
-            <p className="mx-auto mt-4 max-w-md text-xs leading-relaxed text-[#9A9AA8] sm:text-sm">
+            <motion.p
+              initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.52, delay: 0.14, ease: ANIMATION_EASING.easeOut }}
+              className="mx-auto mt-4 max-w-md text-xs leading-relaxed text-[#9A9AA8] sm:text-sm"
+            >
               Personal subscription intelligence tailored for every recurring payment, free trial,
               and value decision.
-            </p>
+            </motion.p>
 
-            <div className="mt-7 flex justify-center">
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, scale: 0.94, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.48, delay: 0.24, ease: ANIMATION_EASING.easeOut }}
+              className="relative mt-7 flex justify-center"
+            >
+              {/* Soft Pulsing Ambient Purple Bloom Behind Primary CTA */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute left-1/2 top-1/2 h-20 w-52 -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl',
+                  !prefersReduced && 'animate-hero-cta-bloom',
+                )}
+                style={{
+                  background:
+                    'radial-gradient(closest-side, rgba(139, 92, 246, 0.48), rgba(112, 41, 255, 0.18) 58%, transparent 80%)',
+                }}
+              />
+
               <Link
                 to={user ? ROUTES.dashboard : `${ROUTES.auth}?mode=signup`}
-                className="font-heading inline-flex h-12 items-center justify-center rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-8 text-sm font-medium text-white shadow-[inset_0_1.5px_0_rgba(255,255,255,0.42),0_0_36px_rgba(124,58,237,0.58),0_12px_28px_rgba(109,40,217,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
+                className="font-heading relative z-10 inline-flex h-12 items-center justify-center rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-8 text-sm font-medium text-white shadow-[inset_0_1.5px_0_rgba(255,255,255,0.42),0_0_32px_rgba(124,58,237,0.52),0_12px_28px_rgba(109,40,217,0.42)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.025] hover:border-[#C4B5FD]/65 hover:brightness-110 hover:shadow-[inset_0_1.5px_0_rgba(255,255,255,0.52),0_0_46px_rgba(139,92,246,0.72),0_16px_34px_rgba(112,41,255,0.5)] active:scale-[0.98]"
               >
                 {user ? 'Open Dashboard' : 'Get Started'}
               </Link>
-            </div>
+            </motion.div>
           </div>
         </div>
 
         {/* Overlapping Metallic-Bezel Tablet Mockup straddling bottom edge */}
-        <div className="relative z-20 mx-auto -mt-28 w-[94%] max-w-[920px] sm:-mt-40 lg:-mt-52">
-          <div className="rounded-[22px] border border-white/[0.16] bg-[#0B0B0F] p-2 shadow-[0_32px_90px_-14px_rgba(0,0,0,0.92),0_0_64px_-22px_rgba(124,58,237,0.28),inset_0_1px_0_rgba(255,255,255,0.18)] sm:rounded-[28px] sm:p-3">
+        <motion.div
+          initial={prefersReduced ? false : { opacity: 0, scale: 0.97, y: 18 }}
+          whileInView={{ opacity: 1, scale: 1, y: 0 }}
+          viewport={VIEWPORT_ONCE}
+          transition={{ duration: 0.65, delay: 0.28, ease: ANIMATION_EASING.easeOut }}
+          className="relative z-20 mx-auto -mt-28 w-[94%] max-w-[920px] sm:-mt-40 lg:-mt-52"
+        >
+          {/* Subtle Ambient Purple Glow Behind Dashboard Preview */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-8 -top-8 bottom-8 -z-10 rounded-[40px] opacity-60 blur-3xl sm:opacity-80"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 48% at 50% 24%, rgba(112, 41, 255, 0.24), rgba(139, 92, 246, 0.08) 55%, transparent 78%)',
+            }}
+          />
+
+          <div className="relative rounded-[22px] border border-white/[0.16] bg-[#0B0B0F] p-2 shadow-[0_32px_90px_-14px_rgba(0,0,0,0.92),0_0_72px_-18px_rgba(124,58,237,0.34),inset_0_1px_0_rgba(255,255,255,0.2)] sm:rounded-[28px] sm:p-3">
+            {/* Subtle Top Rim Border Illumination */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-10 -top-px h-px bg-gradient-to-r from-transparent via-[#A78BFA]/50 to-transparent"
+            />
             <div className="grid gap-2.5 rounded-[16px] bg-[#0E0E13] p-2.5 sm:grid-cols-12 sm:rounded-[20px] sm:p-3">
               {/* LEFT COLUMN: Subscriptions + Dual Dot-Matrix Analytics */}
               <div className="flex flex-col gap-2.5 sm:col-span-4">
@@ -383,7 +390,7 @@ export function LandingHeroSection() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   )

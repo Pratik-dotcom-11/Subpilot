@@ -24,6 +24,14 @@ export function ClosingSection() {
           variant="fadeScale"
           className="relative mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 overflow-hidden rounded-2xl border border-white/[0.1] bg-gradient-to-br from-[#191529] via-[#121218] to-[#121218] px-6 py-10 text-center shadow-[0_20px_60px_rgba(0,0,0,0.55)] sm:px-10 lg:flex-row lg:text-left"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-24 -top-24 h-64 w-80 rounded-full opacity-55 blur-3xl"
+            style={{
+              background:
+                'radial-gradient(closest-side, rgba(112, 41, 255, 0.28), rgba(139, 92, 246, 0.08) 55%, transparent 78%)',
+            }}
+          />
           <div className="relative z-10 max-w-xl">
             <h2 className="type-h2 text-white">
               Take control of every{' '}
@@ -39,7 +47,7 @@ export function ClosingSection() {
           <div className="relative z-10 flex flex-wrap items-center justify-center gap-3">
             <Link
               to={`${ROUTES.auth}?mode=signup`}
-              className="inline-flex h-12 items-center justify-center rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-7 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_rgba(124,58,237,0.45)] transition-all hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
+              className="inline-flex h-12 items-center justify-center rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-7 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_rgba(124,58,237,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_38px_rgba(139,92,246,0.65)] active:scale-[0.98]"
             >
               Get Started with Subpilot
             </Link>
