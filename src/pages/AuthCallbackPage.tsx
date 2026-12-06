@@ -34,27 +34,49 @@ export function AuthCallbackPage() {
     }
     return null
   })
-  const [exchanging, setExchanging] = useState(() => Boolean(searchParams.get('code')))
-
   const code = searchParams.get('code')
+  const tokenHash = searchParams.get('token_hash')
   const callbackType = searchParams.get('type')
   const nextPath = searchParams.get('next')
 
+  const [exchanging, setExchanging] = useState(() => Boolean(code || tokenHash))
+
   useEffect(() => {
-    if (!isConfigured || callbackError || !code || exchangedRef.current) {
+    if (!isConfigured || callbackError || exchangedRef.current) {
+      return
+    }
+    if (!code && !tokenHash) {
       return
     }
     exchangedRef.current = true
 
-    void authService.exchangeCodeForSession(code).then(async (res) => {
-      if (res.error) {
-        setCallbackError(res.error.message)
-      } else {
-        await refreshOnboardingStatus()
-      }
-      setExchanging(false)
-    })
-  }, [callbackError, code, isConfigured, refreshOnboardingStatus])
+    if (code) {
+      void authService.exchangeCodeForSession(code).then(async (res) => {
+        if (res.error) {
+          setCallbackError(res.error.message)
+        } else {
+          await refreshOnboardingStatus()
+        }
+        setExchanging(false)
+      })
+      return
+    }
+
+    if (tokenHash) {
+      const otpType =
+        callbackType === 'recovery' || callbackType === 'signup' || callbackType === 'magiclink'
+          ? callbackType
+          : 'email'
+      void authService.verifyTokenHash(tokenHash, otpType).then(async (res) => {
+        if (res.error) {
+          setCallbackError(res.error.message)
+        } else {
+          await refreshOnboardingStatus()
+        }
+        setExchanging(false)
+      })
+    }
+  }, [callbackError, callbackType, code, isConfigured, refreshOnboardingStatus, tokenHash])
 
   useEffect(() => {
     if (!isConfigured || callbackError || exchanging || isLoading || profileLoading) {
@@ -81,8 +103,8 @@ export function AuthCallbackPage() {
       return
     }
 
-    // No active session and no code returned — send back cleanly to /auth
-    if (!code) {
+    // No active session and no auth parameters returned — send back cleanly to /auth
+    if (!code && !tokenHash) {
       navigate(ROUTES.auth, { replace: true })
     }
   }, [
@@ -98,6 +120,7 @@ export function AuthCallbackPage() {
     nextPath,
     notify,
     profileLoading,
+    tokenHash,
     user,
   ])
 

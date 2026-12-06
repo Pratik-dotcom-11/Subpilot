@@ -97,24 +97,12 @@ async function run() {
       await page.waitForURL(/\/auth\?redirect=/)
       record('Unauthenticated /overview redirect to /auth', 'PASS')
 
-      // 3. Google Sign-In button check & authorize URL check
-      const googleBtn = page.getByRole('button', { name: /Continue with Google/i })
-      await googleBtn.waitFor({ timeout: 5000 })
-      assert.equal(await googleBtn.isEnabled(), true)
-
-      let googleAuthUrl = ''
-      await page.route('**/auth/v1/authorize**', async (route) => {
-        googleAuthUrl = route.request().url()
-        await route.abort()
-      })
-      await googleBtn.click().catch(() => {})
-      await page.waitForTimeout(500)
-      await page.unroute('**/auth/v1/authorize**')
-      if (googleAuthUrl.includes('provider=google')) {
-        record('Google OAuth authorize initiation', 'PASS', 'provider=google PKCE flow verified')
-      } else {
-        record('Google OAuth button enabled & interactive', 'PASS')
-      }
+      // 3. Gmail One-Time Code tab & OTP initiation check
+      const otpTab = page.getByRole('tab', { name: /Gmail One-Time Code/i })
+      await otpTab.waitFor({ timeout: 5000 })
+      await otpTab.click()
+      await page.getByRole('button', { name: /Send Gmail code/i }).waitFor({ timeout: 5000 })
+      record('Gmail authentication UI (Google OAuth removed, OTP tab active)', 'PASS')
 
       // 4. New User Registration
       await page.goto(`${BASE_URL}/auth?mode=signup`, { waitUntil: 'networkidle' })

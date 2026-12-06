@@ -77,23 +77,37 @@ export const authService = {
     }, 'Unable to create your account.')
   },
 
-  async signInWithGoogle(nextPath = '/overview'): Promise<ServiceResult<void>> {
+  async sendGmailOtp(email: string, nextPath = '/overview'): Promise<ServiceResult<void>> {
     return executeService(async () => {
       const client = requireSupabaseClient()
       const safeNext = sanitizeInternalRedirect(nextPath, '/overview')
       const redirectTo = `${getAppOrigin()}/auth/callback?next=${encodeURIComponent(safeNext)}`
-      const { error } = await client.auth.signInWithOAuth({
-        provider: 'google',
+      const { error } = await client.auth.signInWithOtp({
+        email: email.trim(),
         options: {
-          redirectTo,
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'select_account',
-          },
+          shouldCreateUser: true,
+          emailRedirectTo: redirectTo,
         },
       })
       if (error) throw error
-    }, 'Unable to start Google sign-in.')
+    }, 'Unable to send Gmail verification code.')
+  },
+
+  async verifyGmailOtp(params: {
+    email: string
+    token: string
+    type?: 'email' | 'signup'
+  }): Promise<ServiceResult<{ user: User | null; session: Session | null }>> {
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client.auth.verifyOtp({
+        email: params.email.trim(),
+        token: params.token.trim(),
+        type: params.type ?? 'email',
+      })
+      if (error) throw error
+      return { user: data.user, session: data.session }
+    }, 'Invalid or expired verification code.')
   },
 
   async exchangeCodeForSession(code: string): Promise<ServiceResult<Session | null>> {
@@ -103,6 +117,21 @@ export const authService = {
       if (error) throw error
       return data.session
     }, 'Authentication callback verification failed.')
+  },
+
+  async verifyTokenHash(
+    tokenHash: string,
+    type: 'signup' | 'email' | 'recovery' | 'magiclink',
+  ): Promise<ServiceResult<Session | null>> {
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client.auth.verifyOtp({
+        token_hash: tokenHash,
+        type,
+      })
+      if (error) throw error
+      return data.session
+    }, 'Email verification link is invalid or has expired.')
   },
 
   async resendVerificationEmail(email: string): Promise<ServiceResult<void>> {

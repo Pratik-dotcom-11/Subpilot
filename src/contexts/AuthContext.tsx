@@ -149,13 +149,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [resolveOnboardingForUser],
   )
 
-  const signInWithGoogle = useCallback(async (nextPath = '/overview') => {
+  const sendGmailOtp = useCallback(async (email: string, nextPath = '/overview'): Promise<boolean> => {
     setError(null)
-    const result = await authService.signInWithGoogle(nextPath)
+    setIsLoading(true)
+    const result = await authService.sendGmailOtp(email, nextPath)
+    setIsLoading(false)
     if (result.error) {
       setError(result.error)
+      return false
     }
+    return true
   }, [])
+
+  const verifyGmailOtp = useCallback(
+    async (params: {
+      email: string
+      token: string
+      type?: 'email' | 'signup'
+    }): Promise<boolean> => {
+      setError(null)
+      setIsLoading(true)
+      setProfileLoading(true)
+      const result = await authService.verifyGmailOtp(params)
+      if (result.error) {
+        setError(result.error)
+        setProfileLoading(false)
+        setIsLoading(false)
+        return false
+      }
+      await resolveOnboardingForUser(result.data?.user ?? null)
+      setSession(result.data?.session ?? null)
+      setUser(result.data?.user ?? null)
+      setIsLoading(false)
+      return true
+    },
+    [resolveOnboardingForUser],
+  )
 
   const resendVerificationEmail = useCallback(async (email: string): Promise<boolean> => {
     setError(null)
@@ -242,7 +271,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       signIn,
       signUp,
-      signInWithGoogle,
+      sendGmailOtp,
+      verifyGmailOtp,
       resendVerificationEmail,
       requestPasswordReset,
       updatePassword,
@@ -261,7 +291,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error,
       signIn,
       signUp,
-      signInWithGoogle,
+      sendGmailOtp,
+      verifyGmailOtp,
       resendVerificationEmail,
       requestPasswordReset,
       updatePassword,
