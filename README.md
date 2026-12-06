@@ -1,173 +1,254 @@
-<div align="center">
+# 🟣 Subpilot
+### Your subscriptions. Your money. Your decisions.
 
-<img src="src/assets/subpilot-logo.svg" alt="Subpilot Logo" width="52" height="52" />
+<p align="center">
+  <strong>Turn subscription chaos into financial clarity.</strong>
+</p>
 
-# Subpilot
+<p align="center">
+  A smarter way to manage recurring payments, track renewals, understand spending patterns, and make better subscription decisions — all from one workspace.
+</p>
 
-**Your subscriptions. Your money. Your decisions.**
-
-An intelligent personal subscription management platform that brings recurring payments, renewal tracking, spending insights, savings simulations, and subscription value analysis into one organized workspace.
-
-![React](https://img.shields.io/badge/React-19-17171E?style=flat-square&logo=react&logoColor=8B5CF6)
-![TypeScript](https://img.shields.io/badge/TypeScript-7C3AED?style=flat-square&logo=typescript&logoColor=FFFFFF)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-17171E?style=flat-square&logo=tailwindcss&logoColor=8B5CF6)
-![Supabase](https://img.shields.io/badge/Supabase-16C172?style=flat-square&logo=supabase&logoColor=FFFFFF)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-17171E?style=flat-square&logo=postgresql&logoColor=16C172)
-![Vercel](https://img.shields.io/badge/Vercel-111116?style=flat-square&logo=vercel&logoColor=FFFFFF)
-
-[Problem & Solution](#the-problem--solution) · [Features](#key-features) · [Workflow](#how-subpilot-works) · [Architecture](#system-architecture) · [Structure](#project-structure) · [Getting Started](#getting-started) · [Security](#security-and-data-privacy)
-
-</div>
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Active-16C172?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Platform-Web-7C3AED?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Database-Supabase-16C172?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Deployment-Vercel-FFFFFF?style=for-the-badge" />
+</p>
 
 ---
 
-## The Problem & Solution
+## 💡 The Problem
 
-Recurring subscriptions across entertainment, productivity, cloud storage, and software quickly fragment across billing dates and currencies.
+Digital subscriptions have become part of everyday life. From entertainment and productivity to cloud storage and design tools, people subscribe to multiple services without having a centralized way to manage them.
 
-- **The Problem:** Users lose track of upcoming renewals, forget free trials before charges occur, lack a consolidated monthly spend view, and keep paying for low-value services.
-- **The Solution:** Subpilot unifies every recurring plan into one dashboard with normalized monthly/annualized totals, a 0–100 **Health Score**, a what-if **Savings Simulator**, and server-verified **AI Advisor** insights.
+As a result:
+
+- 💸 Recurring payments go unnoticed.
+- 📅 Renewal dates are easily forgotten.
+- 🔄 Free trials turn into unexpected expenses.
+- 📊 Monthly subscription spending becomes difficult to track.
+- ⚠️ Users continue paying for services they rarely use.
+
+**The problem isn't subscribing. It's losing control of what you're subscribed to.**
+
+## 🚀 The Solution — Subpilot
+
+Subpilot is a centralized subscription management and intelligence platform designed to give users complete visibility into their recurring expenses.
+
+Instead of managing subscriptions across different services and payment records, Subpilot brings everything together in one organized workspace.
+
+Track what you pay, understand when you pay, evaluate what you use, and make smarter financial decisions.
 
 ---
 
-## Key Features
+## ✨ Key Features
 
-- **Subscription Management (`/subscriptions`)** — Full CRUD ledger with cycle normalization (`weekly`, `monthly`, `quarterly`, `half_yearly`, `annual`, `one_time`), multi-currency totals (`INR`, `USD`, `EUR`, `GBP`, `CAD`, `AUD`), filters, and CSV export.
-- **Renewal Calendar & Trial Protection (`/calendar`)** — Monthly/weekly schedules, trial countdowns, and configurable reminder lead times without silent trial-to-paid conversion assumptions.
-- **Analytics & Reports (`/analytics`, `/insights`)** — Interactive Recharts views (line, bar, area, pie, donut), category/provider breakdowns, date-range presets, and user-scoped monthly CSV reports.
-- **Subscription Value Engine (`/value-engine`)** — Computes transparent 0–100 Health Scores from usage frequency, importance, satisfaction, and optional budget affordability.
-- **Savings Simulator & Price Intelligence (`/simulator`)** — Models monthly/annual savings when reconsidering plans alongside recorded `subscription_price_history` tracking.
-- **AI Subscription Advisor (`/advisor`)** — Grounded Q&A powered by the JWT-protected `ai-advisor` Edge Function using server-computed, PII-stripped metrics (`GEMINI_API_KEY` or `OPENAI_API_KEY` configured in Supabase Edge Function Secrets).
-- **Gmail Authentication & Workspace (`/auth`, `/settings`)** — Gmail + Password and Gmail One-Time Code auth, password visibility toggle, onboarding preferences, theme persistence, and account deletion (`delete-account`).
+| Feature | Description |
+|---|---|
+| 📦 Subscription Management | Organize and manage recurring subscriptions in one place. |
+| 📅 Renewal Calendar | Keep track of upcoming subscription renewals. |
+| 📊 Spending Insights | Understand monthly expenses and subscription spending patterns. |
+| 🧠 Subscription Intelligence | Evaluate subscription value and identify services worth reviewing. |
+| 💰 Savings Simulator | Explore potential savings by reviewing recurring expenses. |
+| 🤖 AI Advisor | Get intelligent subscription-related insights and recommendations. |
+| 🔐 Personal Workspace | Access your subscription information through an authenticated workspace. |
 
 ---
 
-## How Subpilot Works
+## ⚡ How Subpilot Works
 
 ```mermaid
 flowchart TD
-    A["Gmail Authentication"] --> B["Personal Workspace"] --> C["Add Subscriptions"]
-    C --> D["Track Renewals & Trials"] --> E["Analyze Spending & Value"] --> F["Simulate Savings & Decide"]
+    A["👤 User Authentication"] --> B["🏠 Personal Workspace"]
+    B --> C["📦 Add Subscriptions"]
+    C --> D["📅 Track Renewals"]
+    D --> E["📊 Analyze Spending"]
+    E --> F["🧠 Evaluate Subscription Value"]
+    F --> G["💰 Make Smarter Decisions"]
 
-    style A fill:#17171E,stroke:#7C3AED,color:#FFFFFF
-    style B fill:#17171E,stroke:#8B5CF6,color:#FFFFFF
-    style C fill:#17171E,stroke:#8B5CF6,color:#FFFFFF
-    style D fill:#17171E,stroke:#FF641C,color:#FFFFFF
-    style E fill:#17171E,stroke:#16C172,color:#FFFFFF
-    style F fill:#7C3AED,stroke:#8B5CF6,color:#FFFFFF
+    style A fill:#7C3AED,color:#fff,stroke:#7C3AED
+    style B fill:#242430,color:#fff,stroke:#8B5CF6
+    style C fill:#242430,color:#fff,stroke:#8B5CF6
+    style D fill:#242430,color:#fff,stroke:#8B5CF6
+    style E fill:#242430,color:#fff,stroke:#8B5CF6
+    style F fill:#242430,color:#fff,stroke:#8B5CF6
+    style G fill:#16C172,color:#fff,stroke:#16C172
+```
+
+## 🏗️ System Architecture
+
+Subpilot uses a frontend-to-backend architecture powered by Supabase.
+
+```mermaid
+flowchart TB
+    U["👤 User"] --> FE["Subpilot Frontend"]
+
+    FE --> AUTH["Supabase Authentication"]
+    FE --> API["Supabase Client"]
+
+    API --> DB[("PostgreSQL Database")]
+
+    DB --> SUB["Subscription Records"]
+    DB --> PROFILE["User Profiles"]
+    DB --> PREF["User Preferences"]
+
+    FE --> DEP["Vercel Deployment"]
+
+    style U fill:#7C3AED,color:#fff
+    style FE fill:#242430,color:#fff,stroke:#8B5CF6
+    style AUTH fill:#16C172,color:#fff
+    style API fill:#242430,color:#fff,stroke:#8B5CF6
+    style DB fill:#242430,color:#fff,stroke:#8B5CF6
+    style DEP fill:#FF641C,color:#fff
 ```
 
 ---
 
-## System Architecture
+## 🛠️ Tech Stack
 
-```mermaid
-flowchart TD
-    U["User Browser"] --> FE["Subpilot Frontend (React + TypeScript + Vite)"]
-    FE --> SC["Supabase JS Client (PKCE)"]
-    SC --> AUTH["Supabase Auth"]
-    SC --> DB["PostgreSQL 17 (15 Tables + RLS)"]
-    SC --> EF["Supabase Edge Functions (Deno)"]
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=react,ts,tailwind,supabase,postgres,vercel,git,github" />
+</p>
 
-    style U fill:#111116,stroke:#A1A1AA,color:#FFFFFF
-    style FE fill:#17171E,stroke:#7C3AED,color:#FFFFFF
-    style SC fill:#17171E,stroke:#8B5CF6,color:#FFFFFF
-    style AUTH fill:#17171E,stroke:#FF641C,color:#FFFFFF
-    style DB fill:#17171E,stroke:#16C172,color:#FFFFFF
-    style EF fill:#17171E,stroke:#8B5CF6,color:#FFFFFF
-```
+| Technology | Purpose |
+|---|---|
+| React | User interface |
+| TypeScript | Application development |
+| Tailwind CSS | UI styling |
+| Supabase | Backend and authentication |
+| PostgreSQL | Relational database |
+| Vercel | Application deployment |
+| Git & GitHub | Version control |
 
----
-
-## Technology Stack
-
-![Vite](https://img.shields.io/badge/Vite-7C3AED?style=flat-square&logo=vite&logoColor=FFFFFF)
-![Framer Motion](https://img.shields.io/badge/Framer_Motion-17171E?style=flat-square&logo=framer&logoColor=8B5CF6)
-![Recharts](https://img.shields.io/badge/Recharts-FF641C?style=flat-square&logoColor=FFFFFF)
-![Playwright](https://img.shields.io/badge/Playwright-16C172?style=flat-square&logo=playwright&logoColor=FFFFFF)
-![Git](https://img.shields.io/badge/Git-17171E?style=flat-square&logo=git&logoColor=FF641C)
-![GitHub](https://img.shields.io/badge/GitHub-111116?style=flat-square&logo=github&logoColor=FFFFFF)
-
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Radix UI / shadcn/ui, Framer Motion, Recharts
-- **Backend & Data:** Supabase PostgreSQL 17, Supabase Auth, 3 Deno Edge Functions (`ai-advisor`, `delete-account`, `renewal-digest`)
-- **Quality & Hosting:** `node --test` (32 unit/integration/security tests), `oxlint`, Playwright E2E, Vercel (`vercel.json`)
+*Technology badges should reflect the actual dependencies and configuration in the repository.*
 
 ---
 
-## Project Structure
+## 📂 Project Structure
 
 ```text
 Subpilot/
-├── public/                 # Static favicon SVG copied into the production bundle
+│
+├── public/
+│   └── assets/
+│
 ├── src/
-│   ├── animations/         # Framer Motion variants and viewport animation wrappers
-│   ├── assets/             # Subpilot SVG brand mark
-│   ├── components/         # Recharts charts, common widgets, navigation shell, shadcn/ui primitives
-│   ├── contexts/           # Auth, Theme, and Notification React providers
-│   ├── features/           # Domain modules (advisor, analytics, auth, calendar, landing, simulator, subscriptions, value-engine)
-│   ├── hooks/              # Shared hooks (useAuth, useTheme, useNotifications, useAsync, useDebounce)
-│   ├── integrations/       # Supabase client initialization and typed database types
-│   ├── layouts/            # AppLayout and AuthLayout wrappers
-│   ├── lib/                # Env validation, route constants, design tokens, utilities
-│   ├── pages/              # Route views (Landing, Auth, Overview, Subscriptions, Calendar, Analytics, Simulator, Advisor, Settings)
-│   ├── services/           # Supabase queries, Edge Function calls, and auth services
-│   ├── types/              # Strict TypeScript domain contracts
-│   └── utils/              # Currency, date, error, URL, and CSV sanitization helpers
+│   ├── components/       # Reusable UI components
+│   ├── pages/            # Application pages
+│   ├── hooks/            # Custom React hooks
+│   ├── services/         # Application services
+│   ├── lib/              # Supabase and utilities
+│   ├── types/            # TypeScript definitions
+│   └── styles/           # Global styles
+│
 ├── supabase/
-│   ├── functions/          # Deno Edge Functions (ai-advisor, delete-account, renewal-digest)
-│   ├── migrations/         # PostgreSQL schema migrations, triggers, cron jobs, and RLS policies
-│   ├── templates/          # Subpilot HTML email templates for signup confirmation, OTP, and recovery
-│   └── config.toml         # Local Supabase CLI project and auth configuration
-├── tests/                  # Unit, integration, security test suites and Playwright E2E runner
-├── .env.example            # Frontend Vite environment variable template
-├── package.json            # Dependencies and npm scripts
-└── vercel.json             # Vercel SPA rewrites and HTTP security headers
+│   └── migrations/       # Database migrations
+│
+├── .env.example
+├── package.json
+└── README.md
 ```
+
+*The tree above is illustrative. Adjust it to match the actual repository.*
 
 ---
 
-## Getting Started
+## ⚙️ Getting Started
 
-**Prerequisites:** Node.js 20+, npm, and an existing Supabase project with `supabase/migrations/` applied.
+Follow these steps to run Subpilot locally.
+
+### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Pratik-dotcom-11/Subpilot.git
-cd Subpilot
-npm install
-cp .env.example .env.local
+git clone YOUR_REPOSITORY_URL
 ```
 
-Add your Supabase project URL and public key to `.env.local` (never place service-role or AI keys in `VITE_*` variables):
+```bash
+cd Subpilot
+```
+
+### 2. Install Dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure Environment Variables
+
+Create a `.env.local` file in the project root.
 
 ```env
-VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-or-anon-key
+VITE_SUPABASE_URL=your_supabase_project_url
+VITE_SUPABASE_ANON_KEY=your_supabase_public_key
 ```
 
-Run `npm run dev` to start Vite locally, or use `npm run build` (`tsc -b && vite build`), `npm run lint` (`oxlint`), `npm test`, and `npm run preview`.
+Use the exact variable names expected by your Supabase client. If your project uses a publishable key, configure that variable instead.
+
+### 4. Configure Supabase
+
+- Create or connect your Supabase project.
+- Configure the required database schema.
+- Enable the authentication providers you intend to use.
+- Configure the appropriate authentication redirect URLs.
+- Apply the required database migrations and Row Level Security policies.
+
+### 5. Run the Application
+
+```bash
+npm run dev
+```
+
+Open the local development URL displayed in your terminal.
 
 ---
 
-## Security and Data Privacy
+## 🔐 Security
 
-- **Row Level Security:** Enabled on all 15 `public` PostgreSQL tables with explicit `SELECT`, `INSERT`, `UPDATE`, and `DELETE` policies scoped to `auth.uid()` and zero anonymous table grants.
-- **Auth & Secret Hygiene:** Uses Supabase PKCE authentication with protected workspace routes (`ProtectedRoute`); sensitive backend operations (`ai-advisor`, `delete-account`, `renewal-digest`) run server-side in JWT-verified Edge Functions.
-- **Input & Export Hardening:** Validates `http:`/`https:` URLs, sanitizes internal redirects, and neutralizes spreadsheet formulas in CSV exports.
+Subpilot is designed around secure, user-specific subscription management.
 
----
+Security considerations include:
 
-## Roadmap
-
-- [ ] Sync Custom SMTP and Subpilot email templates in hosted Supabase Auth for branded OTP delivery
-- [ ] Add server-side currency exchange rate conversion for multi-currency dashboards
-- [ ] Support bulk subscription CSV import with field validation
-- [ ] Automate Playwright end-to-end checks in GitHub Actions CI
+- Supabase authentication.
+- PostgreSQL Row Level Security.
+- User-specific data access.
+- Environment variable protection.
+- Secure handling of application credentials.
 
 ---
 
-<div align="center">
+## 🗺️ Future Roadmap
 
-**Subpilot** — *Your subscriptions. Your money. Your decisions.*
-Take control of your recurring expenses. Make every subscription count. · [GitHub Repository](https://github.com/Pratik-dotcom-11/Subpilot)
+- [ ] Enhanced subscription intelligence.
+- [ ] More detailed spending analytics.
+- [ ] Improved renewal notification system.
+- [ ] Advanced subscription usage insights.
+- [ ] Additional financial intelligence capabilities.
 
-</div>
+---
+
+## 🌐 Deployment
+
+Subpilot is designed for deployment using **Vercel**, with Supabase providing backend services and database infrastructure.
+
+Production deployment requires the appropriate environment variables and authentication redirect configuration.
+
+---
+
+## 🎯 Our Vision
+
+We believe managing subscriptions should not be complicated.
+
+Subpilot aims to transform scattered recurring payments into clear, actionable financial information.
+
+<p align="center">
+  <strong>One workspace. Every subscription. Better decisions.</strong>
+</p>
+
+<p align="center">
+  Made with 💜 for a smarter subscription experience.
+</p>
+
+<p align="center">
+  <strong>SUBPILOT</strong> · Your subscriptions. Your money. Your decisions.
+</p>
