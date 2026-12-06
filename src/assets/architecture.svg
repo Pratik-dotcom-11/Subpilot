@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 650" width="760" height="650" fill="none">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="760" y2="650" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B0B10" />
+      <stop offset="55%" stop-color="#111119" />
+      <stop offset="100%" stop-color="#0D0D14" />
+    </linearGradient>
+    <linearGradient id="violet-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8B5CF6" />
+      <stop offset="100%" stop-color="#6D28D9" />
+    </linearGradient>
+    <linearGradient id="emerald-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22C55E" />
+      <stop offset="100%" stop-color="#15803D" />
+    </linearGradient>
+    <linearGradient id="orange-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#C2410C" />
+    </linearGradient>
+    <radialGradient id="top-glow" cx="50%" cy="10%" r="55%">
+      <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#7C3AED" stop-opacity="0" />
+    </radialGradient>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A78BFA" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ADE80" />
+    </marker>
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FB923C" />
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8" />
+    </marker>
+  </defs>
+
+  <!-- Outer Dark Studio Frame -->
+  <rect width="760" height="650" rx="24" fill="url(#bg-grad)" />
+  <rect width="760" height="650" rx="24" fill="url(#top-glow)" />
+  <rect x="0.75" y="0.75" width="758.5" height="648.5" rx="23.25" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1.5" />
+
+  <!-- TIER 1: BROWSER SPA (VERCEL) -->
+  <g transform="translate(130, 28)">
+    <rect width="500" height="86" rx="16" fill="#161622" stroke="#8B5CF6" stroke-opacity="0.55" stroke-width="1.5" />
+    <rect x="16" y="16" width="110" height="22" rx="11" fill="url(#violet-grad)" />
+    <text x="71" y="31" text-anchor="middle" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700">VERCEL CLIENT</text>
+    <text x="140" y="32" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="17" font-weight="700">Subpilot Browser SPA</text>
+    <text x="16" y="62" fill="#A1A1B5" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13">React 19  •  TypeScript  •  Vite 8  •  Tailwind 4  •  Framer Motion  •  Recharts</text>
+  </g>
+
+  <!-- Connectors Tier 1 -> Tier 2 -->
+  <path d="M 250 114 L 250 140 L 185 140 L 185 170" stroke="#4ADE80" stroke-width="2" marker-end="url(#arrow-emerald)" />
+  <rect x="92" y="128" width="188" height="22" rx="11" fill="#0B0B10" stroke="#22C55E" stroke-opacity="0.45" />
+  <text x="186" y="143" text-anchor="middle" fill="#4ADE80" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">Supabase Auth JWT + RLS</text>
+
+  <path d="M 510 114 L 510 140 L 555 140 L 555 170" stroke="#A78BFA" stroke-width="2" marker-end="url(#arrow-violet)" />
+  <rect x="466" y="128" width="176" height="22" rx="11" fill="#0B0B10" stroke="#8B5CF6" stroke-opacity="0.45" />
+  <text x="554" y="143" text-anchor="middle" fill="#C4B5FD" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="600">Authenticated Bearer JWT</text>
+
+  <!-- TIER 2 LEFT: SUPABASE DATABASE & STORAGE -->
+  <g transform="translate(30, 178)">
+    <rect width="310" height="252" rx="18" fill="#14141E" stroke="#22C55E" stroke-opacity="0.45" stroke-width="1.5" />
+    <rect x="18" y="18" width="128" height="22" rx="11" fill="#22C55E" fill-opacity="0.16" stroke="#22C55E" stroke-opacity="0.4" />
+    <text x="82" y="33" text-anchor="middle" fill="#4ADE80" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700">SUPABASE DATA LAYER</text>
+    <text x="18" y="64" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">PostgreSQL 17 + Storage</text>
+
+    <rect x="18" y="80" width="274" height="46" rx="10" fill="#1B1B28" stroke="#FFFFFF" stroke-opacity="0.08" />
+    <text x="30" y="99" fill="#F4F4F8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">23 Public Tables (Strict RLS)</text>
+    <text x="30" y="117" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">subscriptions, detections, payments, logs</text>
+
+    <rect x="18" y="136" width="274" height="46" rx="10" fill="#1B1B28" stroke="#FFFFFF" stroke-opacity="0.08" />
+    <text x="30" y="155" fill="#F4F4F8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">private.connected_email_secrets</text>
+    <text x="30" y="173" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">AES-256-GCM OAuth tokens (Server-only)</text>
+
+    <rect x="18" y="192" width="274" height="44" rx="10" fill="#1B1B28" stroke="#FFFFFF" stroke-opacity="0.08" />
+    <text x="30" y="211" fill="#F4F4F8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="13" font-weight="600">subscription-receipts Bucket</text>
+    <text x="30" y="227" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">Private PDF / PNG / JPEG via signed URLs</text>
+  </g>
+
+  <!-- TIER 2 RIGHT: SUPABASE EDGE FUNCTIONS -->
+  <g transform="translate(380, 178)">
+    <rect width="350" height="252" rx="18" fill="#14141E" stroke="#8B5CF6" stroke-opacity="0.5" stroke-width="1.5" />
+    <rect x="18" y="18" width="166" height="22" rx="11" fill="#8B5CF6" fill-opacity="0.18" stroke="#8B5CF6" stroke-opacity="0.45" />
+    <text x="101" y="33" text-anchor="middle" fill="#C4B5FD" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700">DENO EDGE FUNCTIONS</text>
+    <text x="18" y="64" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">Privileged Server Workers</text>
+
+    <rect x="18" y="80" width="152" height="46" rx="10" fill="#1B1B28" stroke="#EA4335" stroke-opacity="0.35" />
+    <text x="28" y="99" fill="#FFFFFF" font-family="ui-monospace, monospace" font-size="12" font-weight="700">gmail-oauth</text>
+    <text x="28" y="116" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">HMAC state &amp; AES</text>
+
+    <rect x="180" y="80" width="152" height="46" rx="10" fill="#1B1B28" stroke="#EA4335" stroke-opacity="0.35" />
+    <text x="190" y="99" fill="#FFFFFF" font-family="ui-monospace, monospace" font-size="12" font-weight="700">gmail-sync</text>
+    <text x="190" y="116" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">9-category parser</text>
+
+    <rect x="18" y="136" width="152" height="46" rx="10" fill="#1B1B28" stroke="#F97316" stroke-opacity="0.35" />
+    <text x="28" y="155" fill="#FFFFFF" font-family="ui-monospace, monospace" font-size="12" font-weight="700">payment-checkout</text>
+    <text x="28" y="172" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">Idempotent orders</text>
+
+    <rect x="180" y="136" width="152" height="46" rx="10" fill="#1B1B28" stroke="#F97316" stroke-opacity="0.35" />
+    <text x="190" y="155" fill="#FFFFFF" font-family="ui-monospace, monospace" font-size="12" font-weight="700">payment-webhook</text>
+    <text x="190" y="172" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">HMAC + dedup</text>
+
+    <rect x="18" y="192" width="314" height="44" rx="10" fill="#1B1B28" stroke="#38BDF8" stroke-opacity="0.35" />
+    <text x="28" y="211" fill="#FFFFFF" font-family="ui-monospace, monospace" font-size="12" font-weight="700">ai-advisor</text>
+    <text x="122" y="211" fill="#9A9AA8" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Zero-PII Metrics + Rate Limit</text>
+    <text x="28" y="227" fill="#7DD3FC" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">Grounded in authenticated ledger totals only</text>
+  </g>
+
+  <!-- Connector Between Edge Functions & Supabase DB -->
+  <path d="M 380 304 L 348 304" stroke="#4ADE80" stroke-width="2" marker-end="url(#arrow-emerald)" />
+
+  <!-- Connectors Tier 2 -> Tier 3 -->
+  <path d="M 465 430 L 465 466 L 145 466 L 145 498" stroke="#EA4335" stroke-width="2" marker-end="url(#arrow-orange)" />
+  <path d="M 555 430 L 555 478 L 380 478 L 380 498" stroke="#FB923C" stroke-width="2" marker-end="url(#arrow-orange)" />
+  <path d="M 635 430 L 635 498" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrow-cyan)" />
+
+  <!-- TIER 3: EXTERNAL PROVIDERS -->
+  <!-- Gmail API -->
+  <g transform="translate(30, 506)">
+    <rect width="222" height="114" rx="16" fill="#161622" stroke="#EA4335" stroke-opacity="0.5" stroke-width="1.5" />
+    <rect x="16" y="14" width="96" height="20" rx="10" fill="#EA4335" fill-opacity="0.18" />
+    <text x="64" y="28" text-anchor="middle" fill="#FCA5A5" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="10" font-weight="700">GMAIL DISCOVERY</text>
+    <text x="16" y="56" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Google OAuth + API</text>
+    <text x="16" y="77" fill="#A1A1B5" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">gmail.readonly scope only</text>
+    <text x="16" y="96" fill="#86EFAC" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">User confirms before import</text>
+  </g>
+
+  <!-- Razorpay Sandbox -->
+  <g transform="translate(269, 506)">
+    <rect width="222" height="114" rx="16" fill="#161622" stroke="#F97316" stroke-opacity="0.5" stroke-width="1.5" />
+    <rect x="16" y="14" width="102" height="20" rx="10" fill="#F97316" fill-opacity="0.18" />
+    <text x="67" y="28" text-anchor="middle" fill="#FDBA74" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="10" font-weight="700">PAYMENT GATEWAY</text>
+    <text x="16" y="56" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Razorpay Sandbox</text>
+    <text x="16" y="77" fill="#A1A1B5" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">HMAC-SHA256 Checkout</text>
+    <text x="16" y="96" fill="#FDBA74" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">External portals stay labeled</text>
+  </g>
+
+  <!-- Gemini / OpenAI -->
+  <g transform="translate(508, 506)">
+    <rect width="222" height="114" rx="16" fill="#161622" stroke="#38BDF8" stroke-opacity="0.5" stroke-width="1.5" />
+    <rect x="16" y="14" width="90" height="20" rx="10" fill="#38BDF8" fill-opacity="0.18" />
+    <text x="61" y="28" text-anchor="middle" fill="#7DD3FC" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="10" font-weight="700">AI ENGINE</text>
+    <text x="16" y="56" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="15" font-weight="700">Gemini / OpenAI</text>
+    <text x="16" y="77" fill="#A1A1B5" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="12">Strict JSON verified totals</text>
+    <text x="16" y="96" fill="#7DD3FC" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="11">No PII or client API keys</text>
+  </g>
+</svg>

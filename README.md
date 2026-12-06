@@ -67,31 +67,7 @@ Recurring expenses quietly compound across streaming platforms, SaaS tools, clou
 
 Subpilot enforces a clean separation between browser UI state, PostgreSQL RLS data isolation, and privileged Edge Functions:
 
-```mermaid
-flowchart LR
-    U["Browser SPA<br/>React 19 · Vite 8 · Tailwind 4"] -->|Supabase Auth JWT + RLS| DB[("Supabase PostgreSQL<br/>23 Tables + Private Bucket")]
-
-    subgraph EF_GROUP["Server-Side Edge Functions (Deno)"]
-        GO["gmail-oauth<br/>HMAC State · AES-256-GCM"]
-        GS["gmail-sync<br/>Token Refresh · Email Parser"]
-        PC["payment-checkout<br/>Idempotent Orders · HMAC Verify"]
-        PW["payment-webhook<br/>Signature Check · Dedup"]
-        AI["ai-advisor<br/>Zero-PII Verified Metrics"]
-    end
-
-    U -->|JWT Bearer| GO
-    U -->|JWT Bearer| GS
-    U -->|JWT Bearer| PC
-    U -->|JWT Bearer| AI
-
-    GO -->|gmail.readonly| GMAIL["Google OAuth & Gmail API"]
-    GS -->|gmail.readonly| GMAIL
-    PC -->|HMAC-SHA256| RZP["Razorpay Sandbox API"]
-    RZP -->|Webhook| PW
-    PW -->|Service Role| DB
-    AI -->|Verified JSON| LLM["Gemini 2.5 Flash / OpenAI"]
-    GO -->|Encrypted Tokens| PRIV[("private.connected_email_secrets")]
-```
+![Subpilot System Architecture Diagram](./src/assets/architecture.svg)
 
 ---
 
