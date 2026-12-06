@@ -1,190 +1,261 @@
-# 🟣 Subpilot
+ <div align="center">
+
+# 🟣 SUBPILOT
 
 ### Your subscriptions. Your money. Your decisions.
 
-<div align="center">
+**Turn Subscription Chaos Into Financial Clarity.**
 
-**Turn subscription chaos into financial clarity.**
-
-A smarter way to manage recurring payments, track renewals, understand spending patterns, and make better subscription decisions — all from one workspace.
-
-[🌐 **Explore Live Application**](https://subpilot-navy.vercel.app/)
+A smarter way to manage recurring payments, track renewals, understand spending patterns, and make better subscription decisions — all from one intelligent workspace.
 
 <br/>
 
-![Status](https://img.shields.io/badge/Status-Active-16C172?style=for-the-badge)
-![Platform](https://img.shields.io/badge/Platform-Web-7C3AED?style=for-the-badge)
-![Backend](https://img.shields.io/badge/Backend-Supabase-3ECF8E?style=for-the-badge)
-![Deployment](https://img.shields.io/badge/Deployment-Vercel-FFFFFF?style=for-the-badge)
+[![Explore Subpilot](https://img.shields.io/badge/EXPLORE_SUBPILOT-7C3AED?style=for-the-badge&logo=vercel&logoColor=white)](https://subpilot-navy.vercel.app/)
+
+<br/>
+
+![Status](https://img.shields.io/badge/STATUS-ACTIVE-16C172?style=for-the-badge)
+![Platform](https://img.shields.io/badge/PLATFORM-WEB-7C3AED?style=for-the-badge)
+![Backend](https://img.shields.io/badge/BACKEND-SUPABASE-3ECF8E?style=for-the-badge)
+
+![Database](https://img.shields.io/badge/DATABASE-POSTGRESQL-336791?style=flat-square)
+![Deployment](https://img.shields.io/badge/DEPLOYMENT-VERCEL-000000?style=flat-square)
+
+---
+
+### 💜 ONE WORKSPACE. EVERY SUBSCRIPTION. BETTER DECISIONS.
+
+</div>
+
+## 🧩 THE PROBLEM
+
+<div align="center">
+
+### Too many subscriptions.
+### Too many renewal dates.
+### Too much money slipping through the cracks.
+
+</div>
+
+Managing multiple digital subscriptions has become increasingly difficult. From entertainment and productivity to cloud storage and design tools, people often lose track of their recurring expenses.
+
+<div align="center">
+
+| Challenges |
+|:---:|
+| 💸 Unnoticed recurring expenses |
+| 📅 Forgotten renewal dates |
+| 🔄 Unexpected free-trial charges |
+| 📊 No clear spending overview |
+| ⚠️ Paying for services with little value |
+
+</div>
+
+<div align="center">
+
+**The problem isn't subscribing. It's losing control of what you're subscribed to.**
 
 </div>
 
 ---
 
-## 💡 The Problem
+## 🚀 THE SOLUTION — SUBPILOT
 
-Digital subscriptions have become part of everyday life. From entertainment and productivity to cloud storage and design tools, people subscribe to multiple services without having a centralized way to manage them.
+<div align="center">
 
-As a result:
+### Your Personal Subscription Intelligence Workspace.
 
-- 💸 Recurring payments go unnoticed.
-- 📅 Renewal dates are easily forgotten.
-- 🔄 Free trials turn into unexpected expenses.
-- 📊 Monthly subscription spending becomes difficult to track.
-- ⚠️ Users continue paying for services they rarely use.
+</div>
 
-**The problem isn't subscribing. It's losing control of what you're subscribed to.**
+Subpilot brings subscription management, renewal tracking, spending analytics and subscription intelligence together in one centralized platform.
 
-## 🚀 The Solution — Subpilot
+Instead of switching between different services and payment records, users can organize their recurring expenses and make more informed decisions from one workspace.
 
-Subpilot is a centralized subscription management and intelligence platform designed to give users complete visibility into their recurring expenses.
+<div align="center">
 
-Instead of managing subscriptions across different services and payment records, Subpilot brings everything together in one organized workspace.
+**TRACK IT. UNDERSTAND IT. OPTIMIZE IT.**
 
-Track what you pay, understand when you pay, evaluate what you use, and make smarter financial decisions.
+</div>
 
 ---
 
-## ✨ Key Features
+## ✨ KEY FEATURES
 
-**📦 Subscription Management**
+<div align="center">
+
+### 📦 SUBSCRIPTION MANAGEMENT
 
 Organize and manage recurring subscriptions in one centralized workspace.
 
-**📅 Renewal Calendar**
+![Management](https://img.shields.io/badge/ORGANIZE-7C3AED?style=flat-square)
 
-Keep track of upcoming subscription renewals and important billing dates.
+---
 
-**📊 Spending Insights**
+### 📅 RENEWAL CALENDAR
+
+Stay informed about upcoming renewal dates and recurring billing schedules.
+
+![Calendar](https://img.shields.io/badge/STAY_AHEAD-FF641C?style=flat-square)
+
+---
+
+### 📊 SPENDING INSIGHTS
 
 Understand monthly expenses and subscription spending patterns.
 
-**🧠 Subscription Intelligence**
+![Insights](https://img.shields.io/badge/GAIN_CLARITY-2563EB?style=flat-square)
 
-Evaluate subscription value and identify services worth reviewing.
+---
 
-**💰 Savings Simulator**
+### 🧠 SUBSCRIPTION VALUE ENGINE
+
+Evaluate subscription usefulness and identify services that may deserve another look.
+
+![Intelligence](https://img.shields.io/badge/THINK_SMARTER-8B5CF6?style=flat-square)
+
+---
+
+### 💰 SAVINGS SIMULATOR
 
 Explore potential savings by reviewing recurring expenses.
 
-**🤖 AI Advisor**
-
-Get intelligent subscription-related insights and recommendations.
-
-**🔐 Personal Workspace**
-
-Access your subscription information through an authenticated personal workspace.
+![Savings](https://img.shields.io/badge/SAVE_MORE-16C172?style=flat-square)
 
 ---
 
-## ⚡ How Subpilot Works
+### 🤖 AI ADVISOR
 
-A simple journey from subscription chaos to financial clarity.
+Get intelligent subscription-related insights and recommendations based on available subscription information.
 
-1. 👤 **Sign In** — Access your personal Subpilot account.
-2. 🏠 **Open Your Workspace** — View your subscription dashboard.
-3. 📦 **Add Subscriptions** — Organize your recurring services.
-4. 📅 **Monitor Renewals** — Keep track of upcoming billing dates.
-5. 📊 **Analyze Spending** — Understand your recurring expenses.
-6. 🧠 **Evaluate Subscription Value** — Identify subscriptions worth reviewing.
-7. 💰 **Make Better Decisions** — Take control of your recurring expenses.
+![AI](https://img.shields.io/badge/AI_POWERED-7C3AED?style=flat-square)
 
 ---
 
-## 🏗️ Under The Hood
+### 🔐 PERSONAL WORKSPACE
 
-Subpilot follows a frontend-to-backend architecture powered by Supabase.
+Access subscription information through an authenticated personal workspace.
 
-### Application Architecture
+![Security](https://img.shields.io/badge/PRIVATE_WORKSPACE-16C172?style=flat-square)
+
+</div>
+
+---
+
+## ⚡ HOW IT WORKS
+
+<div align="center">
+
+### FROM SUBSCRIPTION CHAOS TO FINANCIAL CLARITY.
+
+</div>
+
+```text
+          👤 SIGN IN
+              |
+              ▼
+      🏠 PERSONAL WORKSPACE
+              |
+              ▼
+      📦 ADD SUBSCRIPTIONS
+              |
+              ▼
+       📅 MONITOR RENEWALS
+              |
+              ▼
+       📊 ANALYZE SPENDING
+              |
+              ▼
+   🧠 EVALUATE SUBSCRIPTION VALUE
+              |
+              ▼
+     💰 MAKE BETTER DECISIONS
+```
+
+---
+
+## 🏗️ UNDER THE HOOD
+
+<div align="center">
+
+### POWERED BY A MODERN WEB ARCHITECTURE
+
+Subpilot connects a modern frontend with Supabase authentication and PostgreSQL database infrastructure.
+
+</div>
 
 ```text
               👤 USER
                  |
                  ▼
-         🟣 SUBPILOT FRONTEND
+        🟣 SUBPILOT FRONTEND
                  |
-          ┌──────┴──────┐
-          ▼             ▼
-     🔐 AUTH          ⚡ API
-          |             |
-          |             ▼
-          |       🐘 POSTGRESQL
-          |             |
-          |      ┌──────┼──────┐
-          |      ▼      ▼      ▼
-          |   Users   Subs   Preferences
-          |
-          ▼
+         ┌───────┴────────┐
+         ▼                ▼
+     🔐 AUTH           ⚡ API
+         |                |
+         |                ▼
+         |          🐘 POSTGRESQL
+         |                |
+         |        ┌───────┼────────┐
+         |        ▼       ▼        ▼
+         |      USERS  SUBS   PREFERENCES
+         |
+         ▼
      USER SESSION
 
-       ▲
-       |
-   ▲ VERCEL
-   Application Hosting
+          ▲
+          |
+      ▲ VERCEL
+  APPLICATION HOSTING
 ```
-
-### Core Technologies
-
-- **React + TypeScript:** Frontend application.
-- **Supabase Auth:** User authentication.
-- **Supabase Client:** Backend communication.
-- **PostgreSQL:** Database infrastructure.
-- **Vercel:** Application deployment.
-
-### User Workflow
-
-```text
-Sign In
-   |
-   ▼
-Personal Workspace
-   |
-   ▼
-Add Subscriptions
-   |
-   ▼
-Track Renewals
-   |
-   ▼
-Analyze Spending
-   |
-   ▼
-Evaluate Subscription Value
-   |
-   ▼
-Make Smarter Decisions
-```
-
----
-
-## 💻 Technology Stack
 
 <div align="center">
 
-<img src="https://skillicons.dev/icons?i=react,ts,tailwind,supabase,postgres,vercel,git,github&perline=4" />
-
-<br/>
-
-![React](https://img.shields.io/badge/React-61DAFB?style=flat-square&logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Tailwind](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
+**FRONTEND → BACKEND → DATABASE → DEPLOYMENT**
 
 </div>
 
 ---
 
-## 📂 Project Structure
+## 💻 TECHNOLOGY STACK
+
+<div align="center">
+
+### BUILT WITH MODERN TECHNOLOGIES
+
+<br/>
+
+[![React](https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://vercel.com/)
+
+[![Git](https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white)](https://git-scm.com/)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/)
+
+</div>
+
+---
+
+## 📂 PROJECT STRUCTURE
+
+<div align="center">
+
+### CLEAN. MODULAR. ORGANIZED.
+
+</div>
 
 ```text
 Subpilot/
 │
-├── public/
+├── 📁 public/
 │   └── assets/
 │
-├── src/
+├── 📁 src/
 │   ├── components/
 │   ├── pages/
 │   ├── hooks/
@@ -193,46 +264,45 @@ Subpilot/
 │   ├── types/
 │   └── styles/
 │
-├── supabase/
+├── 📁 supabase/
 │   └── migrations/
 │
-├── .env.example
-├── package.json
-└── README.md
+├── 📄 .env.example
+├── 📄 package.json
+└── 📄 README.md
 ```
 
-| Directory | Purpose |
-|:--|:--|
-| `components/` | Reusable UI components |
-| `pages/` | Application pages |
-| `hooks/` | Custom React hooks |
-| `services/` | Application services |
-| `lib/` | Supabase and utilities |
-| `types/` | TypeScript definitions |
-| `supabase/` | Database migrations |
+| Module | Responsibility |
+|:---:|:---|
+| Components | Reusable UI |
+| Pages | Application screens |
+| Hooks | Custom React hooks |
+| Services | Application logic |
+| Lib | Supabase integration |
+| Types | TypeScript definitions |
+| Supabase | Database migrations |
 
-*The structure above is illustrative. Update it to match the actual repository.*
+*Illustrative structure. Refer to the actual repository for the current implementation.*
 
 ---
 
-## ⚙️ Getting Started
+## ⚙️ GETTING STARTED
 
-### 1. Clone the Repository
+<div align="center">
 
-```bash
-git clone YOUR_REPOSITORY_URL
-cd Subpilot
-```
+### RUN SUBPILOT LOCALLY
 
-### 2. Install Dependencies
+</div>
+
+**01 — Install dependencies**
 
 ```bash
 npm install
 ```
 
-### 3. Configure Environment Variables
+**02 — Configure environment variables**
 
-Create a `.env.local` file in the project root.
+Create `.env.local` in the project root.
 
 ```env
 VITE_SUPABASE_URL=your_supabase_project_url
@@ -241,27 +311,35 @@ VITE_SUPABASE_ANON_KEY=your_supabase_public_key
 
 Use the exact variable names expected by your Supabase client.
 
-### 4. Configure Supabase
+**03 — Configure Supabase**
 
 - Connect your Supabase project.
-- Apply the required database migrations.
+- Apply database migrations.
 - Configure authentication providers.
 - Set up Row Level Security policies.
 - Configure authentication redirect URLs.
 
-### 5. Run Locally
+**04 — Start the application**
 
 ```bash
 npm run dev
 ```
 
-Open the local development URL displayed in your terminal.
+<div align="center">
+
+![Ready](https://img.shields.io/badge/READY-TO_BUILD-16C172?style=for-the-badge)
+
+</div>
 
 ---
 
-## 🔐 Security & Privacy
+## 🔐 SECURITY & PRIVACY
 
-Subpilot is designed around secure, user-specific subscription management.
+<div align="center">
+
+### YOUR DATA. YOUR WORKSPACE. YOUR CONTROL.
+
+</div>
 
 - 🔑 Supabase authentication.
 - 🛡️ PostgreSQL Row Level Security.
@@ -271,46 +349,56 @@ Subpilot is designed around secure, user-specific subscription management.
 
 ---
 
-## 🗺️ Future Roadmap
-
-- [ ] Enhanced subscription intelligence.
-- [ ] More detailed spending analytics.
-- [ ] Improved renewal notification system.
-- [ ] Advanced subscription usage insights.
-- [ ] Additional financial intelligence capabilities.
-
----
-
-## 🌐 Live Deployment
-
-Experience Subpilot in action.
+## 🗺️ FUTURE ROADMAP
 
 <div align="center">
 
-### 🟣 SUBPILOT IS LIVE
-
-**Your subscriptions. Your money. Your decisions.**
-
-[![Open Subpilot](https://img.shields.io/badge/OPEN_SUBPILOT-Visit_Live_Application-7C3AED?style=for-the-badge&logo=vercel&logoColor=white)](https://subpilot-navy.vercel.app/)
+### THE JOURNEY DOESN'T STOP HERE.
 
 </div>
 
+- [ ] Enhanced subscription intelligence.
+- [ ] More detailed spending analytics.
+- [ ] Improved renewal notification experience.
+- [ ] Advanced subscription usage insights.
+- [ ] More personalized financial recommendations.
+
 ---
 
-## 🎯 Our Vision
-
-We believe managing subscriptions should not be complicated.
-
-Subpilot aims to transform scattered recurring payments into clear, actionable financial information.
+## 🌐 EXPERIENCE SUBPILOT
 
 <div align="center">
 
-### One workspace. Every subscription. Better decisions.
+# 🟣 READY TO TAKE CONTROL?
 
-**Made with 💜 for a smarter subscription experience.**
+Explore the live application and experience a smarter way to manage subscriptions.
 
-# 🟣 SUBPILOT
+<br/>
 
-*Your subscriptions. Your money. Your decisions.*
+[![LAUNCH SUBPILOT](https://img.shields.io/badge/🚀_LAUNCH_SUBPILOT-7C3AED?style=for-the-badge&logo=vercel&logoColor=white)](https://subpilot-navy.vercel.app/)
+
+### [VISIT SUBPILOT →](https://subpilot-navy.vercel.app/)
+
+<br/>
+
+![Live](https://img.shields.io/badge/STATUS-LIVE-16C172?style=for-the-badge)
+
+---
+
+### 💜 ONE WORKSPACE.
+### ⚡ EVERY SUBSCRIPTION.
+### 🟢 BETTER DECISIONS.
+
+<br/>
+
+<img src="https://img.shields.io/badge/MADE_WITH-LOVE_AND_PURPOSE-7C3AED?style=for-the-badge" />
+
+<br/><br/>
+
+# SUBPILOT
+
+**Your subscriptions. Your money. Your decisions.**
+
+*Turning recurring payments into financial clarity.*
 
 </div>
