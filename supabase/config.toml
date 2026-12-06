@@ -16,9 +16,30 @@ port = 54323
 
 [auth]
 enabled = true
-site_url = "http://localhost:5173"
-additional_redirect_urls = ["https://localhost:5173"]
+site_url = "https://subpilot-navy.vercel.app"
+additional_redirect_urls = [
+  "http://localhost:5173/**",
+  "https://subpilot-navy.vercel.app/**",
+  "https://subpilot-inky.vercel.app/**",
+  "https://*-pratik-3a33.vercel.app/**"
+]
 enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Subpilot — Confirm your Gmail address"
+content_path = "./supabase/templates/confirm-signup.html"
+
+[auth.email.template.magic_link]
+subject = "Subpilot — Your sign-in code & link"
+content_path = "./supabase/templates/magic-link.html"
+
+[auth.email.template.recovery]
+subject = "Subpilot — Reset your password"
+content_path = "./supabase/templates/reset-password.html"
 
 [functions.renewal-digest]
 verify_jwt = true

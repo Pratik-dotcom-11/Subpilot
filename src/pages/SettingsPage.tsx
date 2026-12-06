@@ -22,7 +22,6 @@ import { DropdownSelect, FormField, Modal } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import type { ThemeMode } from '@/contexts'
 import {
   buildNotificationsExportCsv,
@@ -837,20 +836,20 @@ export function SettingsPage() {
                 <div className="space-y-2.5 rounded-xl border border-border bg-background/60 p-3.5">
                   <p className="font-heading text-xs font-bold text-foreground">Change Password</p>
                   <div className="grid gap-2.5 sm:grid-cols-2">
-                    <Input
+                    <FormField
+                      label="New password"
                       type="password"
                       placeholder="New password (min 8 chars)"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      aria-label="New password"
                       className="h-8 text-xs"
                     />
-                    <Input
+                    <FormField
+                      label="Confirm new password"
                       type="password"
                       placeholder="Confirm new password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      aria-label="Confirm new password"
                       className="h-8 text-xs"
                     />
                   </div>

@@ -296,10 +296,10 @@ export function AuthPage() {
   const headerDesc: Record<AuthMode, string> = {
     signin: 'Sign in using your Gmail address and password.',
     signup: 'Any user can sign up with their own Gmail address in seconds.',
-    'gmail-otp': 'Sign up or sign in instantly with a one-time code sent to your Gmail.',
+    'gmail-otp': 'Sign up or sign in with a verification link or code sent to your Gmail.',
     'forgot-password': 'Enter your Gmail address and we will send a recovery link.',
     'update-password': 'Choose a strong password of at least 8 characters.',
-    'verify-email': 'Enter the code or click the link sent to your Gmail inbox.',
+    'verify-email': 'Click the link or enter the verification code sent to your Gmail inbox.',
   }
 
   return (
@@ -430,23 +430,45 @@ export function AuthPage() {
                     Check your Gmail inbox
                   </p>
                   <p className="font-ui text-xs text-muted-foreground">
-                    We sent a confirmation link and code to{' '}
-                    <span className="font-semibold text-foreground">{email}</span>. Click the link
-                    or enter the code below to activate your account.
+                    Open the email sent to{' '}
+                    <span className="font-semibold text-foreground">{email}</span> and click{' '}
+                    <strong className="text-foreground">Confirm email address</strong>—or enter the
+                    6-digit code below if included in your email.
                   </p>
                 </div>
 
+                {password.length >= 8 && (
+                  <Button
+                    type="button"
+                    className="w-full"
+                    isLoading={isLoading}
+                    onClick={async () => {
+                      clearError()
+                      const ok = await signIn({ email, password })
+                      if (ok) {
+                        notify({
+                          title: 'Gmail confirmed',
+                          description: 'Signed in to your Subpilot workspace.',
+                          variant: 'success',
+                        })
+                      }
+                    }}
+                  >
+                    I clicked the link in Gmail — Sign in
+                  </Button>
+                )}
+
                 <form onSubmit={(event) => void handleVerifySignupCode(event)} className="space-y-3 text-left">
                   <FormField
-                    label="Verification Code"
+                    label="Verification Code (if shown in email)"
                     inputMode="numeric"
                     placeholder="Enter 6-digit code from Gmail"
                     value={otpCode}
                     onChange={(event) => setOtpCode(event.target.value)}
                     error={validationError ?? undefined}
                   />
-                  <Button type="submit" className="w-full" isLoading={isLoading}>
-                    Verify Gmail &amp; Continue
+                  <Button type="submit" variant={password.length >= 8 ? 'secondary' : 'default'} className="w-full" isLoading={isLoading}>
+                    Verify Code &amp; Continue
                   </Button>
                 </form>
 
