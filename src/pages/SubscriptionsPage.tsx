@@ -16,7 +16,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   CardSkeleton,
   DataTable,
@@ -37,6 +37,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { getEvidenceStatusBadge } from '@/features/import/providerAdapters'
 import {
   SubscriptionDetailModal,
   SubscriptionFormModal,
@@ -48,6 +49,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
+  ROUTES,
   STATUS_SOURCE_LABELS,
   SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
@@ -146,7 +148,7 @@ export function SubscriptionsPage() {
   const { notify } = useNotifications()
 
   const [preferredCurrency, setPreferredCurrency] = useState<string>(DEFAULT_CURRENCY)
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list')
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('grid')
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '')
   const [statusFilter, setStatusFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -385,9 +387,8 @@ export function SubscriptionsPage() {
       header: 'Service',
       sortAccessor: (row) => row.name,
       cell: (row) => (
-        <button
-          type="button"
-          onClick={() => setDetailSub(row)}
+        <Link
+          to={ROUTES.subscriptionDetail(row.id)}
           className="flex items-center gap-2.5 text-left hover:underline"
         >
           <ServiceAvatar
@@ -400,10 +401,11 @@ export function SubscriptionsPage() {
           <div>
             <p className="font-heading font-semibold text-foreground">{row.name}</p>
             <p className="font-ui text-xs text-muted-foreground">
-              {row.vendor ?? getCategoryLabel(row.category)}
+              {row.planName ?? row.vendor ?? getCategoryLabel(row.category)} ·{' '}
+              {STATUS_SOURCE_LABELS[row.statusSource ?? 'manually_entered']}
             </p>
           </div>
-        </button>
+        </Link>
       ),
     },
     {
@@ -493,11 +495,11 @@ export function SubscriptionsPage() {
 
   return (
     <AppLayout
-      title="Subscriptions"
+      title="My Applications"
       subtitle={
         isLocalMode
-          ? 'Manage every recurring payment from one place · Local workspace'
-          : 'Manage every recurring payment from one place.'
+          ? 'Manage all imported applications, plans, and verification sources · Local workspace'
+          : 'Manage all imported applications, plans, renewals, and verification sources.'
       }
       backgroundVariant="subscriptions"
     >
@@ -505,9 +507,9 @@ export function SubscriptionsPage() {
         {/* Header + Primary Actions */}
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <h2 className="type-h3 text-foreground">Subscriptions</h2>
+            <h2 className="type-h3 text-foreground">My Applications</h2>
             <p className="font-ui mt-0.5 text-sm text-muted-foreground">
-              Manage every recurring payment from one place.
+              Inspect imported services, current plans, renewal dates, and evidence sources.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -561,6 +563,10 @@ export function SubscriptionsPage() {
               </Button>
             )}
 
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.import}>Discover Applications</Link>
+            </Button>
+
             <Button
               onClick={() => {
                 setEditingSub(null)
@@ -568,7 +574,7 @@ export function SubscriptionsPage() {
               }}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add Subscription
+              Add Custom App
             </Button>
           </div>
         </div>
@@ -695,6 +701,9 @@ export function SubscriptionsPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {paginatedRows.map((sub) => {
               const monthlyCents = normalizeToMonthlyCents(sub.amountCents, sub.billingCycle)
+              const evBadge = getEvidenceStatusBadge(sub.evidenceStatus)
+              const verificationLabel =
+                STATUS_SOURCE_LABELS[sub.statusSource ?? 'manually_entered']
               return (
                 <Card
                   key={sub.id}
@@ -702,15 +711,15 @@ export function SubscriptionsPage() {
                 >
                   <CardContent className="space-y-4 pt-5">
                     <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setDetailSub(sub)}
+                      <Link
+                        to={ROUTES.subscriptionDetail(sub.id)}
                         className="flex min-w-0 items-center gap-3 text-left"
                       >
                         <ServiceAvatar
                           name={sub.name}
                           category={sub.category}
                           websiteUrl={sub.websiteUrl}
+                          logoUrl={sub.logoUrl}
                           size="md"
                         />
                         <div className="min-w-0">
@@ -718,10 +727,12 @@ export function SubscriptionsPage() {
                             {sub.name}
                           </p>
                           <p className="font-ui truncate text-xs text-muted-foreground">
-                            {sub.vendor ?? getCategoryLabel(sub.category)}
+                            {sub.planName
+                              ? `Plan: ${sub.planName}`
+                              : `${BILLING_CYCLE_LABELS[sub.billingCycle]} · ${getCategoryLabel(sub.category)}`}
                           </p>
                         </div>
-                      </button>
+                      </Link>
                       {renderActionsMenu(sub)}
                     </div>
 
@@ -742,12 +753,6 @@ export function SubscriptionsPage() {
                       </Badge>
                     </div>
 
-                    {sub.statusSource && (
-                      <p className="text-[11px] text-muted-foreground">
-                        Source: <span className="font-medium text-foreground">{STATUS_SOURCE_LABELS[sub.statusSource]}</span>
-                      </p>
-                    )}
-
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
                         <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -759,18 +764,18 @@ export function SubscriptionsPage() {
                       </div>
                       <div>
                         <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
-                          Payment Method
+                          Verification Source
                         </span>
                         <span className="font-ui block truncate font-medium text-foreground">
-                          {sub.paymentMethod || 'Not set'}
+                          {verificationLabel}
                         </span>
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="outline" className="text-[10px]">
-                          {getCategoryLabel(sub.category)}
+                        <Badge variant={evBadge.variant} className="text-[10px]">
+                          {evBadge.label}
                         </Badge>
                         {sub.evaluation && (
                           <Badge
@@ -788,13 +793,12 @@ export function SubscriptionsPage() {
                           </Badge>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setDetailSub(sub)}
+                      <Link
+                        to={ROUTES.subscriptionDetail(sub.id)}
                         className="text-xs font-semibold text-primary hover:underline"
                       >
-                        View details →
-                      </button>
+                        Full details →
+                      </Link>
                     </div>
                   </CardContent>
                 </Card>

@@ -157,6 +157,7 @@ export function ImportSubscriptionPage() {
   const [subSyncJobs, setSubSyncJobs] = useState<SubscriptionSyncJob[]>([])
   const [isRunningIntelligenceSync, setIsRunningIntelligenceSync] = useState(false)
   const [directoryLoading, setDirectoryLoading] = useState(true)
+  const [directoryLoadError, setDirectoryLoadError] = useState<string | null>(null)
   const [directoryQuery, setDirectoryQuery] = useState('')
   const [directoryCategory, setDirectoryCategory] = useState<string>('all')
   const [directoryRegion, setDirectoryRegion] = useState<string>('all')
@@ -226,6 +227,7 @@ export function ImportSubscriptionPage() {
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
     ])
     setDirectoryServices(dirRes.data ?? [])
+    setDirectoryLoadError(dirRes.error ? dirRes.error.message : null)
     setServicePlans(plansRes.data ?? [])
     setImportRequests(reqsRes.data ?? [])
     setSubSyncJobs(subSyncRes.data ?? [])
@@ -896,8 +898,8 @@ export function ImportSubscriptionPage() {
 
   return (
     <AppLayout
-      title="Import Applications"
-      subtitle="Search global & custom subscription apps, verify Gmail/provider evidence, or manage your imported workspace."
+      title="Discover Applications"
+      subtitle="Search global & custom subscription apps, check Gmail discovery & provider integrations, and import into My Applications."
     >
       <div className="relative space-y-6">
         <SectionAmbientGlow tone="dual" />
@@ -1097,9 +1099,28 @@ export function ImportSubscriptionPage() {
                 </div>
 
                 {directoryLoading ? (
-                  <p className="py-6 text-center text-xs text-muted-foreground">
-                    Loading curated subscription directory &amp; regional plans...
-                  </p>
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {Array.from({ length: 6 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-44 animate-pulse rounded-xl border border-border bg-surface-elevated/40"
+                      />
+                    ))}
+                  </div>
+                ) : directoryLoadError ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-xs">
+                    <span className="text-destructive">{directoryLoadError}</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setDirectoryLoading(true)
+                        void loadDirectoryAndGmail()
+                      }}
+                    >
+                      Retry Directory Load
+                    </Button>
+                  </div>
                 ) : filteredDirectory.length === 0 ? (
                   <EmptyState
                     icon={Search}
@@ -1123,6 +1144,13 @@ export function ImportSubscriptionPage() {
                           (s.serviceId === svc.id ||
                             s.name.toLowerCase() === svc.name.toLowerCase()),
                       )
+                      const matchedDetection = detections.find((d) => {
+                        const haystack = `${d.serviceName} ${d.senderEmail} ${d.subject}`.toLowerCase()
+                        return (
+                          haystack.includes(svc.name.toLowerCase()) ||
+                          haystack.includes(svc.slug.toLowerCase())
+                        )
+                      })
                       return (
                         <div
                           key={svc.id}
@@ -1153,6 +1181,11 @@ export function ImportSubscriptionPage() {
                                   <p className="text-sm font-semibold text-foreground">{svc.name}</p>
                                   {svc.isCustomService && <Badge variant="outline">Custom</Badge>}
                                   {alreadyTracked && <Badge variant="success">Imported</Badge>}
+                                  {matchedDetection && (
+                                    <Badge variant="warning" className="text-[10px]">
+                                      Gmail Match
+                                    </Badge>
+                                  )}
                                 </div>
                                 <p className="text-xs text-muted-foreground">
                                   {SUBSCRIPTION_CATEGORY_LABELS[svc.category]} ·{' '}

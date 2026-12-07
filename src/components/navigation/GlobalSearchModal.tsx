@@ -67,19 +67,17 @@ export function GlobalSearchModal({ open, onOpenChange }: GlobalSearchModalProps
       subtitle: `${formatCurrencyFromCents(sub.amountCents, sub.currency)} · ${sub.billingCycle} · ${SUBSCRIPTION_CATEGORY_LABELS[sub.category]}`,
       keywords: [sub.vendor ?? '', sub.status, sub.paymentMethod ?? ''].join(' '),
       icon: CreditCard,
-      onSelect: closeAndRun(() =>
-        navigate(`${ROUTES.subscriptions}?q=${encodeURIComponent(sub.name)}`),
-      ),
+      onSelect: closeAndRun(() => navigate(ROUTES.subscriptionDetail(sub.id))),
     }))
 
     const actionEntries: CommandEntry[] = [
       {
         id: 'action-add-sub',
         group: 'Actions',
-        label: 'Add Subscription',
-        subtitle: 'Open subscription manager to add a new recurring service',
+        label: 'Discover & Import Application',
+        subtitle: 'Search application catalogue, check Gmail evidence, or add custom service',
         icon: Plus,
-        onSelect: closeAndRun(() => navigate(`${ROUTES.subscriptions}?new=1`)),
+        onSelect: closeAndRun(() => navigate(ROUTES.import)),
       },
       {
         id: 'action-theme',

@@ -237,7 +237,7 @@ export function AnalyticsPage() {
 
   return (
     <AppLayout
-      title="Analytics & Reports"
+      title="Analytics"
       subtitle="Deep breakdown of actual recorded expenses, projected recurring costs, and exportable monthly reports."
       backgroundVariant="insights"
     >
@@ -257,6 +257,15 @@ export function AnalyticsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.valueEngine}>Value Engine</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.insights}>Insights</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to={ROUTES.simulator}>Savings Simulator</Link>
+            </Button>
             {availableCurrencies.length > 1 && (
               <div
                 className="inline-flex rounded-lg border border-border bg-background/80 p-0.5"

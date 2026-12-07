@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   BellRing,
   CheckCircle2,
+  CreditCard,
   Database,
   Download,
   KeyRound,
@@ -18,8 +19,8 @@ import {
   Trash2,
   User,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { DropdownSelect, FormField, Modal } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -45,12 +46,13 @@ import {
 } from '@/lib/constants'
 import { env } from '@/lib/env'
 import { cn } from '@/lib/utils'
-import { authService, gmailService, intelligenceService } from '@/services'
+import { authService, gmailService, intelligenceService, paymentService } from '@/services'
 import type {
   BillingDisplayOption,
   ConnectedEmailAccount,
   DashboardViewOption,
   DateFormatOption,
+  PaymentMethodRecord,
   SelectOption,
   UserNotificationRecord,
   WorkspacePreferences,
@@ -146,7 +148,17 @@ export function SettingsPage() {
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [storedNotifications, setStoredNotifications] = useState<UserNotificationRecord[]>([])
   const [gmailAccount, setGmailAccount] = useState<ConnectedEmailAccount | null>(null)
+  const [disconnectGmailOpen, setDisconnectGmailOpen] = useState(false)
   const [isDisconnectingGmail, setIsDisconnectingGmail] = useState(false)
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRecord[]>([])
+  const [razorpayStatus, setRazorpayStatus] = useState<{ configured: boolean; sandboxMode: boolean }>({
+    configured: false,
+    sandboxMode: false,
+  })
+  const [methodDeleteTarget, setMethodDeleteTarget] = useState<PaymentMethodRecord | null>(null)
+  const [isDeletingMethod, setIsDeletingMethod] = useState(false)
+  const [isLoadingSettings, setIsLoadingSettings] = useState(true)
+  const [settingsLoadError, setSettingsLoadError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
   // Security & Password State
@@ -163,37 +175,57 @@ export function SettingsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [isDeletingAccount, setIsDeletingAccount] = useState(false)
 
-  useEffect(() => {
-    let active = true
-    void Promise.all([
+  const loadSettingsData = useCallback(async () => {
+    setIsLoadingSettings(true)
+    setSettingsLoadError(null)
+    const [prefRes, notifRes, gmailRes, methodsRes, rzpRes] = await Promise.all([
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
       intelligenceService.listNotifications(user?.id ?? null),
       gmailService.getOAuthStatus(),
-    ]).then(([prefRes, notifRes, gmailRes]) => {
-      if (!active) return
-      if (!prefRes.error && prefRes.data) {
-        setPrefs(prefRes.data)
-        setAvatarFailed(false)
-        setBudgetInput(
-          prefRes.data.monthlyBudgetCents !== null
-            ? (prefRes.data.monthlyBudgetCents / 100).toFixed(2)
-            : '',
-        )
-        if (prefRes.data.theme) {
-          setTheme(prefRes.data.theme)
-        }
+      paymentService.listPaymentMethods(user?.id ?? null),
+      paymentService.checkRazorpayAvailability(),
+    ])
+    if (!prefRes.error && prefRes.data) {
+      setPrefs(prefRes.data)
+      setAvatarFailed(false)
+      setBudgetInput(
+        prefRes.data.monthlyBudgetCents !== null
+          ? (prefRes.data.monthlyBudgetCents / 100).toFixed(2)
+          : '',
+      )
+      if (prefRes.data.theme) {
+        setTheme(prefRes.data.theme)
       }
-      if (!notifRes.error && notifRes.data) {
-        setStoredNotifications(notifRes.data)
-      }
-      if (!gmailRes.error && gmailRes.data) {
-        setGmailAccount(gmailRes.data.account)
-      }
+    }
+    if (!notifRes.error && notifRes.data) {
+      setStoredNotifications(notifRes.data)
+    }
+    if (!gmailRes.error && gmailRes.data) {
+      setGmailAccount(gmailRes.data.account)
+    }
+    if (!methodsRes.error && methodsRes.data) {
+      setPaymentMethods(methodsRes.data)
+    }
+    if (!rzpRes.error && rzpRes.data) {
+      setRazorpayStatus({
+        configured: rzpRes.data.configured,
+        sandboxMode: rzpRes.data.sandboxMode,
+      })
+    }
+    const err = prefRes.error?.message || methodsRes.error?.message || null
+    setSettingsLoadError(err)
+    setIsLoadingSettings(false)
+  }, [setTheme, user?.email, user?.id])
+
+  useEffect(() => {
+    let active = true
+    void Promise.resolve().then(() => {
+      if (active) return loadSettingsData()
     })
     return () => {
       active = false
     }
-  }, [setTheme, user?.email, user?.id])
+  }, [loadSettingsData])
 
   const authProviders = useMemo(() => {
     const raw = user?.app_metadata?.providers
@@ -425,7 +457,7 @@ export function SettingsPage() {
   return (
     <AppLayout
       title="Settings"
-      subtitle="Manage your profile, workspace preferences, appearance, notifications, security, and data."
+      subtitle="Manage your account, Gmail integration, notifications, preferences, connected payment providers, and data."
       backgroundVariant="settings"
     >
       <form onSubmit={(e) => void handleSaveSettings(e)} className="space-y-6">
@@ -443,11 +475,20 @@ export function SettingsPage() {
               login.
             </p>
           </div>
-          <Button type="submit" isLoading={isSaving}>
+          <Button type="submit" isLoading={isSaving || isLoadingSettings}>
             <Save className="h-4 w-4" aria-hidden="true" />
             Save all changes
           </Button>
         </div>
+
+        {settingsLoadError && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-xs">
+            <span className="text-destructive">{settingsLoadError}</span>
+            <Button type="button" size="sm" variant="outline" onClick={() => void loadSettingsData()}>
+              Retry Load
+            </Button>
+          </div>
+        )}
 
         <div className="grid gap-5 lg:grid-cols-2">
           {/* 1. PROFILE SETTINGS */}
@@ -876,26 +917,7 @@ export function SettingsPage() {
                         size="sm"
                         variant="outline"
                         isLoading={isDisconnectingGmail}
-                        onClick={() => {
-                          setIsDisconnectingGmail(true)
-                          void gmailService.disconnect().then((res) => {
-                            setIsDisconnectingGmail(false)
-                            if (res.error) {
-                              notify({
-                                title: 'Disconnect failed',
-                                description: res.error.message,
-                                variant: 'error',
-                              })
-                              return
-                            }
-                            setGmailAccount(null)
-                            notify({
-                              title: 'Gmail disconnected',
-                              description: 'Read-only OAuth access revoked with Google.',
-                              variant: 'success',
-                            })
-                          })
-                        }}
+                        onClick={() => setDisconnectGmailOpen(true)}
                       >
                         <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Disconnect &amp; Revoke</span>
@@ -1112,6 +1134,108 @@ export function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* 7. CONNECTED PAYMENT PROVIDERS & MASKED METHODS */}
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-primary" aria-hidden="true" />
+                  7. Connected Payment Providers &amp; Saved Methods
+                </CardTitle>
+                <CardDescription>
+                  Inspect Razorpay Sandbox gateway status, external checkout policies, and masked payment labels.
+                </CardDescription>
+              </div>
+              <Button asChild type="button" variant="outline" size="sm">
+                <Link to={ROUTES.payments}>Manage in Payments</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4 text-xs">
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5">
+                  <div>
+                    <p className="font-heading font-bold text-foreground">
+                      Razorpay India Checkout &amp; Mandates
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Supports server-verified Sandbox orders via UPI AutoPay, Cards, and NetBanking for authorized services.
+                    </p>
+                  </div>
+                  <Badge variant={razorpayStatus.configured ? 'success' : 'secondary'}>
+                    {razorpayStatus.configured
+                      ? razorpayStatus.sandboxMode
+                        ? 'Sandbox Active'
+                        : 'Live Active'
+                      : 'Secrets Pending'}
+                  </Badge>
+                </div>
+
+                <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5">
+                  <div>
+                    <p className="font-heading font-bold text-foreground">
+                      External Merchant Portals
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Unsupported providers require direct payment on their official site and are never charged without partnership.
+                    </p>
+                  </div>
+                  <Badge variant="outline">External Checkout</Badge>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <p className="font-heading font-bold text-foreground">
+                  Saved Payment Method Labels ({paymentMethods.length})
+                </p>
+                {isLoadingSettings ? (
+                  <div className="h-14 animate-pulse rounded-xl border border-border bg-background/60" />
+                ) : paymentMethods.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-border p-3 text-muted-foreground">
+                    No masked card last-4 or UPI handles saved yet. Add one anytime from{' '}
+                    <Link to={ROUTES.payments} className="font-medium text-primary hover:underline">
+                      Payments → Payment Methods
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {paymentMethods.map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate font-semibold text-foreground">{m.label}</span>
+                            {m.isDefault && <Badge variant="success">Default</Badge>}
+                            {m.mandateSupported && (
+                              <Badge variant="outline">AutoPay / e-Mandate</Badge>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">
+                            {m.methodType.toUpperCase()}
+                            {m.brand ? ` · ${m.brand}` : ''}
+                            {m.last4 ? ` · •••• ${m.last4}` : ''}
+                            {m.upiHandleMasked ? ` · ${m.upiHandleMasked}` : ''}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Remove ${m.label}`}
+                          onClick={() => setMethodDeleteTarget(m)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Sticky Save Footer */}
@@ -1128,6 +1252,113 @@ export function SettingsPage() {
           </Button>
         </div>
       </form>
+
+      {/* Confirm Disconnect Gmail Modal */}
+      <Modal
+        open={disconnectGmailOpen}
+        onOpenChange={setDisconnectGmailOpen}
+        title="Disconnect & revoke Gmail access?"
+        description="Revokes your read-only OAuth grant with Google. Existing imported subscriptions remain in your workspace."
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDisconnectGmailOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              isLoading={isDisconnectingGmail}
+              onClick={() => {
+                setIsDisconnectingGmail(true)
+                void gmailService.disconnect().then((res) => {
+                  setIsDisconnectingGmail(false)
+                  setDisconnectGmailOpen(false)
+                  if (res.error) {
+                    notify({
+                      title: 'Disconnect failed',
+                      description: res.error.message,
+                      variant: 'error',
+                    })
+                    return
+                  }
+                  setGmailAccount(null)
+                  notify({
+                    title: 'Gmail disconnected',
+                    description: 'Read-only OAuth access revoked with Google.',
+                    variant: 'success',
+                  })
+                })
+              }}
+            >
+              Disconnect Gmail
+            </Button>
+          </div>
+        }
+      >
+        <p className="font-ui text-xs text-muted-foreground">
+          You can reconnect Gmail with read-only consent anytime from Settings or Discover Applications.
+        </p>
+      </Modal>
+
+      {/* Confirm Remove Saved Payment Method Modal */}
+      <Modal
+        open={Boolean(methodDeleteTarget)}
+        onOpenChange={(open) => !open && setMethodDeleteTarget(null)}
+        title={`Remove "${methodDeleteTarget?.label ?? ''}"?`}
+        description="Deletes this masked payment method label from your workspace."
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setMethodDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              isLoading={isDeletingMethod}
+              onClick={() => {
+                if (!methodDeleteTarget) return
+                setIsDeletingMethod(true)
+                void paymentService.deletePaymentMethod(methodDeleteTarget.id).then((res) => {
+                  setIsDeletingMethod(false)
+                  if (res.error) {
+                    notify({
+                      title: 'Delete failed',
+                      description: res.error.message,
+                      variant: 'error',
+                    })
+                    return
+                  }
+                  setPaymentMethods((prev) =>
+                    prev.filter((item) => item.id !== methodDeleteTarget.id),
+                  )
+                  setMethodDeleteTarget(null)
+                  notify({ title: 'Payment method removed', variant: 'info' })
+                })
+              }}
+            >
+              Remove Method
+            </Button>
+          </div>
+        }
+      >
+        <p className="font-ui text-xs text-muted-foreground">
+          No external subscriptions or Razorpay mandates are altered by deleting this label.
+        </p>
+      </Modal>
 
       {/* Explicit Account Deletion Confirmation Modal */}
       <Modal

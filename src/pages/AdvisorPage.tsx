@@ -248,7 +248,7 @@ export function AdvisorPage() {
 
   return (
     <AppLayout
-      title="AI Advisor"
+      title="Subpilot AI"
       subtitle="Ask questions about your subscriptions powered by server-verified calculations."
       backgroundVariant="advisor"
     >

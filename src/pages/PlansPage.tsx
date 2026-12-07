@@ -471,7 +471,7 @@ export function PlansPage() {
 
   return (
     <AppLayout
-      title="Plans & Regional Pricing"
+      title="Subscription Plans"
       subtitle="Explore verified regional subscription plans (India/INR first), compare tiers & features, or administer your backend catalogue."
     >
       <div className="relative space-y-6">

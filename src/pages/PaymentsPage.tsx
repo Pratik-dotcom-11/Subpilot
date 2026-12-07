@@ -125,6 +125,7 @@ export function PaymentsPage() {
     sandboxMode: boolean
   }>({ configured: false, sandboxMode: false })
   const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [busySubId, setBusySubId] = useState<string | null>(null)
   const [historyFilter, setHistoryFilter] = useState<HistoryStatusFilter>('all')
   const [selectedTransaction, setSelectedTransaction] = useState<PaymentTransactionRecord | null>(null)
@@ -151,6 +152,7 @@ export function PaymentsPage() {
   const [isAddingMethod, setIsAddingMethod] = useState(false)
 
   const loadData = useCallback(async () => {
+    setLoadError(null)
     const [mRes, tRes, rRes, pRes] = await Promise.all([
       paymentService.listPaymentMethods(user?.id ?? null),
       paymentService.listTransactions(user?.id ?? null),
@@ -167,6 +169,7 @@ export function PaymentsPage() {
     }
     if (pRes.data?.defaultCurrency) setDefaultCurrency(pRes.data.defaultCurrency)
     if (pRes.data?.timezone) setUserTimezone(pRes.data.timezone)
+    setLoadError(tRes.error?.message || mRes.error?.message || null)
     setIsLoading(false)
   }, [user?.email, user?.id])
 
@@ -414,7 +417,7 @@ export function PaymentsPage() {
 
   return (
     <AppLayout
-      title="Payment Center"
+      title="Payments"
       subtitle="Manage due renewals, payment failures, official billing portals, and Razorpay Sandbox checkout with honest verification."
     >
       <div className="relative space-y-6">
@@ -471,6 +474,22 @@ export function PaymentsPage() {
             <strong className="text-foreground">External Checkout</strong> — Subpilot opens their official billing portal and visually distinguishes user-recorded confirmations from verified gateway payments. No full PAN or CVV is ever collected or stored.
           </p>
         </div>
+
+        {loadError && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-xs">
+            <span className="text-destructive">{loadError}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setIsLoading(true)
+                void loadData()
+              }}
+            >
+              Retry Load
+            </Button>
+          </div>
+        )}
 
         {/* Tabs */}
         <div

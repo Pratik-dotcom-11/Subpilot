@@ -4,14 +4,15 @@ import {
   CreditCard,
   DollarSign,
   HeartPulse,
+  Layers,
   Plus,
   RefreshCw,
   ShieldAlert,
   Sparkles,
-  TrendingDown,
   TrendingUp,
+  Wallet,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MotionStaggerGroup, MotionStaggerItem } from '@/animations'
 import {
@@ -46,12 +47,19 @@ import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
+  PAYMENT_STATUS_LABELS,
   ROUTES,
   SUBSCRIPTION_CATEGORY_LABELS,
+  VERIFICATION_ERROR_LABELS,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import { intelligenceService } from '@/services'
-import type { CreateSubscriptionInput, SelectOption, Subscription } from '@/types'
+import { intelligenceService, paymentService } from '@/services'
+import type {
+  CreateSubscriptionInput,
+  PaymentTransactionRecord,
+  SelectOption,
+  Subscription,
+} from '@/types'
 import {
   formatCurrencyFromCents,
   normalizeToMonthlyCents,
@@ -127,31 +135,47 @@ export function DashboardPage() {
   const [preferredCurrency, setPreferredCurrency] = useState<string>(DEFAULT_CURRENCY)
   const [selectedCurrency, setSelectedCurrency] = useState<string | undefined>(undefined)
   const [monthlyBudgetCents, setMonthlyBudgetCents] = useState<number | null>(null)
+  const [recentTransactions, setRecentTransactions] = useState<PaymentTransactionRecord[]>([])
+  const [paymentsLoading, setPaymentsLoading] = useState(true)
+  const [paymentsError, setPaymentsError] = useState<string | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [editingSub, setEditingSub] = useState<Subscription | null>(null)
   const [selectedSub, setSelectedSub] = useState<Subscription | null>(null)
 
+  const loadOverviewExtras = useCallback(async () => {
+    setPaymentsLoading(true)
+    const [prefRes, txRes] = await Promise.all([
+      intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
+      paymentService.listTransactions(user?.id ?? null),
+    ])
+    if (!prefRes.error && prefRes.data) {
+      setDisplayName(prefRes.data.fullName)
+      setPreferredCurrency(prefRes.data.defaultCurrency || DEFAULT_CURRENCY)
+      setMonthlyBudgetCents(prefRes.data.monthlyBudgetCents)
+    }
+    if (txRes.error) {
+      setPaymentsError(txRes.error.message)
+    } else {
+      setPaymentsError(null)
+      setRecentTransactions(txRes.data ?? [])
+    }
+    setPaymentsLoading(false)
+  }, [user?.email, user?.id])
+
   useEffect(() => {
     let active = true
-    const loadPrefs = () => {
-      void intelligenceService
-        .getPreferences(user?.id ?? null, user?.email ?? '')
-        .then((res) => {
-          if (!active || res.error || !res.data) return
-          setDisplayName(res.data.fullName)
-          setPreferredCurrency(res.data.defaultCurrency || DEFAULT_CURRENCY)
-          setMonthlyBudgetCents(res.data.monthlyBudgetCents)
-        })
+    const run = () => {
+      if (active) void loadOverviewExtras()
     }
-    loadPrefs()
-    window.addEventListener('subpilot:subscriptions-changed', loadPrefs)
+    void Promise.resolve().then(run)
+    window.addEventListener('subpilot:subscriptions-changed', run)
     return () => {
       active = false
-      window.removeEventListener('subpilot:subscriptions-changed', loadPrefs)
+      window.removeEventListener('subpilot:subscriptions-changed', run)
     }
-  }, [user?.email, user?.id])
+  }, [loadOverviewExtras])
 
   const greetingName = useMemo(() => {
     if (displayName.trim()) return displayName.trim()
@@ -250,6 +274,69 @@ export function DashboardPage() {
     return { items: scored.slice(0, 4), avg, totalScored: scored.length }
   }, [activeSubs])
 
+  const subNameMap = useMemo(
+    () => new Map(subscriptions.map((s) => [s.id, s.name])),
+    [subscriptions],
+  )
+
+  const attentionItems = useMemo(() => {
+    return subscriptions
+      .map((sub) => {
+        if (sub.status === 'payment_failed') {
+          return {
+            sub,
+            reason: 'Payment failed — update payment method or retry checkout',
+            badge: 'Payment failed',
+            variant: 'destructive' as const,
+            targetPath: ROUTES.payments,
+          }
+        }
+        const trialDays =
+          sub.status === 'trial'
+            ? daysUntilDate(sub.trialEndsAt ?? sub.nextBillingDate)
+            : null
+        if (trialDays !== null && trialDays <= 7) {
+          return {
+            sub,
+            reason:
+              trialDays <= 0
+                ? 'Free trial ends today — verify cancellation or billing'
+                : `Free trial ends in ${trialDays} day(s)`,
+            badge: 'Trial ending',
+            variant: 'warning' as const,
+            targetPath: ROUTES.subscriptionDetail(sub.id),
+          }
+        }
+        if (sub.verificationErrorCode || sub.statusConflictSummary) {
+          return {
+            sub,
+            reason:
+              sub.statusConflictSummary ||
+              sub.verificationErrorMessage ||
+              'Conflicting status signals detected',
+            badge: sub.verificationErrorCode
+              ? VERIFICATION_ERROR_LABELS[sub.verificationErrorCode]
+              : 'Status conflict',
+            variant: 'warning' as const,
+            targetPath: ROUTES.subscriptionDetail(sub.id),
+          }
+        }
+        if (sub.evidenceStatus === 'unverified') {
+          return {
+            sub,
+            reason: 'Run intelligence check or confirm active plan status',
+            badge: 'Needs verification',
+            variant: 'secondary' as const,
+            targetPath: ROUTES.subscriptionDetail(sub.id),
+          }
+        }
+        return null
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+  }, [subscriptions])
+
+  const recentPaymentsFeed = useMemo(() => recentTransactions.slice(0, 5), [recentTransactions])
+
   const topExpense = useMemo(() => {
     if (activeSubs.length === 0) return null
     return [...activeSubs].sort(
@@ -261,9 +348,9 @@ export function DashboardPage() {
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
-    await refresh()
+    await Promise.all([refresh(), loadOverviewExtras()])
     setIsRefreshing(false)
-    notify({ title: 'Dashboard refreshed', variant: 'info', durationMs: 2500 })
+    notify({ title: 'Overview refreshed', variant: 'info', durationMs: 2500 })
   }
 
   const handleSave = async (input: CreateSubscriptionInput): Promise<boolean> => {
@@ -385,7 +472,7 @@ export function DashboardPage() {
             </Button>
 
             <Button asChild variant="outline" size="sm">
-              <Link to={ROUTES.import}>Import &amp; Gmail</Link>
+              <Link to={ROUTES.import}>Discover Applications</Link>
             </Button>
 
             <Button asChild variant="outline" size="sm">
@@ -400,10 +487,24 @@ export function DashboardPage() {
               }}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Quick Add Subscription
+              Add Custom App
             </Button>
           </div>
         </div>
+
+        {error && (
+          <Card className="border-destructive/40 bg-destructive/5">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-xs">
+              <div className="flex items-center gap-2 text-destructive">
+                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{error.message}</span>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => void handleRefresh()}>
+                Retry Load
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
         {!isConfigured && (
           <Card className="border-warning/35 bg-warning/5">
@@ -432,7 +533,33 @@ export function DashboardPage() {
           <MotionStaggerGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <MotionStaggerItem>
               <StatCard
-                label="Total Monthly Spending"
+                label="Imported Applications"
+                value={String(subscriptions.length)}
+                numericValue={subscriptions.length}
+                formatNumericValue={(count) => String(count)}
+                description={
+                  canceledCount > 0
+                    ? `${canceledCount} canceled · ${summary.trialCount} trial`
+                    : 'Total in workspace'
+                }
+                icon={Layers}
+                isLoading={isLoading}
+              />
+            </MotionStaggerItem>
+            <MotionStaggerItem>
+              <StatCard
+                label="Active Subscriptions"
+                value={String(summary.activeCount)}
+                numericValue={summary.activeCount}
+                formatNumericValue={(count) => String(count)}
+                description={`${summary.trialCount} active trial(s)`}
+                icon={CreditCard}
+                isLoading={isLoading}
+              />
+            </MotionStaggerItem>
+            <MotionStaggerItem>
+              <StatCard
+                label="Monthly Spending"
                 value={formatCurrencyFromCents(summary.monthlySpendCents, summary.currency)}
                 numericValue={summary.monthlySpendCents}
                 formatNumericValue={(cents) => formatCurrencyFromCents(cents, summary.currency)}
@@ -443,7 +570,7 @@ export function DashboardPage() {
             </MotionStaggerItem>
             <MotionStaggerItem>
               <StatCard
-                label="Estimated Yearly Spending"
+                label="Annual Spending"
                 value={formatCurrencyFromCents(summary.annualProjectedCents, summary.currency)}
                 numericValue={summary.annualProjectedCents}
                 formatNumericValue={(cents) => formatCurrencyFromCents(cents, summary.currency)}
@@ -454,64 +581,30 @@ export function DashboardPage() {
             </MotionStaggerItem>
             <MotionStaggerItem>
               <StatCard
-                label="Active Subscriptions"
-                value={String(summary.activeCount)}
-                numericValue={summary.activeCount}
-                formatNumericValue={(count) => String(count)}
-                description={
-                  canceledCount > 0
-                    ? `${summary.trialCount} trial(s) · ${canceledCount} canceled excluded`
-                    : `${summary.trialCount} active trial(s)`
-                }
-                icon={CreditCard}
-                isLoading={isLoading}
-              />
-            </MotionStaggerItem>
-            <MotionStaggerItem>
-              <StatCard
                 label="Upcoming Renewals"
                 value={String(summary.upcomingRenewalsCount)}
                 numericValue={summary.upcomingRenewalsCount}
                 formatNumericValue={(count) => String(count)}
-                description="Due within the next 14 days"
+                description="Due within 14 days"
                 icon={CalendarClock}
                 isLoading={isLoading}
               />
             </MotionStaggerItem>
             <MotionStaggerItem>
               <StatCard
-                label="Payment Failures"
-                value={String(summary.paymentFailedCount)}
-                numericValue={summary.paymentFailedCount}
+                label="Requires Attention"
+                value={String(attentionItems.length)}
+                numericValue={attentionItems.length}
                 formatNumericValue={(count) => String(count)}
                 description={
-                  summary.paymentFailedCount > 0
-                    ? 'Review in Payment Center'
-                    : 'All active bills clear'
+                  attentionItems.length > 0
+                    ? `${summary.paymentFailedCount} failed · trials & checks`
+                    : 'All applications verified'
                 }
                 icon={ShieldAlert}
                 trend={
-                  summary.paymentFailedCount > 0
+                  attentionItems.length > 0
                     ? { label: 'Action needed', tone: 'negative' }
-                    : undefined
-                }
-                isLoading={isLoading}
-              />
-            </MotionStaggerItem>
-            <MotionStaggerItem>
-              <StatCard
-                label="Potential Annual Savings"
-                value={formatCurrencyFromCents(
-                  summary.potentialAnnualSavingsCents,
-                  summary.currency,
-                )}
-                numericValue={summary.potentialAnnualSavingsCents}
-                formatNumericValue={(cents) => formatCurrencyFromCents(cents, summary.currency)}
-                description="Flagged low-value & trials"
-                icon={TrendingDown}
-                trend={
-                  summary.potentialAnnualSavingsCents > 0
-                    ? { label: 'Reviewable', tone: 'positive' }
                     : undefined
                 }
                 isLoading={isLoading}
@@ -685,6 +778,172 @@ export function DashboardPage() {
               </Card>
             </section>
 
+            {/* ATTENTION & RECENT PAYMENTS */}
+            <section aria-label="Attention and recent payments" className="grid gap-5 lg:grid-cols-2">
+              <Card className="flex flex-col">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <ShieldAlert className="h-4 w-4 text-warning" aria-hidden="true" />
+                      Applications Requiring Attention
+                    </CardTitle>
+                    <CardDescription>
+                      Failed payments, expiring trials, and verification conflicts
+                    </CardDescription>
+                  </div>
+                  <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                    <Link to={ROUTES.subscriptions}>
+                      My Apps
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </Button>
+                </CardHeader>
+                <CardContent className="flex-1">
+                  {attentionItems.length === 0 ? (
+                    <EmptyState
+                      icon={ShieldAlert}
+                      scriptAccent="clear status"
+                      title="No applications need attention"
+                      description="All imported services are in healthy billing and verification standing."
+                      className="py-7"
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      {attentionItems.slice(0, 5).map(({ sub, reason, badge, variant, targetPath }) => (
+                        <Link
+                          key={sub.id}
+                          to={targetPath}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3 text-left transition-colors hover:border-primary/40 hover:bg-card"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <ServiceAvatar
+                              name={sub.name}
+                              category={sub.category}
+                              websiteUrl={sub.websiteUrl}
+                              logoUrl={sub.logoUrl}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-heading truncate text-xs font-semibold text-foreground">
+                                {sub.name}
+                              </p>
+                              <p className="font-ui truncate text-[11px] text-muted-foreground">
+                                {reason}
+                              </p>
+                            </div>
+                          </div>
+                          <Badge variant={variant} className="shrink-0 text-[10px]">
+                            {badge}
+                          </Badge>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="flex flex-col">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Wallet className="h-4 w-4 text-primary" aria-hidden="true" />
+                      Recent Payments
+                    </CardTitle>
+                    <CardDescription>
+                      Verified Razorpay transactions &amp; manually recorded confirmations
+                    </CardDescription>
+                  </div>
+                  <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                    <Link to={ROUTES.payments}>
+                      Payments
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </Button>
+                </CardHeader>
+                <CardContent className="flex-1">
+                  {paymentsLoading ? (
+                    <div className="space-y-2 py-2">
+                      {Array.from({ length: 3 }).map((_, idx) => (
+                        <div
+                          key={idx}
+                          className="h-12 animate-pulse rounded-xl border border-border bg-background/60"
+                        />
+                      ))}
+                    </div>
+                  ) : paymentsError ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/5 p-3 text-xs">
+                      <span className="text-destructive">{paymentsError}</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void loadOverviewExtras()}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  ) : recentPaymentsFeed.length === 0 ? (
+                    <EmptyState
+                      icon={Wallet}
+                      scriptAccent="no ledger yet"
+                      title="No payment transactions yet"
+                      description="Gateway-verified checkouts and manual payment records appear here."
+                      action={
+                        <Button asChild size="sm" variant="outline">
+                          <Link to={ROUTES.payments}>Open Payments</Link>
+                        </Button>
+                      }
+                      className="py-7"
+                    />
+                  ) : (
+                    <div className="space-y-2">
+                      {recentPaymentsFeed.map((tx) => (
+                        <Link
+                          key={tx.id}
+                          to={ROUTES.payments}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-3 text-left transition-colors hover:border-primary/40 hover:bg-card"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-heading truncate text-xs font-semibold text-foreground">
+                                {(tx.subscriptionId && subNameMap.get(tx.subscriptionId)) ||
+                                  'Subscription Payment'}
+                              </span>
+                              <Badge
+                                variant={
+                                  tx.status === 'successful' || tx.status === 'completed'
+                                    ? 'success'
+                                    : tx.status === 'failed'
+                                      ? 'destructive'
+                                      : 'secondary'
+                                }
+                                className="text-[10px]"
+                              >
+                                {PAYMENT_STATUS_LABELS[tx.status] ?? tx.status}
+                              </Badge>
+                              <Badge variant="outline" className="text-[10px]">
+                                {tx.verificationSource === 'razorpay_verified'
+                                  ? 'Gateway Verified'
+                                  : 'Manual Record'}
+                              </Badge>
+                            </div>
+                            <p className="font-numeric text-[11px] text-muted-foreground">
+                              {tx.paidAt
+                                ? `Paid ${formatShortDate(tx.paidAt)}`
+                                : formatShortDate(tx.createdAt)}
+                              {tx.paymentMethodSnapshot ? ` · ${tx.paymentMethodSnapshot}` : ''}
+                            </p>
+                          </div>
+                          <span className="font-numeric shrink-0 text-xs font-semibold text-foreground">
+                            {formatCurrencyFromCents(tx.amountCents, tx.currency)}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+
             {/* SECTION 3, 4 & 5: Upcoming Renewals + Recently Added + Subscription Health Summary */}
             <section aria-label="Workspace feeds" className="relative grid gap-5 lg:grid-cols-3">
               <SectionAmbientGlow tone="orange" />
@@ -697,7 +956,7 @@ export function DashboardPage() {
                       <CalendarClock className="h-4 w-4 text-primary" aria-hidden="true" />
                       Upcoming Renewals
                     </CardTitle>
-                    <CardDescription>Click a card to inspect details</CardDescription>
+                    <CardDescription>Click a card to open full details</CardDescription>
                   </div>
                   <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
                     <Link to={ROUTES.calendar}>
@@ -718,14 +977,19 @@ export function DashboardPage() {
                   ) : (
                     <div className="space-y-2">
                       {upcomingRenewals.map(({ sub, days }) => (
-                        <button
+                        <Link
                           key={sub.id}
-                          type="button"
-                          onClick={() => setSelectedSub(sub)}
+                          to={ROUTES.subscriptionDetail(sub.id)}
                           className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-card"
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <ServiceAvatar name={sub.name} category={sub.category} size="sm" />
+                            <ServiceAvatar
+                              name={sub.name}
+                              category={sub.category}
+                              websiteUrl={sub.websiteUrl}
+                              logoUrl={sub.logoUrl}
+                              size="sm"
+                            />
                             <div className="min-w-0">
                               <p className="font-heading truncate text-xs font-semibold text-foreground">
                                 {sub.name}
@@ -753,7 +1017,7 @@ export function DashboardPage() {
                               {days === 0 ? 'Today' : `In ${days}d`}
                             </Badge>
                           </div>
-                        </button>
+                        </Link>
                       ))}
                     </div>
                   )}
@@ -772,7 +1036,7 @@ export function DashboardPage() {
                   </div>
                   <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
                     <Link to={ROUTES.subscriptions}>
-                      Manage
+                      My Apps
                       <ArrowRight className="h-3 w-3" />
                     </Link>
                   </Button>
@@ -780,14 +1044,19 @@ export function DashboardPage() {
                 <CardContent className="flex-1">
                   <div className="space-y-2">
                     {recentlyAdded.map((sub) => (
-                      <button
+                      <Link
                         key={sub.id}
-                        type="button"
-                        onClick={() => setSelectedSub(sub)}
+                        to={ROUTES.subscriptionDetail(sub.id)}
                         className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-background/60 p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-card"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <ServiceAvatar name={sub.name} category={sub.category} size="sm" />
+                          <ServiceAvatar
+                            name={sub.name}
+                            category={sub.category}
+                            websiteUrl={sub.websiteUrl}
+                            logoUrl={sub.logoUrl}
+                            size="sm"
+                          />
                           <div className="min-w-0">
                             <p className="font-heading truncate text-xs font-semibold text-foreground">
                               {sub.name}
@@ -801,7 +1070,7 @@ export function DashboardPage() {
                         <span className="font-numeric shrink-0 text-xs font-semibold text-foreground">
                           {formatCurrencyFromCents(sub.amountCents, sub.currency)}
                         </span>
-                      </button>
+                      </Link>
                     ))}
                   </div>
                 </CardContent>

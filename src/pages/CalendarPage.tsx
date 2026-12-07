@@ -379,7 +379,7 @@ export function CalendarPage() {
 
   return (
     <AppLayout
-      title="Calendar & Trial Protection"
+      title="Subscription Calendar"
       subtitle="Stay ahead of upcoming renewals and protect yourself from unintended free-trial conversions."
       backgroundVariant="calendar"
     >
