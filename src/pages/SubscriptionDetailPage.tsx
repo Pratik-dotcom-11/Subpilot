@@ -258,6 +258,18 @@ export function SubscriptionDetailPage() {
                 <span>View Receipt</span>
               </Button>
             )}
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to={
+                  subscription.serviceId
+                    ? `${ROUTES.plans}?tab=compare&service=${subscription.serviceId}`
+                    : ROUTES.plans
+                }
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Compare Plans</span>
+              </Link>
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
               <Pencil className="h-3.5 w-3.5" />
               Edit Price &amp; Details

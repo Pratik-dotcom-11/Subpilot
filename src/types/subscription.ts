@@ -476,8 +476,10 @@ export interface SubscriptionActivityLog {
 export interface ServicePlanRecord {
   id: string
   serviceId: string
+  userId?: string | null
   planSlug: string
   planName: string
+  planDescription: string | null
   billingCycle: BillingCycle
   regionCode: 'IN' | 'US' | 'EU' | 'GB' | 'CA' | 'AU'
   currency: string
@@ -486,7 +488,11 @@ export interface ServicePlanRecord {
   sourceLabel: string
   sourceUrl: string
   lastVerifiedAt: string
+  updatedAt: string
   supportsDirectCheckout: boolean
+  isActive: boolean
+  pricingUnavailable: boolean
+  tierRank: number
 }
 
 export interface SubscriptionEvidenceRecord {

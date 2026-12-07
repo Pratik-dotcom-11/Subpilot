@@ -11,6 +11,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { DropdownSelect, FormField, Modal, ServiceAvatar } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  detectDefaultUserRegion,
+  identifyMatchingPlan,
+  sortPlansWithRegionPriority,
+} from '@/features/import/planComparison'
 import { describeProviderAdapter } from '@/features/import/providerAdapters'
 import {
   BILLING_CYCLE_LABELS,
@@ -97,10 +102,18 @@ export function ImportWorkflowModal({
   const [nextBillingDate, setNextBillingDate] = useState<string>(defaultNextBillingDate)
   const [notes, setNotes] = useState<string>('')
 
-  const servicePlans = useMemo(
-    () => (service ? plans.filter((p) => p.serviceId === service.id) : []),
-    [plans, service],
+  const preferredRegion = useMemo(
+    () => detectDefaultUserRegion(defaultCurrency),
+    [defaultCurrency],
   )
+
+  const servicePlans = useMemo(() => {
+    if (!service) return []
+    return sortPlansWithRegionPriority(
+      plans.filter((p) => p.serviceId === service.id && p.isActive),
+      preferredRegion,
+    )
+  }, [plans, preferredRegion, service])
 
   const duplicateSub = useMemo(() => {
     if (!service) return null
@@ -118,6 +131,18 @@ export function ImportWorkflowModal({
     )
   }, [existingSubscriptions, service])
 
+  const identifiedPlanMatch = useMemo(
+    () =>
+      identifyMatchingPlan(servicePlans, {
+        planId: duplicateSub?.planId,
+        planName: duplicateSub?.planName,
+        amountCents: duplicateSub?.amountCents,
+        currency: duplicateSub?.currency,
+        billingCycle: duplicateSub?.billingCycle,
+      }),
+    [duplicateSub, servicePlans],
+  )
+
   const selectedPlan = useMemo(
     () => servicePlans.find((p) => p.id === selectedPlanId) ?? null,
     [selectedPlanId, servicePlans],
@@ -132,8 +157,8 @@ export function ImportWorkflowModal({
       setIsChecking(true)
       setCheckResult(null)
       setImportRequest(null)
-      const defaultPlan = servicePlans[0] ?? null
-      setSelectedPlanId(defaultPlan?.id ?? 'custom')
+      const initialPlan = identifiedPlanMatch.matchedPlan ?? servicePlans[0] ?? null
+      setSelectedPlanId(initialPlan?.id ?? 'custom')
       setStatus('unknown')
       setStatusSource('user_confirmed')
       setStartedAt(new Date().toISOString().slice(0, 10))
@@ -142,7 +167,7 @@ export function ImportWorkflowModal({
 
       const res = await gmailService.initiateImportRequest({
         serviceId: service.id,
-        planId: defaultPlan?.id ?? null,
+        planId: initialPlan?.id ?? null,
         runLiveGmailSearch: gmailConnected,
       })
 
@@ -171,7 +196,7 @@ export function ImportWorkflowModal({
     return () => {
       active = false
     }
-  }, [gmailConnected, open, service, servicePlans])
+  }, [gmailConnected, identifiedPlanMatch.matchedPlan, open, service, servicePlans])
 
   if (!service) return null
 
@@ -406,6 +431,25 @@ export function ImportWorkflowModal({
           </div>
         )}
 
+        {/* Part D: Plan Catalogue Connection & Prompt */}
+        <div
+          className={
+            identifiedPlanMatch.matchedPlan
+              ? 'flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-foreground'
+              : 'flex items-start gap-2 rounded-xl border border-border bg-surface-elevated/60 p-3 text-foreground'
+          }
+        >
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-semibold">
+              {identifiedPlanMatch.matchedPlan
+                ? `Identified Plan: ${identifiedPlanMatch.matchedPlan.planName} (${identifiedPlanMatch.matchedPlan.regionCode})`
+                : 'Plan Confirmation Required'}
+            </p>
+            <p className="text-[11px] text-muted-foreground">{identifiedPlanMatch.reason}</p>
+          </div>
+        </div>
+
         {/* Plan, Status & Dates Confirmation */}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -417,7 +461,7 @@ export function ImportWorkflowModal({
                 ...(servicePlans.length > 0
                   ? servicePlans.map((p) => ({
                       value: p.id,
-                      label: `${p.planName} (${p.regionCode}) — ${formatCurrencyFromCents(p.priceCents, p.currency)}/${BILLING_CYCLE_LABELS[p.billingCycle]}`,
+                      label: `${p.planName} (${p.regionCode}) — ${p.pricingUnavailable ? 'Pricing Unavailable' : `${formatCurrencyFromCents(p.priceCents, p.currency)}/${BILLING_CYCLE_LABELS[p.billingCycle]}`}`,
                     }))
                   : []),
                 {

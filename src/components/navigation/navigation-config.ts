@@ -2,6 +2,7 @@ import {
   BarChart3,
   CalendarDays,
   CreditCard,
+  Globe2,
   HeartPulse,
   Inbox,
   LayoutDashboard,
@@ -44,6 +45,14 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
     icon: Inbox,
     section: 'workspace',
     shortcut: 'G D',
+  },
+  {
+    id: 'plans',
+    label: 'Plans & Pricing',
+    path: ROUTES.plans,
+    icon: Globe2,
+    section: 'workspace',
+    shortcut: 'G L',
   },
   {
     id: 'payments',

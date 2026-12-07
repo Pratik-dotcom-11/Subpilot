@@ -21,6 +21,11 @@ import {
   filterPlansByRegion,
   REGION_LABELS,
 } from './providerAdapters'
+import {
+  comparePlanWithBaseline,
+  detectDefaultUserRegion,
+  sortPlansWithRegionPriority,
+} from './planComparison'
 
 interface RazorpayCheckoutResponse {
   razorpay_order_id: string
@@ -66,14 +71,16 @@ export function PlanCatalogueModal({
   onCheckoutSuccess,
   onCheckoutError,
 }: PlanCatalogueModalProps) {
-  const defaultRegion = defaultCurrency === 'USD' ? 'US' : 'IN'
+  const defaultRegion = detectDefaultUserRegion(defaultCurrency)
+  const activePlans = useMemo(() => plans.filter((p) => p.isActive), [plans])
   const availableRegions = useMemo(
-    () => Array.from(new Set(plans.map((p) => p.regionCode))),
-    [plans],
+    () => Array.from(new Set(activePlans.map((p) => p.regionCode))),
+    [activePlans],
   )
   const [regionFilter, setRegionFilter] = useState<string>(
     availableRegions.includes(defaultRegion) ? defaultRegion : 'ALL',
   )
+  const [compareBaselineId, setCompareBaselineId] = useState<string>('none')
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null)
 
   const visiblePlans = useMemo(() => {
@@ -82,8 +89,16 @@ export function PlanCatalogueModal({
       regionFilter === 'ALL' || availableRegions.includes(regionFilter as ServicePlanRecord['regionCode'])
         ? regionFilter
         : 'ALL'
-    return filterPlansByRegion(plans, effectiveFilter)
-  }, [availableRegions, plans, regionFilter, service])
+    return sortPlansWithRegionPriority(
+      filterPlansByRegion(activePlans, effectiveFilter),
+      defaultRegion,
+    )
+  }, [activePlans, availableRegions, defaultRegion, regionFilter, service])
+
+  const compareBaselinePlan = useMemo(
+    () => visiblePlans.find((p) => p.id === compareBaselineId) ?? visiblePlans[0] ?? null,
+    [compareBaselineId, visiblePlans],
+  )
 
   if (!service) return null
   const capability = describeProviderAdapter(service)
@@ -207,14 +222,51 @@ export function PlanCatalogueModal({
           )}
         </div>
 
-        {/* Plans List */}
+        {/* Plans List with Part C Inline Comparison */}
+        {visiblePlans.length > 1 && compareBaselinePlan && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/50 px-3 py-2 text-[11px]">
+            <span className="font-medium text-muted-foreground">
+              Compare price &amp; feature diffs against:
+            </span>
+            <select
+              value={compareBaselinePlan.id}
+              onChange={(e) => setCompareBaselineId(e.target.value)}
+              aria-label="Baseline plan for comparison"
+              className="rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground"
+            >
+              {visiblePlans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.planName} ({p.regionCode})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {visiblePlans.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-            No pre-seeded regional plans for {service.name} yet. Visit the official site or add a custom plan.
+            No active regional plans for {service.name} yet. Visit the official site or create a custom plan in Plan Catalogue.
           </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
-            {visiblePlans.map((plan) => (
+            {visiblePlans.map((plan) => {
+              const comp =
+                compareBaselinePlan && visiblePlans.length > 1
+                  ? comparePlanWithBaseline(
+                      {
+                        id: compareBaselinePlan.id,
+                        planName: compareBaselinePlan.planName,
+                        amountCents: compareBaselinePlan.priceCents,
+                        currency: compareBaselinePlan.currency,
+                        billingCycle: compareBaselinePlan.billingCycle,
+                        features: compareBaselinePlan.features,
+                        tierRank: compareBaselinePlan.tierRank,
+                      },
+                      plan,
+                    )
+                  : null
+
+              return (
               <div
                 key={plan.id}
                 className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated/45 p-4"
@@ -222,16 +274,54 @@ export function PlanCatalogueModal({
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-foreground">{plan.planName}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-sm font-semibold text-foreground">{plan.planName}</p>
+                        {comp && comp.changeDirection !== 'current' && comp.changeDirection !== 'unavailable' && (
+                          <Badge
+                            variant={
+                              comp.changeDirection === 'upgrade'
+                                ? 'default'
+                                : comp.changeDirection === 'downgrade'
+                                  ? 'success'
+                                  : 'secondary'
+                            }
+                            className="text-[10px]"
+                          >
+                            {comp.changeDirection === 'upgrade'
+                              ? 'Upgrade'
+                              : comp.changeDirection === 'downgrade'
+                                ? 'Downgrade'
+                                : 'Switch'}
+                            {comp.monthlyDiffCents !== null && comp.monthlyDiffCents !== 0
+                              ? ` (${comp.monthlyDiffCents > 0 ? '+' : '-'}${formatCurrencyFromCents(Math.abs(comp.monthlyDiffCents), plan.currency)}/mo)`
+                              : ''}
+                          </Badge>
+                        )}
+                        {comp?.changeDirection === 'current' && (
+                          <Badge variant="outline" className="text-[10px]">
+                            Baseline
+                          </Badge>
+                        )}
+                      </div>
                       <p className="text-[11px] text-muted-foreground">
                         {REGION_LABELS[plan.regionCode] ?? plan.regionCode} ·{' '}
                         {BILLING_CYCLE_LABELS[plan.billingCycle]}
                       </p>
                     </div>
-                    <p className="font-numeric text-base font-bold text-foreground">
-                      {formatCurrencyFromCents(plan.priceCents, plan.currency)}
-                    </p>
+                    {plan.pricingUnavailable ? (
+                      <Badge variant="warning">Pricing Unavailable</Badge>
+                    ) : (
+                      <p className="font-numeric text-base font-bold text-foreground">
+                        {formatCurrencyFromCents(plan.priceCents, plan.currency)}
+                      </p>
+                    )}
                   </div>
+
+                  {plan.planDescription && (
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      {plan.planDescription}
+                    </p>
+                  )}
 
                   {plan.features.length > 0 && (
                     <ul className="space-y-1 text-xs text-muted-foreground">
@@ -254,12 +344,12 @@ export function PlanCatalogueModal({
                       <span>Source: {plan.sourceLabel}</span>
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </a>
-                    <span>Verified {formatShortDate(plan.lastVerifiedAt)}</span>
+                    <span>Updated {formatShortDate(plan.lastVerifiedAt)}</span>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  {plan.supportsDirectCheckout ? (
+                  {plan.supportsDirectCheckout && !plan.pricingUnavailable ? (
                     <Button
                       size="sm"
                       className="w-full"
@@ -295,7 +385,8 @@ export function PlanCatalogueModal({
                   )}
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
 

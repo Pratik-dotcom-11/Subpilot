@@ -180,8 +180,10 @@ function mapServicePlan(row: PlanRow): ServicePlanRecord {
   return {
     id: row.id,
     serviceId: row.service_id,
+    userId: row.user_id ?? null,
     planSlug: row.plan_slug,
     planName: row.plan_name,
+    planDescription: row.plan_description ?? null,
     billingCycle: row.billing_cycle as BillingCycle,
     regionCode: row.region_code as ServicePlanRecord['regionCode'],
     currency: row.currency,
@@ -190,7 +192,11 @@ function mapServicePlan(row: PlanRow): ServicePlanRecord {
     sourceLabel: row.source_label,
     sourceUrl: row.source_url,
     lastVerifiedAt: row.last_verified_at,
+    updatedAt: row.updated_at,
     supportsDirectCheckout: row.supports_direct_checkout,
+    isActive: row.is_active,
+    pricingUnavailable: row.pricing_unavailable,
+    tierRank: row.tier_rank ?? 1,
   }
 }
 
@@ -227,21 +233,154 @@ export const gmailService = {
     }, 'Failed to load service directory.')
   },
 
-  async listServicePlans(serviceId?: string): Promise<ServiceResult<ServicePlanRecord[]>> {
+  async listServicePlans(
+    serviceId?: string,
+    includeInactive = false,
+  ): Promise<ServiceResult<ServicePlanRecord[]>> {
     if (!supabase) return { data: [], error: null }
     return executeService(async () => {
       const client = requireSupabaseClient()
       let query = client
         .from('service_plans')
         .select('*')
+        .order('tier_rank', { ascending: true })
         .order('price_cents', { ascending: true })
       if (serviceId) {
         query = query.eq('service_id', serviceId)
+      }
+      if (!includeInactive) {
+        query = query.eq('is_active', true)
       }
       const { data, error } = await query
       if (error) throw error
       return (data ?? []).map(mapServicePlan)
     }, 'Failed to load regional subscription plans.')
+  },
+
+  async createCatalogPlan(
+    userId: string | null,
+    input: {
+      serviceId: string
+      planName: string
+      planDescription?: string | null
+      billingCycle: 'weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'annual'
+      regionCode: ServicePlanRecord['regionCode']
+      currency: string
+      priceCents: number
+      features: string[]
+      sourceLabel: string
+      sourceUrl: string
+      pricingUnavailable?: boolean
+      tierRank?: number
+    },
+  ): Promise<ServiceResult<ServicePlanRecord>> {
+    if (!supabase || !userId) {
+      return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
+    }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const safeSourceUrl = sanitizeExternalHttpUrl(input.sourceUrl)
+      if (!safeSourceUrl) {
+        throw { code: 'INVALID_URL', message: 'Pricing source URL must be a valid http(s) link.' }
+      }
+      const slugBase = input.planName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 32)
+      const planSlug = `${slugBase || 'plan'}-${Date.now().toString(36)}`
+      const { data, error } = await client
+        .from('service_plans')
+        .insert({
+          user_id: userId,
+          service_id: input.serviceId,
+          plan_slug: planSlug,
+          plan_name: input.planName.trim(),
+          plan_description: input.planDescription?.trim() ?? null,
+          billing_cycle: input.billingCycle,
+          region_code: input.regionCode,
+          currency: input.currency,
+          price_cents: Math.max(0, Math.round(input.priceCents)),
+          features: input.features,
+          source_label: input.sourceLabel.trim() || 'User verified official site',
+          source_url: safeSourceUrl,
+          last_verified_at: new Date().toISOString().slice(0, 10),
+          is_active: true,
+          pricing_unavailable: Boolean(input.pricingUnavailable),
+          tier_rank: input.tierRank ?? 2,
+          supports_direct_checkout: false,
+        })
+        .select('*')
+        .single()
+      if (error || !data) throw error ?? new Error('Unable to create plan.')
+      return mapServicePlan(data)
+    }, 'Failed to create catalogue plan.')
+  },
+
+  async updateCatalogPlan(
+    planId: string,
+    updates: {
+      planName?: string
+      planDescription?: string | null
+      billingCycle?: 'weekly' | 'monthly' | 'quarterly' | 'half_yearly' | 'annual'
+      regionCode?: ServicePlanRecord['regionCode']
+      currency?: string
+      priceCents?: number
+      features?: string[]
+      sourceLabel?: string
+      sourceUrl?: string
+      isActive?: boolean
+      pricingUnavailable?: boolean
+      tierRank?: number
+    },
+  ): Promise<ServiceResult<ServicePlanRecord>> {
+    if (!supabase) {
+      return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
+    }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const safeSourceUrl = updates.sourceUrl ? sanitizeExternalHttpUrl(updates.sourceUrl) : undefined
+      if (updates.sourceUrl && !safeSourceUrl) {
+        throw { code: 'INVALID_URL', message: 'Source URL must be valid http(s).' }
+      }
+      const { data, error } = await client
+        .from('service_plans')
+        .update({
+          ...(updates.planName !== undefined ? { plan_name: updates.planName.trim() } : {}),
+          ...(updates.planDescription !== undefined
+            ? { plan_description: updates.planDescription?.trim() ?? null }
+            : {}),
+          ...(updates.billingCycle !== undefined ? { billing_cycle: updates.billingCycle } : {}),
+          ...(updates.regionCode !== undefined ? { region_code: updates.regionCode } : {}),
+          ...(updates.currency !== undefined ? { currency: updates.currency } : {}),
+          ...(updates.priceCents !== undefined
+            ? { price_cents: Math.max(0, Math.round(updates.priceCents)) }
+            : {}),
+          ...(updates.features !== undefined ? { features: updates.features } : {}),
+          ...(updates.sourceLabel !== undefined ? { source_label: updates.sourceLabel.trim() } : {}),
+          ...(safeSourceUrl ? { source_url: safeSourceUrl } : {}),
+          ...(updates.isActive !== undefined ? { is_active: updates.isActive } : {}),
+          ...(updates.pricingUnavailable !== undefined
+            ? { pricing_unavailable: updates.pricingUnavailable }
+            : {}),
+          ...(updates.tierRank !== undefined ? { tier_rank: updates.tierRank } : {}),
+          last_verified_at: new Date().toISOString().slice(0, 10),
+        })
+        .eq('id', planId)
+        .select('*')
+        .single()
+      if (error || !data) throw error ?? new Error('Unable to update plan.')
+      return mapServicePlan(data)
+    }, 'Failed to update catalogue plan.')
+  },
+
+  async deleteCatalogPlan(planId: string): Promise<ServiceResult<void>> {
+    if (!supabase) return { data: undefined, error: null }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { error } = await client.from('service_plans').delete().eq('id', planId)
+      if (error) throw error
+    }, 'Failed to delete catalogue plan.')
   },
 
   async listSubscriptionEvidence(

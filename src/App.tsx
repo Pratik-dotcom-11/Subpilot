@@ -18,6 +18,7 @@ import {
   NotFoundPage,
   OnboardingPage,
   PaymentsPage,
+  PlansPage,
   SettingsPage,
   SimulatorPage,
   SubscriptionDetailPage,
@@ -75,6 +76,14 @@ export default function App() {
                       element={
                         <ProtectedRoute>
                           <ImportSubscriptionPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path={ROUTES.plans}
+                      element={
+                        <ProtectedRoute>
+                          <PlansPage />
                         </ProtectedRoute>
                       }
                     />

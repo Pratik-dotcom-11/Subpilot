@@ -26,6 +26,7 @@ export const ROUTES = {
   subscriptions: '/subscriptions',
   subscriptionDetail: (id: string) => `/subscriptions/${id}`,
   import: '/import',
+  plans: '/plans',
   payments: '/payments',
   calendar: '/calendar',
   analytics: '/analytics',

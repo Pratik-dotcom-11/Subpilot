@@ -761,15 +761,21 @@ export type Database = {
           currency: string
           features: string[]
           id: string
+          is_active: boolean
           last_verified_at: string
+          plan_description: string | null
           plan_name: string
           plan_slug: string
           price_cents: number
+          pricing_unavailable: boolean
           region_code: string
           service_id: string
           source_label: string
           source_url: string
           supports_direct_checkout: boolean
+          tier_rank: number
+          updated_at: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -778,15 +784,21 @@ export type Database = {
           currency: string
           features?: string[]
           id?: string
+          is_active?: boolean
           last_verified_at?: string
+          plan_description?: string | null
           plan_name: string
           plan_slug: string
           price_cents: number
+          pricing_unavailable?: boolean
           region_code?: string
           service_id: string
           source_label: string
           source_url: string
           supports_direct_checkout?: boolean
+          tier_rank?: number
+          updated_at?: string
+          user_id?: string | null
         }
         Update: {
           billing_cycle?: string
@@ -794,15 +806,21 @@ export type Database = {
           currency?: string
           features?: string[]
           id?: string
+          is_active?: boolean
           last_verified_at?: string
+          plan_description?: string | null
           plan_name?: string
           plan_slug?: string
           price_cents?: number
+          pricing_unavailable?: boolean
           region_code?: string
           service_id?: string
           source_label?: string
           source_url?: string
           supports_direct_checkout?: boolean
+          tier_rank?: number
+          updated_at?: string
+          user_id?: string | null
         }
         Relationships: [
           {

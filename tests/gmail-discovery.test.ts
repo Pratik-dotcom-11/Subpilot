@@ -17,6 +17,12 @@ import {
   getProviderAdapterForService,
   registerProviderAdapter,
 } from '../src/features/import/providerAdapters.ts'
+import {
+  comparePlanWithBaseline,
+  detectDefaultUserRegion,
+  identifyMatchingPlan,
+  sortPlansWithRegionPriority,
+} from '../src/features/import/planComparison.ts'
 import { resolveUnifiedSubscriptionStatus } from '../src/features/intelligence/statusEngine.ts'
 import type { ServicePlanRecord, Subscription } from '../src/types/subscription.ts'
 
@@ -423,4 +429,101 @@ test('resolveUnifiedSubscriptionStatus prioritizes authoritative provider data o
   })
   assert.equal(staleRes.isOutdated, true)
   assert.equal(staleRes.errorCode, 'OUTDATED_INFORMATION')
+})
+
+test('planComparison prioritizes India/INR, identifies matching plans, and computes upgrade/downgrade diffs', () => {
+  assert.equal(detectDefaultUserRegion('INR', 'Asia/Kolkata'), 'IN')
+  assert.equal(detectDefaultUserRegion('USD', 'America/New_York'), 'US')
+
+  const plans: ServicePlanRecord[] = [
+    {
+      id: 'p-us',
+      serviceId: 's1',
+      planSlug: 'standard-us',
+      planName: 'Standard',
+      planDescription: 'US Standard',
+      billingCycle: 'monthly',
+      regionCode: 'US',
+      currency: 'USD',
+      priceCents: 1549,
+      features: ['1080p Full HD', '2 screens'],
+      sourceLabel: 'Netflix US',
+      sourceUrl: 'https://help.netflix.com',
+      lastVerifiedAt: '2026-12-07',
+      updatedAt: '2026-12-07T00:00:00Z',
+      supportsDirectCheckout: false,
+      isActive: true,
+      pricingUnavailable: false,
+      tierRank: 3,
+    },
+    {
+      id: 'p-in-mob',
+      serviceId: 's1',
+      planSlug: 'mobile',
+      planName: 'Mobile',
+      planDescription: 'India Mobile',
+      billingCycle: 'monthly',
+      regionCode: 'IN',
+      currency: 'INR',
+      priceCents: 14900,
+      features: ['480p SD', '1 mobile device'],
+      sourceLabel: 'Netflix India',
+      sourceUrl: 'https://help.netflix.com',
+      lastVerifiedAt: '2026-12-07',
+      updatedAt: '2026-12-07T00:00:00Z',
+      supportsDirectCheckout: false,
+      isActive: true,
+      pricingUnavailable: false,
+      tierRank: 1,
+    },
+    {
+      id: 'p-in-prem',
+      serviceId: 's1',
+      planSlug: 'premium',
+      planName: 'Premium 4K',
+      planDescription: 'India Premium',
+      billingCycle: 'monthly',
+      regionCode: 'IN',
+      currency: 'INR',
+      priceCents: 64900,
+      features: ['4K Ultra HD', '4 devices', 'Spatial audio'],
+      sourceLabel: 'Netflix India',
+      sourceUrl: 'https://help.netflix.com',
+      lastVerifiedAt: '2026-12-07',
+      updatedAt: '2026-12-07T00:00:00Z',
+      supportsDirectCheckout: false,
+      isActive: true,
+      pricingUnavailable: false,
+      tierRank: 4,
+    },
+  ]
+
+  const sorted = sortPlansWithRegionPriority(plans, 'IN')
+  assert.equal(sorted[0]?.id, 'p-in-mob')
+  assert.equal(sorted[1]?.id, 'p-in-prem')
+
+  const matched = identifyMatchingPlan(plans, { amountCents: 64900, currency: 'INR', billingCycle: 'monthly' })
+  assert.equal(matched.matchedPlan?.id, 'p-in-prem')
+  assert.equal(matched.confidence, 'inferred')
+
+  const unmatched = identifyMatchingPlan(plans, { amountCents: 99900, currency: 'INR' })
+  assert.equal(unmatched.matchedPlan, null)
+  assert.equal(unmatched.confidence, 'unmatched')
+
+  const upgradeDiff = comparePlanWithBaseline(
+    {
+      id: 'p-in-mob',
+      planName: 'Mobile',
+      amountCents: 14900,
+      currency: 'INR',
+      billingCycle: 'monthly',
+      features: ['480p SD', '1 mobile device'],
+      tierRank: 1,
+    },
+    plans[2]!,
+  )
+  assert.equal(upgradeDiff.changeDirection, 'upgrade')
+  assert.equal(upgradeDiff.monthlyDiffCents, 50000)
+  assert.ok(upgradeDiff.addedFeatures.includes('4K Ultra HD'))
+  assert.ok(upgradeDiff.removedFeatures.includes('480p SD'))
 })
