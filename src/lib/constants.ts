@@ -4,9 +4,11 @@ import type {
   EmailCategory,
   ImportanceLevel,
   PaymentIntegrationStatus,
+  PurchaseAvailability,
   SatisfactionLevel,
   SubscriptionCategory,
   SubscriptionStatus,
+  SubscriptionStatusSource,
   UsageFrequency,
 } from '@/types'
 
@@ -63,10 +65,25 @@ export const BILLING_CYCLE_LABELS: Record<BillingCycle, string> = {
 
 export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
   active: 'Active',
+  trial: 'Trial',
   paused: 'Paused',
   canceled: 'Cancelled',
-  trial: 'Trial',
-  payment_failed: 'Payment Failed',
+  expired: 'Expired',
+  payment_failed: 'Payment failed',
+  unknown: 'Unknown',
+}
+
+export const STATUS_SOURCE_LABELS: Record<SubscriptionStatusSource, string> = {
+  provider_verified: 'Provider verified',
+  gmail_evidence: 'Gmail evidence',
+  user_confirmed: 'User confirmed',
+  manually_entered: 'Manually entered',
+}
+
+export const PURCHASE_AVAILABILITY_LABELS: Record<PurchaseAvailability, string> = {
+  direct_sandbox: 'Direct Sandbox Checkout',
+  external_only: 'External Merchant Site',
+  unavailable: 'Unavailable in-app',
 }
 
 export const DETECTION_STATUS_CATEGORY_LABELS: Record<DetectionCategoryStatus, string> = {
@@ -97,13 +114,16 @@ export const PAYMENT_INTEGRATION_LABELS: Record<PaymentIntegrationStatus, string
 export const SUBSCRIPTION_CATEGORY_LABELS: Record<SubscriptionCategory, string> = {
   entertainment: 'Entertainment',
   music: 'Music',
+  video_streaming: 'Video streaming',
   productivity: 'Productivity',
-  education: 'Education',
-  cloud_storage: 'Cloud Storage',
-  software: 'Software',
+  ai_tools: 'AI tools',
+  cloud_storage: 'Cloud storage',
   gaming: 'Gaming',
+  education: 'Education',
+  software: 'Software',
   fitness: 'Fitness',
   shopping: 'Shopping',
+  other_memberships: 'Other memberships',
   other: 'Other',
 }
 

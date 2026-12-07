@@ -11,7 +11,17 @@ export type SubscriptionStatus =
   | 'trial'
   | 'paused'
   | 'canceled'
+  | 'expired'
   | 'payment_failed'
+  | 'unknown'
+
+export type SubscriptionStatusSource =
+  | 'provider_verified'
+  | 'gmail_evidence'
+  | 'user_confirmed'
+  | 'manually_entered'
+
+export type PurchaseAvailability = 'direct_sandbox' | 'external_only' | 'unavailable'
 
 export type SubscriptionSource = 'manual' | 'directory' | 'gmail_discovery'
 
@@ -57,13 +67,16 @@ export type PaymentVerificationSource = 'razorpay_verified' | 'manual_user_recor
 export type SubscriptionCategory =
   | 'entertainment'
   | 'music'
+  | 'video_streaming'
   | 'productivity'
+  | 'ai_tools'
   | 'education'
   | 'cloud_storage'
   | 'software'
   | 'gaming'
   | 'fitness'
   | 'shopping'
+  | 'other_memberships'
   | 'other'
 
 export type UsageFrequency =
@@ -152,6 +165,8 @@ export interface Subscription {
   serviceId?: string | null
   planId?: string | null
   evidenceStatus?: EvidenceStatus
+  statusSource?: SubscriptionStatusSource
+  logoUrl?: string | null
   lastEvidenceCheckedAt?: string | null
   notes: string | null
   websiteUrl: string | null
@@ -194,6 +209,8 @@ export interface CreateSubscriptionInput {
   serviceId?: string | null
   planId?: string | null
   evidenceStatus?: EvidenceStatus
+  statusSource?: SubscriptionStatusSource
+  logoUrl?: string | null
   notes?: string | null
   websiteUrl?: string | null
   evaluation?: {
@@ -276,8 +293,40 @@ export interface DirectoryService {
   typicalPriceCents: number | null
   defaultCurrency: string
   logoUrl: string | null
+  websiteUrl: string | null
   officialBillingUrl: string | null
   supportsDirectPayment: boolean
+  supportedRegions: string[]
+  purchaseAvailability: PurchaseAvailability
+  lastPricingUpdatedAt: string
+  description: string | null
+  isCustomService?: boolean
+}
+
+export type ImportRequestStatus =
+  | 'pending_check'
+  | 'evidence_checked'
+  | 'awaiting_confirmation'
+  | 'confirmed'
+  | 'merged_existing'
+  | 'cancelled'
+
+export interface SubscriptionImportRequest {
+  id: string
+  serviceId: string | null
+  serviceName: string
+  selectedPlanId: string | null
+  requestStatus: ImportRequestStatus
+  detectedStatus: SubscriptionStatus
+  statusSource: SubscriptionStatusSource
+  providerIntegrationState: 'authorized_sandbox' | 'merchant_partnership_required'
+  purchaseAvailability: PurchaseAvailability
+  duplicateSubscriptionId: string | null
+  gmailMessageId: string | null
+  evidenceSummary: string | null
+  resultSubscriptionId: string | null
+  createdAt: string
+  updatedAt: string
 }
 
 export interface ConnectedEmailAccount {
@@ -415,9 +464,21 @@ export interface ServiceEvidenceCheckResult {
   serviceName: string
   evidenceStatus: 'gmail_verified' | 'provider_api_verified' | 'external_unverified'
   detectedStatus: string
+  statusSource?: SubscriptionStatusSource
   confidence: DetectionConfidence
   providerIntegrationState: 'authorized_sandbox' | 'merchant_partnership_required'
+  purchaseAvailability?: PurchaseAvailability
   summary: string
   matchedEmailSubject: string | null
   matchedSender: string | null
+  matchedMessageId?: string | null
+  duplicate?: {
+    id: string
+    name: string
+    status: string
+    amountCents: number
+    currency: string
+    billingCycle: string
+    archivedAt: string | null
+  } | null
 }

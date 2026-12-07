@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  getCategoryLabel,
+  PURCHASE_AVAILABILITY_LABELS,
+  STATUS_SOURCE_LABELS,
+  SUBSCRIPTION_STATUS_LABELS,
+} from '../src/lib/constants.ts'
+import {
   findDuplicateSubscription,
   parseSubscriptionEmail,
 } from '../src/features/import/gmailParser.ts'
@@ -281,4 +287,37 @@ test('parseSubscriptionEmail computes confidenceScore, evidenceDate, and all 5 d
   assert.ok(unknown)
   assert.equal(unknown.detectionCategoryStatus, 'unknown')
   assert.ok(unknown.confidenceScore < 40)
+})
+
+test('Universal Import System supports all required statuses, status sources, purchase availability, and categories', () => {
+  assert.equal(SUBSCRIPTION_STATUS_LABELS.active, 'Active')
+  assert.equal(SUBSCRIPTION_STATUS_LABELS.trial, 'Trial')
+  assert.equal(SUBSCRIPTION_STATUS_LABELS.canceled, 'Cancelled')
+  assert.equal(SUBSCRIPTION_STATUS_LABELS.expired, 'Expired')
+  assert.equal(SUBSCRIPTION_STATUS_LABELS.payment_failed, 'Payment failed')
+  assert.equal(SUBSCRIPTION_STATUS_LABELS.unknown, 'Unknown')
+
+  assert.equal(STATUS_SOURCE_LABELS.provider_verified, 'Provider verified')
+  assert.equal(STATUS_SOURCE_LABELS.gmail_evidence, 'Gmail evidence')
+  assert.equal(STATUS_SOURCE_LABELS.user_confirmed, 'User confirmed')
+  assert.equal(STATUS_SOURCE_LABELS.manually_entered, 'Manually entered')
+
+  assert.equal(PURCHASE_AVAILABILITY_LABELS.direct_sandbox, 'Direct Sandbox Checkout')
+  assert.equal(PURCHASE_AVAILABILITY_LABELS.external_only, 'External Merchant Site')
+  assert.equal(PURCHASE_AVAILABILITY_LABELS.unavailable, 'Unavailable in-app')
+
+  for (const cat of [
+    'entertainment',
+    'music',
+    'video_streaming',
+    'productivity',
+    'ai_tools',
+    'cloud_storage',
+    'gaming',
+    'education',
+    'software',
+    'other_memberships',
+  ]) {
+    assert.ok(getCategoryLabel(cat).length > 0)
+  }
 })

@@ -2,15 +2,20 @@ import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  Eye,
   FileUp,
   Inbox,
+  Layers,
   Link2Off,
   MailCheck,
+  Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   XCircle,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
@@ -27,10 +32,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { findDuplicateSubscription } from '@/features/import/gmailParser'
+import { ImportWorkflowModal } from '@/features/import/ImportWorkflowModal'
 import { PlanCatalogueModal } from '@/features/import/PlanCatalogueModal'
 import { getEvidenceStatusBadge } from '@/features/import/providerAdapters'
 import { TRIAL_REMINDER_OPTIONS } from '@/features/calendar/schedule'
-import { useSubscriptions } from '@/features/subscriptions'
+import { SubscriptionFormModal, useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -41,10 +47,13 @@ import {
   EMAIL_CATEGORY_LABELS,
   PAYMENT_INTEGRATION_LABELS,
   PAYMENT_METHOD_SUGGESTIONS,
+  PURCHASE_AVAILABILITY_LABELS,
   ROUTES,
+  STATUS_SOURCE_LABELS,
   SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   SUPPORTED_CURRENCIES,
+  getCategoryLabel,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import {
@@ -56,6 +65,7 @@ import {
 import type {
   BillingCycle,
   ConnectedEmailAccount,
+  CreateSubscriptionInput,
   DetectedSubscription,
   DirectoryService,
   EmailSyncJob,
@@ -63,7 +73,9 @@ import type {
   SelectOption,
   ServiceEvidenceCheckResult,
   ServicePlanRecord,
+  Subscription,
   SubscriptionCategory,
+  SubscriptionImportRequest,
   SubscriptionSource,
   SubscriptionStatus,
 } from '@/types'
@@ -71,7 +83,7 @@ import { formatCurrencyFromCents } from '@/utils/currency'
 import { formatShortDate } from '@/utils/date'
 import { isValidOptionalUrl, normalizeWebsiteUrl } from '@/utils/validation'
 
-type ImportTab = 'directory' | 'gmail' | 'custom'
+type ImportTab = 'directory' | 'workspace' | 'gmail' | 'custom'
 
 const CATEGORY_OPTIONS: readonly SelectOption<SubscriptionCategory>[] = (
   Object.entries(SUBSCRIPTION_CATEGORY_LABELS) as [SubscriptionCategory, string][]
@@ -111,14 +123,23 @@ export function ImportSubscriptionPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { notify } = useNotifications()
-  const { subscriptions, createSubscription, updateSubscription } = useSubscriptions()
+  const {
+    subscriptions,
+    archivedSubscriptions,
+    allSubscriptions,
+    createSubscription,
+    updateSubscription,
+    deleteSubscription,
+  } = useSubscriptions()
   const [defaultCurrencyPref, setDefaultCurrencyPref] = useState<string>(DEFAULT_CURRENCY)
   const [defaultReminderPref, setDefaultReminderPref] = useState<number>(3)
 
   const initialTab = useMemo<ImportTab>(() => {
     const params = new URLSearchParams(location.search)
     const tab = params.get('tab')
-    if (tab === 'gmail' || tab === 'custom' || tab === 'directory') return tab
+    if (tab === 'gmail' || tab === 'custom' || tab === 'directory' || tab === 'workspace') {
+      return tab
+    }
     if (params.get('code') && params.get('state')) return 'gmail'
     return 'directory'
   }, [location.search])
@@ -126,14 +147,25 @@ export function ImportSubscriptionPage() {
   const [activeTab, setActiveTab] = useState<ImportTab>(initialTab)
   const [directoryServices, setDirectoryServices] = useState<DirectoryService[]>([])
   const [servicePlans, setServicePlans] = useState<ServicePlanRecord[]>([])
+  const [importRequests, setImportRequests] = useState<SubscriptionImportRequest[]>([])
   const [directoryLoading, setDirectoryLoading] = useState(true)
   const [directoryQuery, setDirectoryQuery] = useState('')
   const [directoryCategory, setDirectoryCategory] = useState<string>('all')
+  const [directoryRegion, setDirectoryRegion] = useState<string>('all')
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([])
   const [isImportingSelected, setIsImportingSelected] = useState(false)
   const [isCheckingEvidence, setIsCheckingEvidence] = useState(false)
   const [evidenceResults, setEvidenceResults] = useState<ServiceEvidenceCheckResult[]>([])
   const [exploringService, setExploringService] = useState<DirectoryService | null>(null)
+  const [importingService, setImportingService] = useState<DirectoryService | null>(null)
+
+  // Workspace tab state (Part E)
+  const [workspaceQuery, setWorkspaceQuery] = useState('')
+  const [workspaceCategory, setWorkspaceCategory] = useState<string>('all')
+  const [workspaceStatus, setWorkspaceStatus] = useState<string>('all')
+  const [showArchivedWorkspace, setShowArchivedWorkspace] = useState(false)
+  const [editingWorkspaceSub, setEditingWorkspaceSub] = useState<Subscription | null>(null)
+  const [workspaceBusyId, setWorkspaceBusyId] = useState<string | null>(null)
 
   const [oauthConfigured, setOauthConfigured] = useState(false)
   const [gmailAccount, setGmailAccount] = useState<ConnectedEmailAccount | null>(null)
@@ -159,11 +191,14 @@ export function ImportSubscriptionPage() {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly')
   const [status, setStatus] = useState<SubscriptionStatus>('active')
   const [billingDay, setBillingDay] = useState('')
+  const [startedAt, setStartedAt] = useState(() => new Date().toISOString().slice(0, 10))
   const [nextBillingDate, setNextBillingDate] = useState(defaultNextBillingDate)
   const [paymentMethod, setPaymentMethod] = useState('UPI')
   const [paymentIntegrationStatus, setPaymentIntegrationStatus] =
     useState<PaymentIntegrationStatus>('external_only')
   const [websiteUrl, setWebsiteUrl] = useState('')
+  const [logoUrl, setLogoUrl] = useState('')
+  const [saveToDirectory, setSaveToDirectory] = useState(false)
   const [autoRenew, setAutoRenew] = useState(true)
   const [reminderDays, setReminderDays] = useState('3')
   const [notes, setNotes] = useState('')
@@ -172,9 +207,10 @@ export function ImportSubscriptionPage() {
   const [customError, setCustomError] = useState<string | null>(null)
 
   const loadDirectoryAndGmail = useCallback(async () => {
-    const [dirRes, plansRes, oauthRes, detRes, jobsRes, prefRes] = await Promise.all([
+    const [dirRes, plansRes, reqsRes, oauthRes, detRes, jobsRes, prefRes] = await Promise.all([
       gmailService.listDirectoryServices(),
       gmailService.listServicePlans(),
+      gmailService.listImportRequests(user?.id ?? null),
       gmailService.getOAuthStatus(),
       gmailService.listDetections(user?.id ?? null),
       gmailService.listSyncJobs(user?.id ?? null),
@@ -182,6 +218,7 @@ export function ImportSubscriptionPage() {
     ])
     setDirectoryServices(dirRes.data ?? [])
     setServicePlans(plansRes.data ?? [])
+    setImportRequests(reqsRes.data ?? [])
     setDirectoryLoading(false)
     if (oauthRes.data) {
       setOauthConfigured(oauthRes.data.oauthConfigured)
@@ -248,10 +285,29 @@ export function ImportSubscriptionPage() {
     const q = directoryQuery.trim().toLowerCase()
     return directoryServices.filter((svc) => {
       if (directoryCategory !== 'all' && svc.category !== directoryCategory) return false
+      if (
+        directoryRegion !== 'all' &&
+        !svc.supportedRegions.includes(directoryRegion)
+      ) {
+        return false
+      }
       if (!q) return true
-      return `${svc.name} ${svc.category} ${svc.slug}`.toLowerCase().includes(q)
+      return `${svc.name} ${svc.category} ${svc.slug} ${svc.description ?? ''}`.toLowerCase().includes(q)
     })
-  }, [directoryCategory, directoryQuery, directoryServices])
+  }, [directoryCategory, directoryQuery, directoryRegion, directoryServices])
+
+  const filteredWorkspaceSubs = useMemo(() => {
+    const base = showArchivedWorkspace ? allSubscriptions : subscriptions
+    const q = workspaceQuery.trim().toLowerCase()
+    return base.filter((sub) => {
+      if (workspaceCategory !== 'all' && sub.category !== workspaceCategory) return false
+      if (workspaceStatus !== 'all' && sub.status !== workspaceStatus) return false
+      if (!q) return true
+      return `${sub.name} ${sub.vendor ?? ''} ${sub.planName ?? ''} ${sub.category}`
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [allSubscriptions, showArchivedWorkspace, subscriptions, workspaceCategory, workspaceQuery, workspaceStatus])
 
   const pendingDetections = useMemo(
     () => detections.filter((d) => d.reviewStatus === 'pending'),
@@ -289,53 +345,74 @@ export function ImportSubscriptionPage() {
     setActiveTab('custom')
   }
 
-  const quickImportDirectoryService = async (svc: DirectoryService) => {
-    const amountCents = svc.typicalPriceCents ?? 0
-    const created = await createSubscription({
-      name: svc.name,
-      vendor: svc.name,
-      serviceId: svc.id,
-      category: svc.category,
-      amountCents,
-      currency: svc.defaultCurrency || defaultCurrencyPref,
-      billingCycle: svc.defaultBillingCycle,
-      status: 'active',
-      nextBillingDate: defaultNextBillingDate(),
-      source: 'directory',
-      paymentIntegrationStatus: svc.supportsDirectPayment ? 'direct_razorpay' : 'external_only',
-      evidenceStatus: 'external_unverified',
-      websiteUrl: svc.officialBillingUrl,
-      reminderDaysBefore: defaultReminderPref,
-      autoRenew: true,
-    })
-    if (created.error || !created.data) {
+  const quickImportDirectoryService = (svc: DirectoryService) => {
+    setImportingService(svc)
+  }
+
+  const handleWorkspaceRemove = async (sub: Subscription) => {
+    setWorkspaceBusyId(sub.id)
+    const res = sub.archivedAt
+      ? await deleteSubscription(sub.id)
+      : await updateSubscription(sub.id, { archivedAt: new Date().toISOString() })
+    setWorkspaceBusyId(null)
+    if (res.error) {
       notify({
-        title: 'Import failed',
-        description: created.error?.message || 'Unable to import service.',
+        title: 'Action failed',
+        description: res.error.message,
         variant: 'error',
       })
       return
     }
-    await paymentService.appendActivityLog(
-      user?.id ?? null,
-      created.data.id,
-      'imported_directory',
-      `Imported ${svc.name} from Subpilot directory`,
-      'user',
-    )
-    const evRes = await gmailService.checkServiceEvidence({
-      serviceIds: [svc.id],
-      subscriptionId: created.data.id,
-      runLiveGmailSearch: gmailAccount?.status === 'connected',
+    notify({
+      title: sub.archivedAt ? `${sub.name} deleted` : `${sub.name} removed from active workspace`,
+      description: sub.archivedAt
+        ? 'Permanently removed from your Subpilot workspace.'
+        : 'Moved to archived subscriptions — you can Reimport it anytime.',
+      variant: 'info',
     })
-    if (evRes.data?.results) {
-      setEvidenceResults(evRes.data.results)
+  }
+
+  const handleWorkspaceReimport = async (sub: Subscription) => {
+    const matchedDir = directoryServices.find(
+      (svc) => svc.id === sub.serviceId || svc.name.toLowerCase() === sub.name.toLowerCase(),
+    )
+    if (matchedDir) {
+      setImportingService(matchedDir)
+      return
+    }
+    setWorkspaceBusyId(sub.id)
+    const res = await updateSubscription(sub.id, {
+      archivedAt: null,
+      status: sub.status === 'canceled' || sub.status === 'expired' ? 'active' : sub.status,
+      statusSource: 'user_confirmed',
+    })
+    setWorkspaceBusyId(null)
+    if (res.error) {
+      notify({ title: 'Reimport failed', description: res.error.message, variant: 'error' })
+      return
     }
     notify({
-      title: `${svc.name} imported`,
-      description: 'Checked available Gmail & provider evidence cleanly.',
+      title: `${sub.name} reimported`,
+      description: 'Restored into your active personal workspace.',
       variant: 'success',
     })
+  }
+
+  const handleWorkspaceEditSubmit = async (input: CreateSubscriptionInput) => {
+    if (!editingWorkspaceSub) return
+    const res = await updateSubscription(editingWorkspaceSub.id, {
+      ...input,
+      statusSource:
+        input.status !== editingWorkspaceSub.status
+          ? 'user_confirmed'
+          : editingWorkspaceSub.statusSource,
+    })
+    if (res.error) {
+      notify({ title: 'Update failed', description: res.error.message, variant: 'error' })
+      return
+    }
+    notify({ title: `${input.name} updated`, variant: 'success' })
+    setEditingWorkspaceSub(null)
   }
 
   const toggleServiceSelection = (serviceId: string) => {
@@ -664,16 +741,31 @@ export function ImportSubscriptionPage() {
     e.preventDefault()
     setCustomError(null)
     if (!name.trim()) {
-      setCustomError('Service name is required.')
+      setCustomError('Application name is required.')
+      return
+    }
+    const existingDuplicate = subscriptions.find(
+      (sub) =>
+        !sub.archivedAt &&
+        sub.name.trim().toLowerCase() === name.trim().toLowerCase(),
+    )
+    if (existingDuplicate) {
+      setCustomError(
+        `${existingDuplicate.name} is already active in your workspace. Manage or update it in My Workspace instead of creating a duplicate.`,
+      )
       return
     }
     const parsedAmount = Number.parseFloat(amountInput)
     if (Number.isNaN(parsedAmount) || parsedAmount < 0) {
-      setCustomError('Enter a valid non-negative amount.')
+      setCustomError('Enter a valid non-negative price.')
       return
     }
     if (websiteUrl.trim() && !isValidOptionalUrl(websiteUrl)) {
-      setCustomError('Official billing URL must be a valid http(s) address.')
+      setCustomError('Official website URL must be a valid http(s) address.')
+      return
+    }
+    if (logoUrl.trim() && !isValidOptionalUrl(logoUrl)) {
+      setCustomError('Logo URL must be a valid http(s) image link.')
       return
     }
     const parsedDay = billingDay.trim() ? Number.parseInt(billingDay, 10) : null
@@ -694,6 +786,26 @@ export function ImportSubscriptionPage() {
       uploadedReceiptPath = uploadRes.data
     }
 
+    const normalizedSite = websiteUrl.trim() ? normalizeWebsiteUrl(websiteUrl) : null
+    const normalizedLogo = logoUrl.trim() ? normalizeWebsiteUrl(logoUrl) : null
+    let customServiceId: string | null = null
+
+    if (saveToDirectory && normalizedSite && user?.id) {
+      const dirCreated = await gmailService.createCustomDirectoryService(user.id, {
+        name: name.trim(),
+        websiteUrl: normalizedSite,
+        category,
+        logoUrl: normalizedLogo,
+        defaultCurrency: currency,
+        typicalPriceCents: Math.round(parsedAmount * 100),
+        billingCycle,
+        description: notes.trim() || null,
+      })
+      if (dirCreated.data) {
+        customServiceId = dirCreated.data.id
+      }
+    }
+
     const res = await createSubscription({
       name: name.trim(),
       vendor: vendor.trim() || null,
@@ -703,11 +815,15 @@ export function ImportSubscriptionPage() {
       currency,
       billingCycle,
       status,
+      statusSource: sourceTag === 'gmail_discovery' ? 'gmail_evidence' : 'manually_entered',
+      startedAt: startedAt || new Date().toISOString().slice(0, 10),
       nextBillingDate,
       billingDay: parsedDay,
       paymentMethod: paymentMethod.trim() || null,
       paymentIntegrationStatus,
-      websiteUrl: websiteUrl.trim() ? normalizeWebsiteUrl(websiteUrl) : null,
+      serviceId: customServiceId,
+      logoUrl: normalizedLogo,
+      websiteUrl: normalizedSite,
       autoRenew,
       reminderDaysBefore: Number.parseInt(reminderDays, 10) || 3,
       source: sourceTag,
@@ -728,23 +844,26 @@ export function ImportSubscriptionPage() {
       user?.id ?? null,
       res.data.id,
       'created',
-      `Added via ${sourceTag === 'gmail_discovery' ? 'Gmail Discovery' : sourceTag === 'directory' ? 'Directory' : 'Custom Form'}`,
+      `Added via ${sourceTag === 'gmail_discovery' ? 'Gmail Discovery' : sourceTag === 'directory' ? 'Directory' : 'Custom Application Import'}`,
       sourceTag === 'gmail_discovery' ? 'gmail_discovery' : 'user',
     )
 
     setIsSubmittingCustom(false)
     notify({
       title: `${res.data.name} saved`,
-      description: 'Your subscription is now tracked in Subpilot.',
+      description: customServiceId
+        ? 'Added to both your personal directory and active Subpilot workspace.'
+        : 'Your subscription is now tracked in your Subpilot workspace.',
       variant: 'success',
     })
-    navigate(ROUTES.subscriptions)
+    void loadDirectoryAndGmail()
+    setActiveTab('workspace')
   }
 
   return (
     <AppLayout
-      title="Import & Gmail Discovery"
-      subtitle="Search popular plans, connect Gmail read-only discovery, or add a custom subscription with private receipt storage."
+      title="Import Applications"
+      subtitle="Search global & custom subscription apps, verify Gmail/provider evidence, or manage your imported workspace."
     >
       <div className="relative space-y-6">
         <SectionAmbientGlow tone="dual" />
@@ -794,13 +913,14 @@ export function ImportSubscriptionPage() {
           className="inline-flex flex-wrap gap-2 rounded-xl border border-border bg-surface-elevated/70 p-1.5"
         >
           {[
-            { id: 'directory' as const, label: 'Service Explorer & Plans', icon: Search },
+            { id: 'directory' as const, label: `Application Directory (${directoryServices.length})`, icon: Search },
+            { id: 'workspace' as const, label: `My Workspace (${subscriptions.length})`, icon: Layers },
             {
               id: 'gmail' as const,
               label: `Gmail Discovery${pendingDetections.length > 0 ? ` (${pendingDetections.length})` : ''}`,
               icon: MailCheck,
             },
-            { id: 'custom' as const, label: 'Custom Subscription', icon: Plus },
+            { id: 'custom' as const, label: 'Custom Application', icon: Plus },
           ].map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.id
@@ -903,10 +1023,10 @@ export function ImportSubscriptionPage() {
                   </div>
                 )}
 
-                <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
+                <div className="grid gap-3 sm:grid-cols-[1fr_200px_170px]">
                   <FormField
-                    label="Search services"
-                    placeholder="Search Netflix, Spotify, YouTube Premium, Amazon Prime, ChatGPT..."
+                    label="Search applications"
+                    placeholder="Search Netflix, Spotify, ChatGPT, Claude, Notion, Coursera..."
                     value={directoryQuery}
                     onChange={(e) => setDirectoryQuery(e.target.value)}
                     leadingAddon={<Search className="h-4 w-4" />}
@@ -921,6 +1041,23 @@ export function ImportSubscriptionPage() {
                         ...CATEGORY_OPTIONS,
                       ]}
                       ariaLabel="Directory category filter"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="block text-sm font-medium text-foreground">Region</span>
+                    <DropdownSelect
+                      value={directoryRegion}
+                      onValueChange={setDirectoryRegion}
+                      options={[
+                        { value: 'all', label: 'All regions' },
+                        { value: 'IN', label: 'India (IN)' },
+                        { value: 'US', label: 'United States (US)' },
+                        { value: 'GB', label: 'United Kingdom (GB)' },
+                        { value: 'EU', label: 'Europe (EU)' },
+                        { value: 'CA', label: 'Canada (CA)' },
+                        { value: 'AU', label: 'Australia (AU)' },
+                      ]}
+                      ariaLabel="Directory region filter"
                     />
                   </div>
                 </div>
@@ -974,12 +1111,14 @@ export function ImportSubscriptionPage() {
                               <ServiceAvatar
                                 name={svc.name}
                                 category={svc.category}
-                                websiteUrl={svc.officialBillingUrl}
+                                websiteUrl={svc.websiteUrl ?? svc.officialBillingUrl}
+                                logoUrl={svc.logoUrl}
                               />
                               <div>
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <p className="text-sm font-semibold text-foreground">{svc.name}</p>
-                                  {alreadyTracked && <Badge variant="success">Tracked</Badge>}
+                                  {svc.isCustomService && <Badge variant="outline">Custom</Badge>}
+                                  {alreadyTracked && <Badge variant="success">Imported</Badge>}
                                 </div>
                                 <p className="text-xs text-muted-foreground">
                                   {SUBSCRIPTION_CATEGORY_LABELS[svc.category]} ·{' '}
@@ -996,27 +1135,52 @@ export function ImportSubscriptionPage() {
                             )}
                           </div>
 
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                            <span>Regions: {svc.supportedRegions.join(', ')}</span>
+                            <span>·</span>
+                            <span>Pricing: {formatShortDate(svc.lastPricingUpdatedAt)}</span>
+                            {(svc.websiteUrl || svc.officialBillingUrl) && (
+                              <>
+                                <span>·</span>
+                                <a
+                                  href={svc.websiteUrl ?? svc.officialBillingUrl ?? '#'}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                                >
+                                  <span>Website</span>
+                                  <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                                </a>
+                              </>
+                            )}
+                          </div>
+
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <Badge variant={svc.supportsDirectPayment ? 'success' : 'secondary'}>
-                              {svc.supportsDirectPayment ? 'Direct Sandbox' : 'External payment'}
-                            </Badge>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <Badge variant={svc.supportsDirectPayment ? 'success' : 'secondary'}>
+                                {svc.supportsDirectPayment ? 'Authorized Sandbox' : 'External Site'}
+                              </Badge>
+                              <Badge variant="outline" className="text-[10px]">
+                                {PURCHASE_AVAILABILITY_LABELS[svc.purchaseAvailability]}
+                              </Badge>
+                            </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={() => setExploringService(svc)}
                               >
-                                Explore Plans
+                                Plans
                               </Button>
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => prefillCustomFromDirectory(svc)}
                               >
-                                Customize
+                                Custom
                               </Button>
-                              <Button size="sm" onClick={() => void quickImportDirectoryService(svc)}>
-                                Import
+                              <Button size="sm" onClick={() => quickImportDirectoryService(svc)}>
+                                {alreadyTracked ? 'Update / Reimport' : 'Import App'}
                               </Button>
                             </div>
                           </div>
@@ -1054,7 +1218,217 @@ export function ImportSubscriptionPage() {
           </div>
         )}
 
-        {/* TAB 2: GMAIL DISCOVERY */}
+        {/* TAB 2: MY IMPORTED WORKSPACE */}
+        {activeTab === 'workspace' && (
+          <div className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="type-h4 flex items-center gap-2">
+                      <Layers className="h-4 w-4 text-primary" aria-hidden="true" />
+                      My Imported Applications ({subscriptions.length})
+                    </CardTitle>
+                    <CardDescription>
+                      Your independent Supabase workspace. Search, filter, edit, inspect evidence sources, remove, or reimport without duplicate entries.
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant={showArchivedWorkspace ? 'default' : 'outline'}
+                      onClick={() => setShowArchivedWorkspace((v) => !v)}
+                    >
+                      {showArchivedWorkspace
+                        ? 'Hide Archived'
+                        : `Archived (${archivedSubscriptions.length})`}
+                    </Button>
+                    <Button size="sm" onClick={() => setActiveTab('directory')}>
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Import Application</span>
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-[1fr_200px_180px]">
+                  <FormField
+                    label="Search workspace"
+                    placeholder="Filter imported applications..."
+                    value={workspaceQuery}
+                    onChange={(e) => setWorkspaceQuery(e.target.value)}
+                    leadingAddon={<Search className="h-4 w-4" />}
+                  />
+                  <div className="space-y-1.5">
+                    <span className="block text-sm font-medium text-foreground">Category</span>
+                    <DropdownSelect
+                      value={workspaceCategory}
+                      onValueChange={setWorkspaceCategory}
+                      options={[
+                        { value: 'all', label: 'All categories' },
+                        ...CATEGORY_OPTIONS,
+                      ]}
+                      ariaLabel="Workspace category filter"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="block text-sm font-medium text-foreground">Status</span>
+                    <DropdownSelect
+                      value={workspaceStatus}
+                      onValueChange={setWorkspaceStatus}
+                      options={[
+                        { value: 'all', label: 'All statuses' },
+                        ...STATUS_OPTIONS,
+                      ]}
+                      ariaLabel="Workspace status filter"
+                    />
+                  </div>
+                </div>
+
+                {filteredWorkspaceSubs.length === 0 ? (
+                  <EmptyState
+                    icon={Layers}
+                    title="No imported applications match your filter"
+                    description="Browse the Application Directory or add a custom application to populate your personal workspace."
+                    action={
+                      <Button size="sm" onClick={() => setActiveTab('directory')}>
+                        Explore Directory
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {filteredWorkspaceSubs.map((sub) => {
+                      const busy = workspaceBusyId === sub.id
+                      return (
+                        <div
+                          key={sub.id}
+                          className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-2.5">
+                              <ServiceAvatar
+                                name={sub.name}
+                                category={sub.category}
+                                websiteUrl={sub.websiteUrl}
+                                logoUrl={sub.logoUrl}
+                              />
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="text-sm font-semibold text-foreground">{sub.name}</p>
+                                  {sub.archivedAt && <Badge variant="outline">Archived</Badge>}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  {getCategoryLabel(sub.category)}
+                                  {sub.planName ? ` · ${sub.planName}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-mono text-sm font-semibold text-foreground">
+                                {formatCurrencyFromCents(sub.amountCents, sub.currency)}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {BILLING_CYCLE_LABELS[sub.billingCycle]} · Next {formatShortDate(sub.nextBillingDate)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge
+                              variant={
+                                sub.status === 'active'
+                                  ? 'success'
+                                  : sub.status === 'trial'
+                                    ? 'warning'
+                                    : sub.status === 'payment_failed'
+                                      ? 'destructive'
+                                      : 'secondary'
+                              }
+                            >
+                              {SUBSCRIPTION_STATUS_LABELS[sub.status]}
+                            </Badge>
+                            {sub.statusSource && (
+                              <Badge variant="outline">
+                                Source: {STATUS_SOURCE_LABELS[sub.statusSource]}
+                              </Badge>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => navigate(ROUTES.subscriptionDetail(sub.id))}
+                            >
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Details</span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setEditingWorkspaceSub(sub)}
+                              disabled={busy}
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Edit</span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void handleWorkspaceReimport(sub)}
+                              isLoading={busy}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Reimport</span>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void handleWorkspaceRemove(sub)}
+                              disabled={busy}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
+                              <span>{sub.archivedAt ? 'Delete' : 'Remove'}</span>
+                            </Button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {importRequests.length > 0 && (
+                  <div className="border-t border-border pt-4">
+                    <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                      Recent Import Requests Audit Trail ({importRequests.length})
+                    </p>
+                    <div className="space-y-1.5">
+                      {importRequests.slice(0, 5).map((reqItem) => (
+                        <div
+                          key={reqItem.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <span className="font-semibold text-foreground">{reqItem.serviceName}</span>{' '}
+                            <span className="text-muted-foreground">
+                              — {SUBSCRIPTION_STATUS_LABELS[reqItem.detectedStatus]} ({STATUS_SOURCE_LABELS[reqItem.statusSource]})
+                            </span>
+                          </div>
+                          <Badge variant={reqItem.requestStatus === 'confirmed' || reqItem.requestStatus === 'merged_existing' ? 'success' : 'secondary'}>
+                            {reqItem.requestStatus.replace(/_/g, ' ')}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 3: GMAIL DISCOVERY */}
         {activeTab === 'gmail' && (
           <div className="space-y-6">
             <Card>
@@ -1438,9 +1812,9 @@ export function ImportSubscriptionPage() {
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <FormField
-                    label="Amount"
+                    label="Amount / Price"
                     required
                     type="number"
                     min="0"
@@ -1467,8 +1841,17 @@ export function ImportSubscriptionPage() {
                     value={billingDay}
                     onChange={(e) => setBillingDay(e.target.value)}
                   />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
                   <FormField
-                    label="Next Billing Date"
+                    label="Subscription Start Date"
+                    type="date"
+                    value={startedAt}
+                    onChange={(e) => setStartedAt(e.target.value)}
+                  />
+                  <FormField
+                    label="Renewal Date"
                     required
                     type="date"
                     value={nextBillingDate}
@@ -1525,14 +1908,32 @@ export function ImportSubscriptionPage() {
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <FormField
-                    label="Official Billing Portal URL"
+                    label="Official Website URL"
                     type="url"
-                    placeholder="https://www.provider.com/account"
+                    placeholder="https://www.provider.com"
                     value={websiteUrl}
                     onChange={(e) => setWebsiteUrl(e.target.value)}
                   />
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <FormField
+                        label="Custom Logo URL (optional)"
+                        type="url"
+                        placeholder="https://cdn.example.com/logo.png"
+                        value={logoUrl}
+                        onChange={(e) => setLogoUrl(e.target.value)}
+                      />
+                    </div>
+                    <ServiceAvatar
+                      name={name || 'App'}
+                      category={category}
+                      websiteUrl={websiteUrl}
+                      logoUrl={logoUrl}
+                      size="md"
+                    />
+                  </div>
                   <div className="space-y-1.5">
                     <span className="block text-sm font-medium text-foreground">
                       Receipt / Invoice Upload (Private Bucket, max 5 MB)
@@ -1559,15 +1960,27 @@ export function ImportSubscriptionPage() {
                   onChange={(e) => setNotes(e.target.value)}
                 />
 
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={autoRenew}
-                    onChange={(e) => setAutoRenew(e.target.checked)}
-                    className="h-4 w-4 accent-primary"
-                  />
-                  <span>Subscription auto-renews on next billing date</span>
-                </label>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={autoRenew}
+                      onChange={(e) => setAutoRenew(e.target.checked)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <span>Subscription auto-renews on renewal date</span>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={saveToDirectory}
+                      onChange={(e) => setSaveToDirectory(e.target.checked)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <span>Also add this custom app to my searchable Application Directory</span>
+                  </label>
+                </div>
 
                 {customError && (
                   <p className="text-xs font-medium text-destructive">{customError}</p>
@@ -1595,6 +2008,43 @@ export function ImportSubscriptionPage() {
           </Card>
         )}
       </div>
+
+      <ImportWorkflowModal
+        open={Boolean(importingService)}
+        onOpenChange={(open) => !open && setImportingService(null)}
+        service={importingService}
+        plans={servicePlans}
+        gmailConnected={gmailAccount?.status === 'connected'}
+        userId={user?.id ?? null}
+        defaultCurrency={defaultCurrencyPref}
+        defaultReminderDays={defaultReminderPref}
+        existingSubscriptions={allSubscriptions}
+        onConfirmCreate={createSubscription}
+        onConfirmUpdate={updateSubscription}
+        onSuccess={(sub, mode) => {
+          notify({
+            title:
+              mode === 'reimported'
+                ? `${sub.name} reimported`
+                : mode === 'updated'
+                  ? `${sub.name} updated`
+                  : `${sub.name} added to workspace`,
+            description: 'Import request confirmed with evidence provenance.',
+            variant: 'success',
+          })
+          void loadDirectoryAndGmail()
+          setActiveTab('workspace')
+        }}
+        onError={(title, description) => notify({ title, description, variant: 'error' })}
+      />
+
+      <SubscriptionFormModal
+        open={Boolean(editingWorkspaceSub)}
+        onOpenChange={(open) => !open && setEditingWorkspaceSub(null)}
+        initialValue={editingWorkspaceSub}
+        existingSubscriptions={subscriptions}
+        onSubmit={handleWorkspaceEditSubmit}
+      />
 
       <Modal
         open={consentModalOpen}

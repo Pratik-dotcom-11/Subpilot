@@ -977,6 +977,93 @@ export type Database = {
           },
         ]
       }
+      subscription_import_requests: {
+        Row: {
+          created_at: string
+          detected_status: string
+          duplicate_subscription_id: string | null
+          evidence_summary: string | null
+          gmail_message_id: string | null
+          id: string
+          provider_integration_state: string
+          purchase_availability: string
+          request_status: string
+          result_subscription_id: string | null
+          selected_plan_id: string | null
+          service_id: string | null
+          service_name: string
+          status_source: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detected_status?: string
+          duplicate_subscription_id?: string | null
+          evidence_summary?: string | null
+          gmail_message_id?: string | null
+          id?: string
+          provider_integration_state?: string
+          purchase_availability?: string
+          request_status?: string
+          result_subscription_id?: string | null
+          selected_plan_id?: string | null
+          service_id?: string | null
+          service_name: string
+          status_source?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          detected_status?: string
+          duplicate_subscription_id?: string | null
+          evidence_summary?: string | null
+          gmail_message_id?: string | null
+          id?: string
+          provider_integration_state?: string
+          purchase_availability?: string
+          request_status?: string
+          result_subscription_id?: string | null
+          selected_plan_id?: string | null
+          service_id?: string | null
+          service_name?: string
+          status_source?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_import_requests_duplicate_subscription_id_fkey"
+            columns: ["duplicate_subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_import_requests_result_subscription_id_fkey"
+            columns: ["result_subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_import_requests_selected_plan_id_fkey"
+            columns: ["selected_plan_id"]
+            isOneToOne: false
+            referencedRelation: "service_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_import_requests_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_price_history: {
         Row: {
           created_at: string
@@ -1027,12 +1114,17 @@ export type Database = {
           default_currency: string
           description: string | null
           id: string
+          last_pricing_updated_at: string
           logo_domain: string
+          logo_url: string | null
           name: string
           payment_integration_status: string
+          purchase_availability: string
           slug: string
           supported_cycles: string[]
+          supported_regions: string[]
           typical_monthly_cents: number | null
+          user_id: string | null
           website_url: string
         }
         ComputedFields: never
@@ -1043,12 +1135,17 @@ export type Database = {
           default_currency?: string
           description?: string | null
           id?: string
+          last_pricing_updated_at?: string
           logo_domain: string
+          logo_url?: string | null
           name: string
           payment_integration_status?: string
+          purchase_availability?: string
           slug: string
           supported_cycles?: string[]
+          supported_regions?: string[]
           typical_monthly_cents?: number | null
+          user_id?: string | null
           website_url: string
         }
         Update: {
@@ -1058,12 +1155,17 @@ export type Database = {
           default_currency?: string
           description?: string | null
           id?: string
+          last_pricing_updated_at?: string
           logo_domain?: string
+          logo_url?: string | null
           name?: string
           payment_integration_status?: string
+          purchase_availability?: string
           slug?: string
           supported_cycles?: string[]
+          supported_regions?: string[]
           typical_monthly_cents?: number | null
+          user_id?: string | null
           website_url?: string
         }
         Relationships: []
@@ -1136,6 +1238,7 @@ export type Database = {
           evidence_status: string
           id: string
           last_evidence_checked_at: string | null
+          logo_url: string | null
           name: string
           next_billing_date: string
           notes: string | null
@@ -1149,6 +1252,7 @@ export type Database = {
           source: string
           started_at: string | null
           status: string
+          status_source: string
           trial_converts_to_paid: boolean
           trial_ends_at: string | null
           updated_at: string
@@ -1170,6 +1274,7 @@ export type Database = {
           evidence_status?: string
           id?: string
           last_evidence_checked_at?: string | null
+          logo_url?: string | null
           name: string
           next_billing_date: string
           notes?: string | null
@@ -1183,6 +1288,7 @@ export type Database = {
           source?: string
           started_at?: string | null
           status?: string
+          status_source?: string
           trial_converts_to_paid?: boolean
           trial_ends_at?: string | null
           updated_at?: string
@@ -1203,6 +1309,7 @@ export type Database = {
           evidence_status?: string
           id?: string
           last_evidence_checked_at?: string | null
+          logo_url?: string | null
           name?: string
           next_billing_date?: string
           notes?: string | null
@@ -1216,6 +1323,7 @@ export type Database = {
           source?: string
           started_at?: string | null
           status?: string
+          status_source?: string
           trial_converts_to_paid?: boolean
           trial_ends_at?: string | null
           updated_at?: string

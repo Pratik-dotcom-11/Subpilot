@@ -30,6 +30,7 @@ import {
   getCategoryLabel,
   PAYMENT_INTEGRATION_LABELS,
   ROUTES,
+  STATUS_SOURCE_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   USAGE_FREQUENCY_LABELS,
 } from '@/lib/constants'
@@ -270,6 +271,7 @@ export function SubscriptionDetailPage() {
                   name={subscription.name}
                   category={subscription.category}
                   websiteUrl={subscription.websiteUrl}
+                  logoUrl={subscription.logoUrl}
                   size="lg"
                 />
                 <div>
@@ -288,6 +290,11 @@ export function SubscriptionDetailPage() {
                     >
                       {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
                     </Badge>
+                    {subscription.statusSource && (
+                      <Badge variant="outline">
+                        {STATUS_SOURCE_LABELS[subscription.statusSource]}
+                      </Badge>
+                    )}
                     <Badge variant="outline">
                       {PAYMENT_INTEGRATION_LABELS[subscription.paymentIntegrationStatus]}
                     </Badge>

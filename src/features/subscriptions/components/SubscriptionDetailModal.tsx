@@ -7,6 +7,7 @@ import { PriceHistorySection } from '@/features/price-intelligence'
 import {
   BILLING_CYCLE_LABELS,
   ROUTES,
+  STATUS_SOURCE_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   USAGE_FREQUENCY_LABELS,
   getCategoryLabel,
@@ -64,6 +65,7 @@ export function SubscriptionDetailModal({
               name={subscription.name}
               category={subscription.category}
               websiteUrl={subscription.websiteUrl}
+              logoUrl={subscription.logoUrl}
               size="lg"
             />
             <div>
@@ -79,13 +81,18 @@ export function SubscriptionDetailModal({
                         ? 'warning'
                         : subscription.status === 'payment_failed'
                           ? 'destructive'
-                          : subscription.status === 'paused'
+                          : subscription.status === 'paused' || subscription.status === 'unknown'
                             ? 'secondary'
                             : 'outline'
                   }
                 >
                   {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
                 </Badge>
+                {subscription.statusSource && (
+                  <Badge variant="outline">
+                    {STATUS_SOURCE_LABELS[subscription.statusSource]}
+                  </Badge>
+                )}
               </div>
               <p className="font-ui text-xs text-muted-foreground">
                 {BILLING_CYCLE_LABELS[subscription.billingCycle]} · Monthly equiv:{' '}

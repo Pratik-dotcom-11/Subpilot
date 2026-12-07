@@ -6,20 +6,24 @@ interface ServiceAvatarProps {
   name: string
   category?: SubscriptionCategory | string
   websiteUrl?: string | null
+  logoUrl?: string | null
   size?: 'sm' | 'md' | 'lg'
   className?: string
 }
 
 const CATEGORY_TONES: Record<string, string> = {
   entertainment: 'bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/20',
+  video_streaming: 'bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/20',
   music: 'bg-[#16A34A]/12 text-[#15803D] border-[#16A34A]/20 dark:text-[#22C55E]',
   productivity: 'bg-[#7C3AED]/12 text-[#7C3AED] border-[#7C3AED]/20 dark:text-[#A78BFA]',
+  ai_tools: 'bg-[#7C3AED]/15 text-[#A78BFA] border-[#7C3AED]/25',
   education: 'bg-[#2563EB]/10 text-[#2563EB] border-[#2563EB]/20',
   cloud_storage: 'bg-[#0891B2]/10 text-[#0E7490] border-[#0891B2]/20 dark:text-[#22D3EE]',
   software: 'bg-[#191919]/8 text-[#191919] border-[#191919]/15 dark:bg-white/10 dark:text-white dark:border-white/15',
   gaming: 'bg-[#7C3AED]/10 text-[#6D28D9] border-[#7C3AED]/20 dark:text-[#A78BFA]',
   fitness: 'bg-[#D97706]/12 text-[#B45309] border-[#D97706]/20 dark:text-[#F59E0B]',
   shopping: 'bg-[#EC4899]/10 text-[#DB2777] border-[#EC4899]/20 dark:text-[#F472B6]',
+  other_memberships: 'bg-[#EC4899]/10 text-[#DB2777] border-[#EC4899]/20 dark:text-[#F472B6]',
   other: 'bg-secondary text-foreground border-border',
 }
 
@@ -47,10 +51,17 @@ export function ServiceAvatar({
   name,
   category = 'other',
   websiteUrl,
+  logoUrl,
   size = 'md',
   className,
 }: ServiceAvatarProps) {
   const domain = extractDomain(websiteUrl)
+  const resolvedLogoSrc =
+    logoUrl && /^https?:\/\//i.test(logoUrl.trim())
+      ? logoUrl.trim()
+      : domain
+        ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`
+        : null
   const [logoFailed, setLogoFailed] = useState(false)
 
   const sizeClass =
@@ -62,7 +73,7 @@ export function ServiceAvatar({
 
   const toneClass = CATEGORY_TONES[category] ?? CATEGORY_TONES.other
 
-  if (domain && !logoFailed) {
+  if (resolvedLogoSrc && !logoFailed) {
     return (
       <span
         aria-hidden="true"
@@ -73,7 +84,7 @@ export function ServiceAvatar({
         )}
       >
         <img
-          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`}
+          src={resolvedLogoSrc}
           alt=""
           loading="lazy"
           onError={() => setLogoFailed(true)}

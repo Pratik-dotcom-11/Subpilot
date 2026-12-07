@@ -94,18 +94,23 @@ Deno.serve(async (req: Request) => {
   const serviceIds = Array.isArray(body.serviceIds)
     ? body.serviceIds.filter((x): x is string => typeof x === 'string' && x.length > 0).slice(0, 20)
     : []
+  const singleServiceId = typeof body.serviceId === 'string' ? body.serviceId.trim() : ''
+  const selectedPlanId = typeof body.planId === 'string' ? body.planId.trim() : ''
+  const action = typeof body.action === 'string' ? body.action.trim() : 'check_evidence'
   const subscriptionId = typeof body.subscriptionId === 'string' ? body.subscriptionId.trim() : ''
   const runLiveGmailSearch = Boolean(body.runLiveGmailSearch)
+
+  const targetQueryIds = singleServiceId && serviceIds.length === 0 ? [singleServiceId] : serviceIds
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey)
 
   const [servicesRes, subsRes, detectionsRes, gmailAcctRes, txRes] = await Promise.all([
-    serviceIds.length > 0
-      ? userClient.from('subscription_services').select('*').in('id', serviceIds)
+    targetQueryIds.length > 0
+      ? userClient.from('subscription_services').select('*').in('id', targetQueryIds)
       : userClient.from('subscription_services').select('*'),
     userClient
       .from('subscriptions')
-      .select('id, name, vendor, service_id, status, amount_cents, currency, billing_cycle, next_billing_date')
+      .select('id, name, vendor, service_id, plan_id, plan_name, status, status_source, amount_cents, currency, billing_cycle, next_billing_date, archived_at')
       .eq('user_id', user.id),
     userClient
       .from('detected_subscriptions')
@@ -175,11 +180,23 @@ Deno.serve(async (req: Request) => {
     serviceName: string
     evidenceStatus: 'gmail_verified' | 'provider_api_verified' | 'external_unverified'
     detectedStatus: string
+    statusSource: 'provider_verified' | 'gmail_evidence' | 'user_confirmed'
     confidence: 'high' | 'medium' | 'low'
     providerIntegrationState: 'authorized_sandbox' | 'merchant_partnership_required'
+    purchaseAvailability: 'direct_sandbox' | 'external_only' | 'unavailable'
     summary: string
     matchedEmailSubject: string | null
     matchedSender: string | null
+    matchedMessageId: string | null
+    duplicate: {
+      id: string
+      name: string
+      status: string
+      amountCents: number
+      currency: string
+      billingCycle: string
+      archivedAt: string | null
+    } | null
   }> = []
 
   const nowIso = new Date().toISOString()
@@ -187,6 +204,11 @@ Deno.serve(async (req: Request) => {
   for (const svc of targetServices) {
     const matchingSub =
       (subscriptionId ? userSubs.find((s) => s.id === subscriptionId) : undefined) ??
+      userSubs.find(
+        (s) =>
+          !s.archived_at &&
+          (s.service_id === svc.id || normalizeKey(s.name) === normalizeKey(svc.name)),
+      ) ??
       userSubs.find(
         (s) => s.service_id === svc.id || normalizeKey(s.name) === normalizeKey(svc.name),
       )
@@ -198,12 +220,13 @@ Deno.serve(async (req: Request) => {
 
     let evidenceStatus: 'gmail_verified' | 'provider_api_verified' | 'external_unverified' =
       'external_unverified'
-    let detectedStatus = matchingSub?.status ?? 'unverified'
+    let detectedStatus = 'unknown'
+    let statusSource: 'provider_verified' | 'gmail_evidence' | 'user_confirmed' = 'user_confirmed'
     let confidence: 'high' | 'medium' | 'low' = 'low'
     let summary =
       svc.payment_integration_status === 'direct_razorpay'
         ? 'Supports authorized Razorpay Sandbox checkout; no completed checkout recorded yet.'
-        : `No Gmail billing evidence matched for ${svc.name}. Direct merchant API requires an official ${svc.name} partnership.`
+        : `No Gmail billing evidence matched for ${svc.name}. Direct merchant API requires an official ${svc.name} partnership — importing tracks your subscription without accessing your merchant account.`
     let matchedSubject: string | null = null
     let matchedSender: string | null = null
     let matchedMessageId: string | null = null
@@ -211,6 +234,7 @@ Deno.serve(async (req: Request) => {
     if (verifiedSandboxTx) {
       evidenceStatus = 'provider_api_verified'
       detectedStatus = 'active'
+      statusSource = 'provider_verified'
       confidence = 'high'
       summary = `Verified via Subpilot authorized Razorpay Sandbox checkout (${verifiedSandboxTx.provider_payment_id ?? 'verified'}).`
     } else {
@@ -318,7 +342,14 @@ Deno.serve(async (req: Request) => {
 
       if (emailMatch) {
         evidenceStatus = 'gmail_verified'
-        detectedStatus = emailMatch.detected_status
+        detectedStatus =
+          emailMatch.detection_category_status === 'cancelled'
+            ? 'canceled'
+            : emailMatch.detection_category_status === 'possibly_expired' &&
+                emailMatch.detected_status !== 'payment_failed'
+              ? 'expired'
+              : emailMatch.detected_status
+        statusSource = 'gmail_evidence'
         confidence = (emailMatch.confidence as 'high' | 'medium' | 'low') ?? 'medium'
         matchedSubject = emailMatch.subject
         matchedSender = emailMatch.sender_email
@@ -337,7 +368,7 @@ Deno.serve(async (req: Request) => {
           : evidenceStatus === 'gmail_verified'
             ? 'gmail_email'
             : 'provider_api',
-      detected_status: detectedStatus,
+      detected_status: detectedStatus === 'unknown' ? 'unverified' : detectedStatus,
       confidence,
       evidence_summary: summary,
       message_id: matchedMessageId,
@@ -350,7 +381,7 @@ Deno.serve(async (req: Request) => {
       },
     })
 
-    if (matchingSub) {
+    if (matchingSub && action === 'check_evidence') {
       await userClient
         .from('subscriptions')
         .update({
@@ -362,20 +393,67 @@ Deno.serve(async (req: Request) => {
         .eq('user_id', user.id)
     }
 
+    const providerIntegrationState =
+      svc.payment_integration_status === 'direct_razorpay'
+        ? 'authorized_sandbox'
+        : 'merchant_partnership_required'
+    const purchaseAvailability =
+      svc.purchase_availability === 'direct_sandbox' || svc.purchase_availability === 'unavailable'
+        ? svc.purchase_availability
+        : svc.payment_integration_status === 'direct_razorpay'
+          ? 'direct_sandbox'
+          : 'external_only'
+
     results.push({
       serviceId: svc.id,
       serviceName: svc.name,
       evidenceStatus,
       detectedStatus,
+      statusSource,
       confidence,
-      providerIntegrationState:
-        svc.payment_integration_status === 'direct_razorpay'
-          ? 'authorized_sandbox'
-          : 'merchant_partnership_required',
+      providerIntegrationState,
+      purchaseAvailability,
       summary,
       matchedEmailSubject: matchedSubject,
       matchedSender,
+      matchedMessageId,
+      duplicate: matchingSub
+        ? {
+            id: matchingSub.id,
+            name: matchingSub.name,
+            status: matchingSub.status,
+            amountCents: matchingSub.amount_cents,
+            currency: matchingSub.currency,
+            billingCycle: matchingSub.billing_cycle,
+            archivedAt: matchingSub.archived_at ?? null,
+          }
+        : null,
     })
+  }
+
+  let importRequest: Record<string, unknown> | null = null
+  if (action === 'create_import_request' && results.length > 0) {
+    const primary = results[0]!
+    const { data: reqRow } = await userClient
+      .from('subscription_import_requests')
+      .insert({
+        user_id: user.id,
+        service_id: primary.serviceId,
+        service_name: primary.serviceName,
+        selected_plan_id: selectedPlanId || null,
+        request_status: 'awaiting_confirmation',
+        detected_status: primary.detectedStatus,
+        status_source: primary.statusSource,
+        provider_integration_state: primary.providerIntegrationState,
+        purchase_availability: primary.purchaseAvailability,
+        duplicate_subscription_id: primary.duplicate?.id ?? null,
+        gmail_message_id: primary.matchedMessageId,
+        evidence_summary: primary.summary,
+      })
+      .select('*')
+      .single()
+
+    importRequest = (reqRow as Record<string, unknown> | null) ?? null
   }
 
   return jsonResponse(
@@ -383,6 +461,7 @@ Deno.serve(async (req: Request) => {
       checkedAt: nowIso,
       gmailConnected: Boolean(gmailAcctRes.data),
       results,
+      importRequest,
     },
     200,
   )

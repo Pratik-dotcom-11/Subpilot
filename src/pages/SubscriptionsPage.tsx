@@ -48,6 +48,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
+  STATUS_SOURCE_LABELS,
   SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   getCategoryLabel,
@@ -76,10 +77,12 @@ type SortOption =
 const STATUS_FILTER_OPTIONS: readonly SelectOption<string>[] = [
   { value: 'all', label: 'All statuses' },
   { value: 'active', label: SUBSCRIPTION_STATUS_LABELS.active },
+  { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
   { value: 'paused', label: SUBSCRIPTION_STATUS_LABELS.paused },
   { value: 'canceled', label: SUBSCRIPTION_STATUS_LABELS.canceled },
-  { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
+  { value: 'expired', label: SUBSCRIPTION_STATUS_LABELS.expired },
   { value: 'payment_failed', label: SUBSCRIPTION_STATUS_LABELS.payment_failed },
+  { value: 'unknown', label: SUBSCRIPTION_STATUS_LABELS.unknown },
 ]
 
 const CATEGORY_FILTER_OPTIONS: readonly SelectOption<string>[] = [
@@ -115,10 +118,12 @@ function getStatusBadgeVariant(
     case 'trial':
       return 'warning'
     case 'paused':
+    case 'unknown':
       return 'secondary'
     case 'payment_failed':
       return 'destructive'
     case 'canceled':
+    case 'expired':
       return 'outline'
   }
 }
@@ -389,6 +394,7 @@ export function SubscriptionsPage() {
             name={row.name}
             category={row.category}
             websiteUrl={row.websiteUrl}
+            logoUrl={row.logoUrl}
             size="sm"
           />
           <div>
@@ -735,6 +741,12 @@ export function SubscriptionsPage() {
                         {SUBSCRIPTION_STATUS_LABELS[sub.status]}
                       </Badge>
                     </div>
+
+                    {sub.statusSource && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Source: <span className="font-medium text-foreground">{STATUS_SOURCE_LABELS[sub.statusSource]}</span>
+                      </p>
+                    )}
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>

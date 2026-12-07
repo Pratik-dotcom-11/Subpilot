@@ -11,23 +11,34 @@ import type {
   DirectoryService,
   EmailCategory,
   EmailSyncJob,
+  ImportRequestStatus,
+  PurchaseAvailability,
   ServiceEvidenceCheckResult,
   ServicePlanRecord,
   SubscriptionCategory,
   SubscriptionEvidenceRecord,
+  SubscriptionImportRequest,
   SubscriptionStatus,
+  SubscriptionStatusSource,
 } from '@/types'
+import { sanitizeExternalHttpUrl } from '@/utils/validation'
 import { executeService, type ServiceResult } from './base'
 
 type ServiceRow = Database['public']['Tables']['subscription_services']['Row']
 type PlanRow = Database['public']['Tables']['service_plans']['Row']
 type EvidenceRow = Database['public']['Tables']['subscription_evidence']['Row']
+type ImportRequestRow = Database['public']['Tables']['subscription_import_requests']['Row']
 type AccountRow = Database['public']['Tables']['connected_email_accounts']['Row']
 type SyncJobRow = Database['public']['Tables']['email_sync_jobs']['Row']
 type DetectionRow = Database['public']['Tables']['detected_subscriptions']['Row']
 
 function mapDirectoryService(row: ServiceRow): DirectoryService {
   const defaultCycle = (row.supported_cycles?.[0] as BillingCycle | undefined) ?? 'monthly'
+  const resolvedLogo =
+    row.logo_url ||
+    (row.logo_domain
+      ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(row.logo_domain)}&sz=64`
+      : null)
   return {
     id: row.id,
     slug: row.slug,
@@ -36,11 +47,38 @@ function mapDirectoryService(row: ServiceRow): DirectoryService {
     defaultBillingCycle: defaultCycle,
     typicalPriceCents: row.typical_monthly_cents,
     defaultCurrency: row.default_currency,
-    logoUrl: row.logo_domain
-      ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(row.logo_domain)}&sz=64`
-      : null,
+    logoUrl: resolvedLogo,
+    websiteUrl: row.website_url,
     officialBillingUrl: row.billing_portal_url ?? row.website_url,
     supportsDirectPayment: row.payment_integration_status === 'direct_razorpay',
+    supportedRegions: row.supported_regions ?? ['IN', 'US', 'GB'],
+    purchaseAvailability:
+      (row.purchase_availability as PurchaseAvailability) ??
+      (row.payment_integration_status === 'direct_razorpay' ? 'direct_sandbox' : 'external_only'),
+    lastPricingUpdatedAt: row.last_pricing_updated_at ?? new Date().toISOString().slice(0, 10),
+    description: row.description ?? null,
+    isCustomService: Boolean(row.user_id),
+  }
+}
+
+function mapImportRequest(row: ImportRequestRow): SubscriptionImportRequest {
+  return {
+    id: row.id,
+    serviceId: row.service_id,
+    serviceName: row.service_name,
+    selectedPlanId: row.selected_plan_id,
+    requestStatus: row.request_status as ImportRequestStatus,
+    detectedStatus: row.detected_status as SubscriptionStatus,
+    statusSource: row.status_source as SubscriptionStatusSource,
+    providerIntegrationState:
+      row.provider_integration_state as SubscriptionImportRequest['providerIntegrationState'],
+    purchaseAvailability: row.purchase_availability as PurchaseAvailability,
+    duplicateSubscriptionId: row.duplicate_subscription_id,
+    gmailMessageId: row.gmail_message_id,
+    evidenceSummary: row.evidence_summary,
+    resultSubscriptionId: row.result_subscription_id,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   }
 }
 
@@ -206,6 +244,164 @@ export const gmailService = {
       if (error) throw error
       return (data ?? []).map(mapEvidenceRow)
     }, 'Failed to load subscription evidence log.')
+  },
+
+  async createCustomDirectoryService(
+    userId: string | null,
+    input: {
+      name: string
+      websiteUrl: string
+      category: SubscriptionCategory
+      logoUrl?: string | null
+      defaultCurrency: string
+      typicalPriceCents: number | null
+      billingCycle: BillingCycle
+      description?: string | null
+    },
+  ): Promise<ServiceResult<DirectoryService>> {
+    if (!supabase || !userId) {
+      return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
+    }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const safeSite = sanitizeExternalHttpUrl(input.websiteUrl)
+      if (!safeSite) {
+        throw { code: 'INVALID_URL', message: 'Please enter a valid http(s) official website.' }
+      }
+      const hostname = new URL(safeSite).hostname
+      const slugBase = input.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 32)
+      const slug = `custom-${slugBase || 'app'}-${Date.now().toString(36)}`
+      const safeLogo = sanitizeExternalHttpUrl(input.logoUrl)
+
+      const { data, error } = await client
+        .from('subscription_services')
+        .insert({
+          user_id: userId,
+          slug,
+          name: input.name.trim(),
+          category: input.category,
+          logo_domain: hostname,
+          logo_url: safeLogo,
+          website_url: safeSite,
+          billing_portal_url: safeSite,
+          default_currency: input.defaultCurrency,
+          typical_monthly_cents: input.typicalPriceCents,
+          supported_cycles: [input.billingCycle],
+          payment_integration_status: 'external_only',
+          purchase_availability: 'external_only',
+          supported_regions: ['IN', 'US', 'GB', 'EU', 'CA', 'AU'],
+          last_pricing_updated_at: new Date().toISOString().slice(0, 10),
+          description: input.description?.trim() ?? null,
+        })
+        .select('*')
+        .single()
+
+      if (error || !data) throw error ?? new Error('Unable to save custom directory app.')
+      return mapDirectoryService(data)
+    }, 'Failed to save custom application to directory.')
+  },
+
+  async listImportRequests(userId: string | null): Promise<ServiceResult<SubscriptionImportRequest[]>> {
+    if (!supabase || !userId) return { data: [], error: null }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('subscription_import_requests')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(30)
+      if (error) throw error
+      return (data ?? []).map(mapImportRequest)
+    }, 'Failed to load import requests.')
+  },
+
+  async initiateImportRequest(input: {
+    serviceId: string
+    planId?: string | null
+    runLiveGmailSearch?: boolean
+  }): Promise<
+    ServiceResult<{
+      checkedAt: string
+      gmailConnected: boolean
+      result: ServiceEvidenceCheckResult | null
+      importRequest: SubscriptionImportRequest | null
+    }>
+  > {
+    const token = await getAccessToken()
+    if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {
+      return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
+    }
+    return executeService(async () => {
+      const res = await fetch(`${env.supabaseUrl}/functions/v1/service-discovery`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: env.supabaseAnonKey,
+        },
+        body: JSON.stringify({
+          action: 'create_import_request',
+          serviceId: input.serviceId,
+          planId: input.planId ?? null,
+          runLiveGmailSearch: Boolean(input.runLiveGmailSearch),
+        }),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        checkedAt?: string
+        gmailConnected?: boolean
+        results?: ServiceEvidenceCheckResult[]
+        importRequest?: ImportRequestRow | null
+        error?: string
+      }
+      if (!res.ok) {
+        throw {
+          code: 'IMPORT_REQUEST_FAILED',
+          message: json.error || 'Failed to inspect service and create import request.',
+        }
+      }
+      return {
+        checkedAt: json.checkedAt ?? new Date().toISOString(),
+        gmailConnected: Boolean(json.gmailConnected),
+        result: json.results?.[0] ?? null,
+        importRequest: json.importRequest ? mapImportRequest(json.importRequest) : null,
+      }
+    }, 'Failed to initiate subscription import request.')
+  },
+
+  async updateImportRequest(
+    requestId: string,
+    updates: {
+      requestStatus: ImportRequestStatus
+      detectedStatus?: SubscriptionStatus
+      statusSource?: SubscriptionStatusSource
+      resultSubscriptionId?: string | null
+      selectedPlanId?: string | null
+    },
+  ): Promise<ServiceResult<void>> {
+    if (!supabase) return { data: undefined, error: null }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { error } = await client
+        .from('subscription_import_requests')
+        .update({
+          request_status: updates.requestStatus,
+          ...(updates.detectedStatus !== undefined ? { detected_status: updates.detectedStatus } : {}),
+          ...(updates.statusSource !== undefined ? { status_source: updates.statusSource } : {}),
+          ...(updates.resultSubscriptionId !== undefined
+            ? { result_subscription_id: updates.resultSubscriptionId }
+            : {}),
+          ...(updates.selectedPlanId !== undefined
+            ? { selected_plan_id: updates.selectedPlanId }
+            : {}),
+        })
+        .eq('id', requestId)
+      if (error) throw error
+    }, 'Failed to update import request.')
   },
 
   async checkServiceEvidence(input: {

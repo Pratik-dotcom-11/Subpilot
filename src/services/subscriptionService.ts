@@ -68,6 +68,8 @@ function mapRowToSubscription(
     serviceId: row.service_id ?? null,
     planId: row.plan_id ?? null,
     evidenceStatus: (row.evidence_status as Subscription['evidenceStatus']) ?? 'unverified',
+    statusSource: (row.status_source as Subscription['statusSource']) ?? 'manually_entered',
+    logoUrl: row.logo_url ?? null,
     lastEvidenceCheckedAt: row.last_evidence_checked_at ?? null,
     notes: row.notes,
     websiteUrl: row.website_url,
@@ -329,6 +331,17 @@ export const subscriptionService = {
           paymentIntegrationStatus: input.paymentIntegrationStatus ?? 'external_only',
           billingDay: input.billingDay ?? null,
           receiptStoragePath: input.receiptStoragePath ?? null,
+          serviceId: input.serviceId ?? null,
+          planId: input.planId ?? null,
+          evidenceStatus: input.evidenceStatus ?? 'unverified',
+          statusSource:
+            input.statusSource ??
+            (input.source === 'directory'
+              ? 'user_confirmed'
+              : input.source === 'gmail_discovery'
+                ? 'gmail_evidence'
+                : 'manually_entered'),
+          logoUrl: sanitizeExternalHttpUrl(input.logoUrl) ?? null,
           notes: input.notes?.trim() || null,
           websiteUrl: input.websiteUrl?.trim() || null,
           evaluation: savedEval,
@@ -357,6 +370,17 @@ export const subscriptionService = {
       )
       const client = requireSupabaseClient()
       const safeWebsiteUrl = sanitizeExternalHttpUrl(input.websiteUrl)
+      const safeLogoUrl = sanitizeExternalHttpUrl(input.logoUrl)
+      const derivedStatusSource =
+        input.statusSource ??
+        (input.evidenceStatus === 'provider_api_verified'
+          ? 'provider_verified'
+          : input.evidenceStatus === 'gmail_verified' || input.source === 'gmail_discovery'
+            ? 'gmail_evidence'
+            : input.source === 'directory'
+              ? 'user_confirmed'
+              : 'manually_entered')
+
       const { data, error } = await client
         .from('subscriptions')
         .insert({
@@ -388,13 +412,23 @@ export const subscriptionService = {
           service_id: input.serviceId ?? null,
           plan_id: input.planId ?? null,
           evidence_status: input.evidenceStatus ?? 'unverified',
+          status_source: derivedStatusSource,
+          logo_url: safeLogoUrl,
           notes: input.notes?.trim() ?? null,
           website_url: safeWebsiteUrl,
         })
         .select('*')
         .single()
 
-      if (error) throw error
+      if (error) {
+        if (error.code === '23505') {
+          throw {
+            code: 'DUPLICATE_IMPORT',
+            message: `${input.name.trim()} is already in your active workspace. Update or reimport the existing record instead.`,
+          }
+        }
+        throw error
+      }
 
       let savedEval: SubscriptionEvaluation | null = null
       if (input.evaluation) {
@@ -506,6 +540,10 @@ export const subscriptionService = {
           ...(input.receiptStoragePath !== undefined
             ? { receiptStoragePath: input.receiptStoragePath }
             : {}),
+          ...(input.statusSource !== undefined ? { statusSource: input.statusSource } : {}),
+          ...(input.logoUrl !== undefined
+            ? { logoUrl: sanitizeExternalHttpUrl(input.logoUrl) }
+            : {}),
           ...(input.notes !== undefined ? { notes: input.notes?.trim() || null } : {}),
           ...(input.websiteUrl !== undefined
             ? { websiteUrl: input.websiteUrl?.trim() || null }
@@ -586,6 +624,10 @@ export const subscriptionService = {
           ...(input.planId !== undefined ? { plan_id: input.planId } : {}),
           ...(input.evidenceStatus !== undefined
             ? { evidence_status: input.evidenceStatus }
+            : {}),
+          ...(input.statusSource !== undefined ? { status_source: input.statusSource } : {}),
+          ...(input.logoUrl !== undefined
+            ? { logo_url: sanitizeExternalHttpUrl(input.logoUrl) }
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes?.trim() ?? null } : {}),
           ...(input.websiteUrl !== undefined

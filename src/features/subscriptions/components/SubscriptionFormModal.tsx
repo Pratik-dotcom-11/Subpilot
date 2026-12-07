@@ -44,10 +44,12 @@ const RECURRING_CYCLE_OPTIONS: readonly SelectOption<BillingCycle>[] = [
 
 const STATUS_OPTIONS: readonly SelectOption<SubscriptionStatus>[] = [
   { value: 'active', label: SUBSCRIPTION_STATUS_LABELS.active },
+  { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
   { value: 'paused', label: SUBSCRIPTION_STATUS_LABELS.paused },
   { value: 'canceled', label: SUBSCRIPTION_STATUS_LABELS.canceled },
-  { value: 'trial', label: SUBSCRIPTION_STATUS_LABELS.trial },
+  { value: 'expired', label: SUBSCRIPTION_STATUS_LABELS.expired },
   { value: 'payment_failed', label: SUBSCRIPTION_STATUS_LABELS.payment_failed },
+  { value: 'unknown', label: SUBSCRIPTION_STATUS_LABELS.unknown },
 ]
 
 const CURRENCY_OPTIONS: readonly SelectOption<string>[] = SUPPORTED_CURRENCIES.map((code) => ({
