@@ -7,21 +7,21 @@ import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSe
 const STEPS = [
   {
     number: 'Step 1',
-    title: 'Discover or import plans.',
+    title: 'Sign in & connect Gmail.',
     description:
-      'Connect Gmail in read-only mode to spot billing emails, pick from the directory, or add custom plans.',
+      'Sign in with Google, enter your dashboard, and authorize strictly read-only gmail.readonly access.',
   },
   {
     number: 'Step 2',
-    title: 'Track renewals & payments.',
+    title: 'Discover services & regional plans.',
     description:
-      'Monitor trial expirations, payment failures, Razorpay Sandbox checkout, and official provider portals.',
+      'Search Netflix, Spotify, Prime, and more — check Gmail evidence and compare regional plans with source citations.',
   },
   {
     number: 'Step 3',
-    title: 'Optimize with Subpilot AI.',
+    title: 'Purchase & manage in one hub.',
     description:
-      'Score usage value, simulate cancellations, and save confidently with server-verified AI guidance.',
+      'Buy authorized plans via Razorpay Sandbox or manage external portals, calendars, Value Engine scores, and AI insights.',
   },
 ] as const
 
@@ -32,9 +32,9 @@ const FAQ_ITEMS = [
       'Subpilot is a subscription management and intelligence platform that helps you organize recurring subscriptions, monitor upcoming renewals, evaluate subscription value, and identify potential savings in one place.',
   },
   {
-    question: '2. Can I import subscriptions or add custom plans?',
+    question: '2. How does Subpilot verify subscription status & regional pricing?',
     answer:
-      'Yes. You can import from our searchable service directory, add custom subscriptions with private invoice/receipt uploads, or confirm detections from read-only Gmail discovery.',
+      'When you select services like Netflix, Spotify, or Amazon Prime, Subpilot checks matching Gmail receipts/notices (with read-only consent) alongside authorized provider adapters, and displays regional plans with cited official sources and verification dates.',
   },
   {
     question: '3. How does Gmail Subscription Discovery work?',

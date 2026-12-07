@@ -4,7 +4,12 @@ import {
   findDuplicateSubscription,
   parseSubscriptionEmail,
 } from '../src/features/import/gmailParser.ts'
-import type { Subscription } from '../src/types/subscription.ts'
+import {
+  describeProviderAdapter,
+  filterPlansByRegion,
+  getEvidenceStatusBadge,
+} from '../src/features/import/providerAdapters.ts'
+import type { ServicePlanRecord, Subscription } from '../src/types/subscription.ts'
 
 test('parseSubscriptionEmail extracts all 9 email categories cleanly without fabricating missing fields', () => {
   const confirmation = parseSubscriptionEmail({
@@ -169,4 +174,60 @@ test('findDuplicateSubscription matches active subscriptions and ignores archive
     subs,
   )
   assert.equal(archivedIgnored, null)
+})
+
+test('providerAdapters separate authorized checkout from merchant partnership requirements and filter regional plans', () => {
+  const extCap = describeProviderAdapter({ name: 'Netflix', supportsDirectPayment: false })
+  assert.equal(extCap.integrationState, 'merchant_partnership_required')
+  assert.equal(extCap.supportsDirectCheckout, false)
+
+  const sandboxCap = describeProviderAdapter({ name: 'Subpilot Pro', supportsDirectPayment: true })
+  assert.equal(sandboxCap.integrationState, 'authorized_sandbox')
+  assert.equal(sandboxCap.supportsDirectCheckout, true)
+
+  assert.deepEqual(getEvidenceStatusBadge('gmail_verified'), {
+    label: 'Gmail Verified',
+    variant: 'success',
+  })
+  assert.deepEqual(getEvidenceStatusBadge('external_unverified'), {
+    label: 'No Gmail Evidence',
+    variant: 'warning',
+  })
+
+  const plans: ServicePlanRecord[] = [
+    {
+      id: '1',
+      serviceId: 's1',
+      planSlug: 'mobile',
+      planName: 'Mobile',
+      billingCycle: 'monthly',
+      regionCode: 'IN',
+      currency: 'INR',
+      priceCents: 14900,
+      features: ['480p'],
+      sourceLabel: 'Netflix Help',
+      sourceUrl: 'https://help.netflix.com',
+      lastVerifiedAt: '2026-12-07',
+      supportsDirectCheckout: false,
+    },
+    {
+      id: '2',
+      serviceId: 's1',
+      planSlug: 'standard',
+      planName: 'Standard',
+      billingCycle: 'monthly',
+      regionCode: 'US',
+      currency: 'USD',
+      priceCents: 1549,
+      features: ['1080p'],
+      sourceLabel: 'Netflix US',
+      sourceUrl: 'https://help.netflix.com',
+      lastVerifiedAt: '2026-12-07',
+      supportsDirectCheckout: false,
+    },
+  ]
+
+  assert.equal(filterPlansByRegion(plans, 'IN').length, 1)
+  assert.equal(filterPlansByRegion(plans, 'IN')[0]?.currency, 'INR')
+  assert.equal(filterPlansByRegion(plans, 'ALL').length, 2)
 })

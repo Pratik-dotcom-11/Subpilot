@@ -538,17 +538,18 @@ export function DashboardPage() {
                   analytics, category donut charts, renewal reminders, and Health Scores.
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                  <Button asChild>
+                    <Link to={ROUTES.import}>Explore Services &amp; Connect Gmail</Link>
+                  </Button>
                   <Button
+                    variant="outline"
                     onClick={() => {
                       setEditingSub(null)
                       setAddModalOpen(true)
                     }}
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    Add Your First Subscription
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link to={ROUTES.settings}>Workspace Preferences</Link>
+                    Add Custom Subscription
                   </Button>
                 </div>
               </CardContent>

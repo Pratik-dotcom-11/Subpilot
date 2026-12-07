@@ -67,8 +67,8 @@ export function LandingHeroSection() {
               transition={{ duration: 0.52, delay: 0.14, ease: ANIMATION_EASING.easeOut }}
               className="mx-auto mt-4 max-w-md text-xs leading-relaxed text-[#9A9AA8] sm:text-sm"
             >
-              Personal subscription intelligence with read-only Gmail discovery, directory import,
-              renewal calendars, and payment management.
+              Discover subscriptions with read-only Gmail evidence, compare regional plan pricing,
+              check out supported tiers, and manage every renewal in one place.
             </motion.p>
 
             <motion.div

@@ -745,6 +745,66 @@ export type Database = {
         }
         Relationships: []
       }
+      service_plans: {
+        Row: {
+          billing_cycle: string
+          created_at: string
+          currency: string
+          features: string[]
+          id: string
+          last_verified_at: string
+          plan_name: string
+          plan_slug: string
+          price_cents: number
+          region_code: string
+          service_id: string
+          source_label: string
+          source_url: string
+          supports_direct_checkout: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          billing_cycle: string
+          created_at?: string
+          currency: string
+          features?: string[]
+          id?: string
+          last_verified_at?: string
+          plan_name: string
+          plan_slug: string
+          price_cents: number
+          region_code?: string
+          service_id: string
+          source_label: string
+          source_url: string
+          supports_direct_checkout?: boolean
+        }
+        Update: {
+          billing_cycle?: string
+          created_at?: string
+          currency?: string
+          features?: string[]
+          id?: string
+          last_verified_at?: string
+          plan_name?: string
+          plan_slug?: string
+          price_cents?: number
+          region_code?: string
+          service_id?: string
+          source_label?: string
+          source_url?: string
+          supports_direct_checkout?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_plans_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_activity_logs: {
         Row: {
           created_at: string
@@ -780,6 +840,73 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "subscription_activity_logs_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_evidence: {
+        Row: {
+          confidence: string
+          created_at: string
+          detected_status: string
+          evidence_summary: string
+          id: string
+          message_id: string | null
+          metadata: NonNullable<Json>
+          observed_at: string
+          sender_email: string | null
+          service_id: string | null
+          source_type: string
+          subject: string | null
+          subscription_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          confidence?: string
+          created_at?: string
+          detected_status: string
+          evidence_summary: string
+          id?: string
+          message_id?: string | null
+          metadata?: NonNullable<Json>
+          observed_at?: string
+          sender_email?: string | null
+          service_id?: string | null
+          source_type: string
+          subject?: string | null
+          subscription_id?: string | null
+          user_id: string
+        }
+        Update: {
+          confidence?: string
+          created_at?: string
+          detected_status?: string
+          evidence_summary?: string
+          id?: string
+          message_id?: string | null
+          metadata?: NonNullable<Json>
+          observed_at?: string
+          sender_email?: string | null
+          service_id?: string | null
+          source_type?: string
+          subject?: string | null
+          subscription_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_evidence_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_evidence_subscription_id_fkey"
             columns: ["subscription_id"]
             isOneToOne: false
             referencedRelation: "subscriptions"
@@ -997,15 +1124,19 @@ export type Database = {
           category: string
           created_at: string
           currency: string
+          evidence_status: string
           id: string
+          last_evidence_checked_at: string | null
           name: string
           next_billing_date: string
           notes: string | null
           payment_integration_status: string
           payment_method: string | null
+          plan_id: string | null
           plan_name: string | null
           receipt_storage_path: string | null
           reminder_days_before: number
+          service_id: string | null
           source: string
           started_at: string | null
           status: string
@@ -1027,15 +1158,19 @@ export type Database = {
           category?: string
           created_at?: string
           currency?: string
+          evidence_status?: string
           id?: string
+          last_evidence_checked_at?: string | null
           name: string
           next_billing_date: string
           notes?: string | null
           payment_integration_status?: string
           payment_method?: string | null
+          plan_id?: string | null
           plan_name?: string | null
           receipt_storage_path?: string | null
           reminder_days_before?: number
+          service_id?: string | null
           source?: string
           started_at?: string | null
           status?: string
@@ -1056,15 +1191,19 @@ export type Database = {
           category?: string
           created_at?: string
           currency?: string
+          evidence_status?: string
           id?: string
+          last_evidence_checked_at?: string | null
           name?: string
           next_billing_date?: string
           notes?: string | null
           payment_integration_status?: string
           payment_method?: string | null
+          plan_id?: string | null
           plan_name?: string | null
           receipt_storage_path?: string | null
           reminder_days_before?: number
+          service_id?: string | null
           source?: string
           started_at?: string | null
           status?: string
@@ -1075,7 +1214,22 @@ export type Database = {
           vendor?: string | null
           website_url?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "service_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscriptions_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_services"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_preferences: {
         Row: {

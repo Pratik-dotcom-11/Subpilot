@@ -10,12 +10,17 @@ import type {
   DirectoryService,
   EmailCategory,
   EmailSyncJob,
+  ServiceEvidenceCheckResult,
+  ServicePlanRecord,
   SubscriptionCategory,
+  SubscriptionEvidenceRecord,
   SubscriptionStatus,
 } from '@/types'
 import { executeService, type ServiceResult } from './base'
 
 type ServiceRow = Database['public']['Tables']['subscription_services']['Row']
+type PlanRow = Database['public']['Tables']['service_plans']['Row']
+type EvidenceRow = Database['public']['Tables']['subscription_evidence']['Row']
 type AccountRow = Database['public']['Tables']['connected_email_accounts']['Row']
 type SyncJobRow = Database['public']['Tables']['email_sync_jobs']['Row']
 type DetectionRow = Database['public']['Tables']['detected_subscriptions']['Row']
@@ -107,6 +112,41 @@ export interface GmailStatusResult {
   account: ConnectedEmailAccount | null
 }
 
+function mapServicePlan(row: PlanRow): ServicePlanRecord {
+  return {
+    id: row.id,
+    serviceId: row.service_id,
+    planSlug: row.plan_slug,
+    planName: row.plan_name,
+    billingCycle: row.billing_cycle as BillingCycle,
+    regionCode: row.region_code as ServicePlanRecord['regionCode'],
+    currency: row.currency,
+    priceCents: row.price_cents,
+    features: row.features ?? [],
+    sourceLabel: row.source_label,
+    sourceUrl: row.source_url,
+    lastVerifiedAt: row.last_verified_at,
+    supportsDirectCheckout: row.supports_direct_checkout,
+  }
+}
+
+function mapEvidenceRow(row: EvidenceRow): SubscriptionEvidenceRecord {
+  return {
+    id: row.id,
+    subscriptionId: row.subscription_id,
+    serviceId: row.service_id,
+    sourceType: row.source_type as SubscriptionEvidenceRecord['sourceType'],
+    detectedStatus: row.detected_status as SubscriptionEvidenceRecord['detectedStatus'],
+    confidence: row.confidence as DetectionConfidence,
+    evidenceSummary: row.evidence_summary,
+    messageId: row.message_id,
+    senderEmail: row.sender_email,
+    subject: row.subject,
+    observedAt: row.observed_at,
+    metadata: (row.metadata as Record<string, unknown>) ?? {},
+  }
+}
+
 export const gmailService = {
   async listDirectoryServices(): Promise<ServiceResult<DirectoryService[]>> {
     if (!supabase) {
@@ -121,6 +161,90 @@ export const gmailService = {
       if (error) throw error
       return (data ?? []).map(mapDirectoryService)
     }, 'Failed to load service directory.')
+  },
+
+  async listServicePlans(serviceId?: string): Promise<ServiceResult<ServicePlanRecord[]>> {
+    if (!supabase) return { data: [], error: null }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      let query = client
+        .from('service_plans')
+        .select('*')
+        .order('price_cents', { ascending: true })
+      if (serviceId) {
+        query = query.eq('service_id', serviceId)
+      }
+      const { data, error } = await query
+      if (error) throw error
+      return (data ?? []).map(mapServicePlan)
+    }, 'Failed to load regional subscription plans.')
+  },
+
+  async listSubscriptionEvidence(
+    userId: string | null,
+    subscriptionId?: string,
+  ): Promise<ServiceResult<SubscriptionEvidenceRecord[]>> {
+    if (!supabase || !userId) return { data: [], error: null }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      let query = client
+        .from('subscription_evidence')
+        .select('*')
+        .eq('user_id', userId)
+        .order('observed_at', { ascending: false })
+        .limit(40)
+      if (subscriptionId) {
+        query = query.eq('subscription_id', subscriptionId)
+      }
+      const { data, error } = await query
+      if (error) throw error
+      return (data ?? []).map(mapEvidenceRow)
+    }, 'Failed to load subscription evidence log.')
+  },
+
+  async checkServiceEvidence(input: {
+    serviceIds?: string[]
+    subscriptionId?: string
+    runLiveGmailSearch?: boolean
+  }): Promise<
+    ServiceResult<{
+      checkedAt: string
+      gmailConnected: boolean
+      results: ServiceEvidenceCheckResult[]
+    }>
+  > {
+    const token = await getAccessToken()
+    if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {
+      return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
+    }
+    return executeService(async () => {
+      const res = await fetch(`${env.supabaseUrl}/functions/v1/service-discovery`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: env.supabaseAnonKey,
+        },
+        body: JSON.stringify(input),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        checkedAt?: string
+        gmailConnected?: boolean
+        results?: ServiceEvidenceCheckResult[]
+        error?: string
+      }
+      if (!res.ok) {
+        throw {
+          code: 'EVIDENCE_CHECK_FAILED',
+          message: json.error || 'Failed to check subscription evidence.',
+        }
+      }
+      return {
+        checkedAt: json.checkedAt ?? new Date().toISOString(),
+        gmailConnected: Boolean(json.gmailConnected),
+        results: json.results ?? [],
+      }
+    }, 'Failed to run service evidence check.')
   },
 
   async getOAuthStatus(): Promise<ServiceResult<GmailStatusResult>> {

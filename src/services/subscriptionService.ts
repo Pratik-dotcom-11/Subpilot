@@ -65,6 +65,10 @@ function mapRowToSubscription(
       'external_only',
     billingDay: row.billing_day ?? null,
     receiptStoragePath: row.receipt_storage_path ?? null,
+    serviceId: row.service_id ?? null,
+    planId: row.plan_id ?? null,
+    evidenceStatus: (row.evidence_status as Subscription['evidenceStatus']) ?? 'unverified',
+    lastEvidenceCheckedAt: row.last_evidence_checked_at ?? null,
     notes: row.notes,
     websiteUrl: row.website_url,
     evaluation: evaluation ?? null,
@@ -381,6 +385,9 @@ export const subscriptionService = {
           payment_integration_status: input.paymentIntegrationStatus ?? 'external_only',
           billing_day: input.billingDay ?? null,
           receipt_storage_path: input.receiptStoragePath ?? null,
+          service_id: input.serviceId ?? null,
+          plan_id: input.planId ?? null,
+          evidence_status: input.evidenceStatus ?? 'unverified',
           notes: input.notes?.trim() ?? null,
           website_url: safeWebsiteUrl,
         })
@@ -574,6 +581,11 @@ export const subscriptionService = {
           ...(input.billingDay !== undefined ? { billing_day: input.billingDay } : {}),
           ...(input.receiptStoragePath !== undefined
             ? { receipt_storage_path: input.receiptStoragePath }
+            : {}),
+          ...(input.serviceId !== undefined ? { service_id: input.serviceId } : {}),
+          ...(input.planId !== undefined ? { plan_id: input.planId } : {}),
+          ...(input.evidenceStatus !== undefined
+            ? { evidence_status: input.evidenceStatus }
             : {}),
           ...(input.notes !== undefined ? { notes: input.notes?.trim() ?? null } : {}),
           ...(input.websiteUrl !== undefined

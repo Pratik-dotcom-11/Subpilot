@@ -150,16 +150,73 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Unable to update verified transaction.' }, 404)
     }
 
-    if (updatedTx.subscription_id) {
+    let resolvedSubscriptionId = updatedTx.subscription_id
+    const planIdFromNotes = typeof body.planId === 'string' ? body.planId.trim() : ''
+
+    if (!resolvedSubscriptionId && planIdFromNotes) {
+      const { data: plan } = await supabase
+        .from('service_plans')
+        .select('*, subscription_services(*)')
+        .eq('id', planIdFromNotes)
+        .maybeSingle()
+
+      if (plan) {
+        const svc = plan.subscription_services as {
+          id?: string
+          name?: string
+          category?: string
+          website_url?: string
+        } | null
+        const nextBillingDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
+        const { data: newSub } = await supabase
+          .from('subscriptions')
+          .insert({
+            user_id: user.id,
+            service_id: plan.service_id,
+            plan_id: plan.id,
+            name: svc?.name ?? plan.plan_name,
+            vendor: svc?.name ?? null,
+            plan_name: plan.plan_name,
+            category: svc?.category ?? 'productivity',
+            amount_cents: plan.price_cents,
+            currency: plan.currency,
+            billing_cycle: plan.billing_cycle,
+            status: 'active',
+            source: 'directory',
+            payment_integration_status: 'direct_razorpay',
+            evidence_status: 'provider_api_verified',
+            last_evidence_checked_at: paidAt,
+            next_billing_date: nextBillingDate,
+            website_url: svc?.website_url ?? null,
+          })
+          .select('id')
+          .single()
+
+        if (newSub?.id) {
+          resolvedSubscriptionId = newSub.id
+          await supabase
+            .from('payment_transactions')
+            .update({ subscription_id: newSub.id })
+            .eq('id', updatedTx.id)
+            .eq('user_id', user.id)
+        }
+      }
+    }
+
+    if (resolvedSubscriptionId) {
       await supabase
         .from('subscriptions')
-        .update({ status: 'active' })
-        .eq('id', updatedTx.subscription_id)
+        .update({
+          status: 'active',
+          evidence_status: 'provider_api_verified',
+          last_evidence_checked_at: paidAt,
+        })
+        .eq('id', resolvedSubscriptionId)
         .eq('user_id', user.id)
 
       await supabase.from('subscription_activity_logs').insert({
         user_id: user.id,
-        subscription_id: updatedTx.subscription_id,
+        subscription_id: resolvedSubscriptionId,
         event_type: 'payment_verified',
         summary: `Verified Razorpay payment ${paymentId}`,
         source: 'razorpay_webhook',
@@ -167,39 +224,83 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    return jsonResponse({ verified: true, transaction: updatedTx }, 200)
+    return jsonResponse(
+      { verified: true, subscriptionId: resolvedSubscriptionId, transaction: updatedTx },
+      200,
+    )
   }
 
-  // Create idempotent Razorpay Sandbox Order
+  // Create idempotent Razorpay Sandbox Order (either by subscriptionId OR directly by planId)
   const subscriptionId = typeof body.subscriptionId === 'string' ? body.subscriptionId.trim() : ''
+  const planId = typeof body.planId === 'string' ? body.planId.trim() : ''
   const idempotencyKey =
     typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
       ? body.idempotencyKey.trim()
       : crypto.randomUUID()
 
-  if (!subscriptionId) {
-    return jsonResponse({ error: 'subscriptionId is required.' }, 400)
+  if (!subscriptionId && !planId) {
+    return jsonResponse({ error: 'subscriptionId or planId is required.' }, 400)
   }
 
-  const { data: sub, error: subErr } = await supabase
-    .from('subscriptions')
-    .select('id, name, amount_cents, currency, payment_integration_status')
-    .eq('id', subscriptionId)
-    .eq('user_id', user.id)
-    .maybeSingle()
+  let targetName = 'Subscription'
+  let targetAmountCents = 0
+  let targetCurrency = 'INR'
+  let resolvedSubId: string | null = null
+  let notesPayload: Record<string, string> = { user_id: user.id }
 
-  if (subErr || !sub) {
-    return jsonResponse({ error: 'Subscription not found.' }, 404)
-  }
+  if (subscriptionId) {
+    const { data: sub, error: subErr } = await supabase
+      .from('subscriptions')
+      .select('id, name, amount_cents, currency, payment_integration_status')
+      .eq('id', subscriptionId)
+      .eq('user_id', user.id)
+      .maybeSingle()
 
-  if (sub.payment_integration_status !== 'direct_razorpay') {
-    return jsonResponse(
-      {
-        code: 'EXTERNAL_PAYMENT_ONLY',
-        error: `${sub.name} uses official external merchant billing rather than direct Razorpay checkout.`,
-      },
-      400,
-    )
+    if (subErr || !sub) {
+      return jsonResponse({ error: 'Subscription not found.' }, 404)
+    }
+
+    if (sub.payment_integration_status !== 'direct_razorpay') {
+      return jsonResponse(
+        {
+          code: 'EXTERNAL_PAYMENT_ONLY',
+          error: `${sub.name} uses official external merchant billing rather than direct Razorpay checkout.`,
+        },
+        400,
+      )
+    }
+
+    targetName = sub.name
+    targetAmountCents = sub.amount_cents
+    targetCurrency = sub.currency
+    resolvedSubId = sub.id
+    notesPayload = { subscription_id: sub.id, user_id: user.id }
+  } else {
+    const { data: plan, error: planErr } = await supabase
+      .from('service_plans')
+      .select('id, plan_name, price_cents, currency, supports_direct_checkout, subscription_services(name)')
+      .eq('id', planId)
+      .maybeSingle()
+
+    if (planErr || !plan) {
+      return jsonResponse({ error: 'Plan not found.' }, 404)
+    }
+
+    const svcName = (plan.subscription_services as { name?: string } | null)?.name ?? plan.plan_name
+    if (!plan.supports_direct_checkout) {
+      return jsonResponse(
+        {
+          code: 'EXTERNAL_PAYMENT_ONLY',
+          error: `${svcName} (${plan.plan_name}) requires an official merchant partnership or external billing checkout.`,
+        },
+        400,
+      )
+    }
+
+    targetName = `${svcName} — ${plan.plan_name}`
+    targetAmountCents = plan.price_cents
+    targetCurrency = plan.currency
+    notesPayload = { plan_id: plan.id, user_id: user.id }
   }
 
   const { data: existingTx } = await supabase
@@ -230,10 +331,10 @@ Deno.serve(async (req: Request) => {
       Authorization: `Basic ${btoa(`${razorpayKeyId}:${razorpayKeySecret}`)}`,
     },
     body: JSON.stringify({
-      amount: Math.max(100, sub.amount_cents),
-      currency: sub.currency,
-      receipt: `subpilot_${sub.id.slice(0, 8)}_${Date.now()}`,
-      notes: { subscription_id: sub.id, user_id: user.id },
+      amount: Math.max(100, targetAmountCents),
+      currency: targetCurrency,
+      receipt: `subpilot_${(resolvedSubId ?? planId).slice(0, 8)}_${Date.now()}`,
+      notes: { ...notesPayload, target_name: targetName },
     }),
   })
 
@@ -253,9 +354,9 @@ Deno.serve(async (req: Request) => {
     .from('payment_transactions')
     .insert({
       user_id: user.id,
-      subscription_id: sub.id,
-      amount_cents: sub.amount_cents,
-      currency: sub.currency,
+      subscription_id: resolvedSubId,
+      amount_cents: targetAmountCents,
+      currency: targetCurrency,
       status: 'pending',
       verification_source: 'razorpay_verified',
       provider: 'razorpay',
@@ -275,8 +376,8 @@ Deno.serve(async (req: Request) => {
       transactionId: tx.id,
       orderId: orderJson.id,
       keyId: razorpayKeyId,
-      amountCents: sub.amount_cents,
-      currency: sub.currency,
+      amountCents: targetAmountCents,
+      currency: targetCurrency,
       sandboxMode,
     },
     200,

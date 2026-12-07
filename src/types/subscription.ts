@@ -34,6 +34,13 @@ export type DetectionReviewStatus = 'pending' | 'confirmed' | 'ignored' | 'not_s
 
 export type EmailConnectionStatus = 'connected' | 'disconnected' | 'revoked' | 'expired'
 
+export type EvidenceStatus =
+  | 'gmail_verified'
+  | 'provider_api_verified'
+  | 'manual_unverified'
+  | 'external_unverified'
+  | 'unverified'
+
 export type PaymentMethodType = 'card' | 'upi' | 'netbanking' | 'wallet'
 
 export type PaymentTransactionStatus = 'upcoming' | 'due' | 'pending' | 'completed' | 'failed'
@@ -135,6 +142,10 @@ export interface Subscription {
   paymentIntegrationStatus: PaymentIntegrationStatus
   billingDay: number | null
   receiptStoragePath: string | null
+  serviceId?: string | null
+  planId?: string | null
+  evidenceStatus?: EvidenceStatus
+  lastEvidenceCheckedAt?: string | null
   notes: string | null
   websiteUrl: string | null
   evaluation?: SubscriptionEvaluation | null
@@ -173,6 +184,9 @@ export interface CreateSubscriptionInput {
   paymentIntegrationStatus?: PaymentIntegrationStatus
   billingDay?: number | null
   receiptStoragePath?: string | null
+  serviceId?: string | null
+  planId?: string | null
+  evidenceStatus?: EvidenceStatus
   notes?: string | null
   websiteUrl?: string | null
   evaluation?: {
@@ -352,4 +366,47 @@ export interface SubscriptionActivityLog {
   source: string
   metadata: Record<string, unknown>
   createdAt: string
+}
+
+export interface ServicePlanRecord {
+  id: string
+  serviceId: string
+  planSlug: string
+  planName: string
+  billingCycle: BillingCycle
+  regionCode: 'IN' | 'US' | 'EU' | 'GB' | 'CA' | 'AU'
+  currency: string
+  priceCents: number
+  features: string[]
+  sourceLabel: string
+  sourceUrl: string
+  lastVerifiedAt: string
+  supportsDirectCheckout: boolean
+}
+
+export interface SubscriptionEvidenceRecord {
+  id: string
+  subscriptionId: string | null
+  serviceId: string | null
+  sourceType: 'gmail_email' | 'provider_api' | 'manual_receipt' | 'checkout_verified'
+  detectedStatus: SubscriptionStatus | 'unverified'
+  confidence: DetectionConfidence
+  evidenceSummary: string
+  messageId: string | null
+  senderEmail: string | null
+  subject: string | null
+  observedAt: string
+  metadata: Record<string, unknown>
+}
+
+export interface ServiceEvidenceCheckResult {
+  serviceId: string
+  serviceName: string
+  evidenceStatus: 'gmail_verified' | 'provider_api_verified' | 'external_unverified'
+  detectedStatus: string
+  confidence: DetectionConfidence
+  providerIntegrationState: 'authorized_sandbox' | 'merchant_partnership_required'
+  summary: string
+  matchedEmailSubject: string | null
+  matchedSender: string | null
 }

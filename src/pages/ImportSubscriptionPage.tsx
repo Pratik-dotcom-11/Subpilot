@@ -26,6 +26,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { findDuplicateSubscription } from '@/features/import/gmailParser'
+import { PlanCatalogueModal } from '@/features/import/PlanCatalogueModal'
+import { getEvidenceStatusBadge } from '@/features/import/providerAdapters'
 import { TRIAL_REMINDER_OPTIONS } from '@/features/calendar/schedule'
 import { useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
@@ -57,6 +59,8 @@ import type {
   EmailSyncJob,
   PaymentIntegrationStatus,
   SelectOption,
+  ServiceEvidenceCheckResult,
+  ServicePlanRecord,
   SubscriptionCategory,
   SubscriptionSource,
   SubscriptionStatus,
@@ -119,9 +123,15 @@ export function ImportSubscriptionPage() {
 
   const [activeTab, setActiveTab] = useState<ImportTab>(initialTab)
   const [directoryServices, setDirectoryServices] = useState<DirectoryService[]>([])
+  const [servicePlans, setServicePlans] = useState<ServicePlanRecord[]>([])
   const [directoryLoading, setDirectoryLoading] = useState(true)
   const [directoryQuery, setDirectoryQuery] = useState('')
   const [directoryCategory, setDirectoryCategory] = useState<string>('all')
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([])
+  const [isImportingSelected, setIsImportingSelected] = useState(false)
+  const [isCheckingEvidence, setIsCheckingEvidence] = useState(false)
+  const [evidenceResults, setEvidenceResults] = useState<ServiceEvidenceCheckResult[]>([])
+  const [exploringService, setExploringService] = useState<DirectoryService | null>(null)
 
   const [oauthConfigured, setOauthConfigured] = useState(false)
   const [gmailAccount, setGmailAccount] = useState<ConnectedEmailAccount | null>(null)
@@ -158,14 +168,16 @@ export function ImportSubscriptionPage() {
   const [customError, setCustomError] = useState<string | null>(null)
 
   const loadDirectoryAndGmail = useCallback(async () => {
-    const [dirRes, oauthRes, detRes, jobsRes, prefRes] = await Promise.all([
+    const [dirRes, plansRes, oauthRes, detRes, jobsRes, prefRes] = await Promise.all([
       gmailService.listDirectoryServices(),
+      gmailService.listServicePlans(),
       gmailService.getOAuthStatus(),
       gmailService.listDetections(user?.id ?? null),
       gmailService.listSyncJobs(user?.id ?? null),
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
     ])
     setDirectoryServices(dirRes.data ?? [])
+    setServicePlans(plansRes.data ?? [])
     setDirectoryLoading(false)
     if (oauthRes.data) {
       setOauthConfigured(oauthRes.data.oauthConfigured)
@@ -273,6 +285,7 @@ export function ImportSubscriptionPage() {
     const created = await createSubscription({
       name: svc.name,
       vendor: svc.name,
+      serviceId: svc.id,
       category: svc.category,
       amountCents,
       currency: svc.defaultCurrency || defaultCurrencyPref,
@@ -281,6 +294,7 @@ export function ImportSubscriptionPage() {
       nextBillingDate: defaultNextBillingDate(),
       source: 'directory',
       paymentIntegrationStatus: svc.supportsDirectPayment ? 'direct_razorpay' : 'external_only',
+      evidenceStatus: 'external_unverified',
       websiteUrl: svc.officialBillingUrl,
       reminderDaysBefore: defaultReminderPref,
       autoRenew: true,
@@ -300,12 +314,147 @@ export function ImportSubscriptionPage() {
       `Imported ${svc.name} from Subpilot directory`,
       'user',
     )
+    const evRes = await gmailService.checkServiceEvidence({
+      serviceIds: [svc.id],
+      subscriptionId: created.data.id,
+      runLiveGmailSearch: gmailAccount?.status === 'connected',
+    })
+    if (evRes.data?.results) {
+      setEvidenceResults(evRes.data.results)
+    }
     notify({
-      title: `${svc.name} added`,
-      description: 'Subscription added from directory. You can adjust billing dates anytime.',
+      title: `${svc.name} imported`,
+      description: 'Checked available Gmail & provider evidence cleanly.',
       variant: 'success',
     })
-    navigate(ROUTES.subscriptions)
+  }
+
+  const toggleServiceSelection = (serviceId: string) => {
+    setSelectedServiceIds((prev) =>
+      prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId],
+    )
+  }
+
+  const handleImportSelectedAndCheck = async () => {
+    if (selectedServiceIds.length === 0) return
+    setIsImportingSelected(true)
+    const selectedSvcs = directoryServices.filter((s) => selectedServiceIds.includes(s.id))
+    let importedCount = 0
+
+    for (const svc of selectedSvcs) {
+      const existing = subscriptions.find(
+        (sub) =>
+          !sub.archivedAt &&
+          (sub.serviceId === svc.id || sub.name.toLowerCase() === svc.name.toLowerCase()),
+      )
+      if (existing) continue
+
+      const created = await createSubscription({
+        name: svc.name,
+        vendor: svc.name,
+        serviceId: svc.id,
+        category: svc.category,
+        amountCents: svc.typicalPriceCents ?? 0,
+        currency: svc.defaultCurrency || defaultCurrencyPref,
+        billingCycle: svc.defaultBillingCycle,
+        status: 'active',
+        nextBillingDate: defaultNextBillingDate(),
+        source: 'directory',
+        paymentIntegrationStatus: svc.supportsDirectPayment ? 'direct_razorpay' : 'external_only',
+        evidenceStatus: 'external_unverified',
+        websiteUrl: svc.officialBillingUrl,
+        reminderDaysBefore: defaultReminderPref,
+        autoRenew: true,
+      })
+      if (created.data) {
+        importedCount += 1
+      }
+    }
+
+    const evRes = await gmailService.checkServiceEvidence({
+      serviceIds: selectedServiceIds,
+      runLiveGmailSearch: gmailAccount?.status === 'connected',
+    })
+    setIsImportingSelected(false)
+
+    if (evRes.data?.results) {
+      setEvidenceResults(evRes.data.results)
+    }
+    setSelectedServiceIds([])
+    notify({
+      title: `Checked ${selectedSvcs.length} service(s)`,
+      description:
+        importedCount > 0
+          ? `Imported ${importedCount} new subscription(s) and verified Gmail/provider evidence.`
+          : 'Updated Gmail and provider evidence status for selected services.',
+      variant: 'success',
+    })
+  }
+
+  const handleCheckEvidenceAll = async () => {
+    setIsCheckingEvidence(true)
+    const res = await gmailService.checkServiceEvidence({
+      serviceIds: filteredDirectory.map((s) => s.id),
+      runLiveGmailSearch: gmailAccount?.status === 'connected',
+    })
+    setIsCheckingEvidence(false)
+    if (res.error || !res.data) {
+      notify({
+        title: 'Evidence check error',
+        description: res.error?.message || 'Unable to verify service evidence right now.',
+        variant: 'error',
+      })
+      return
+    }
+    setEvidenceResults(res.data.results)
+    notify({
+      title: 'Service evidence check complete',
+      description: `Evaluated ${res.data.results.length} service(s) against ${res.data.gmailConnected ? 'connected Gmail & provider adapters' : 'directory & checkout records'}.`,
+      variant: 'success',
+    })
+  }
+
+  const handleTrackSpecificPlan = async (svc: DirectoryService, plan: ServicePlanRecord) => {
+    const res = await createSubscription({
+      name: svc.name,
+      vendor: svc.name,
+      serviceId: svc.id,
+      planId: plan.id,
+      planName: plan.planName,
+      category: svc.category,
+      amountCents: plan.priceCents,
+      currency: plan.currency,
+      billingCycle: plan.billingCycle,
+      status: 'active',
+      nextBillingDate: defaultNextBillingDate(),
+      source: 'directory',
+      paymentIntegrationStatus: plan.supportsDirectCheckout ? 'direct_razorpay' : 'external_only',
+      evidenceStatus: 'external_unverified',
+      websiteUrl: plan.sourceUrl || svc.officialBillingUrl,
+      reminderDaysBefore: defaultReminderPref,
+      autoRenew: true,
+    })
+    if (res.error || !res.data) {
+      notify({
+        title: 'Unable to track plan',
+        description: res.error?.message || 'Could not add selected plan.',
+        variant: 'error',
+      })
+      return
+    }
+    const evRes = await gmailService.checkServiceEvidence({
+      serviceIds: [svc.id],
+      subscriptionId: res.data.id,
+      runLiveGmailSearch: gmailAccount?.status === 'connected',
+    })
+    if (evRes.data?.results) {
+      setEvidenceResults(evRes.data.results)
+    }
+    notify({
+      title: `${svc.name} (${plan.planName}) tracked`,
+      description: 'Added with regional plan details and checked for Gmail evidence.',
+      variant: 'success',
+    })
   }
 
   const handleConnectGmail = async () => {
@@ -414,7 +563,7 @@ export function ImportSubscriptionPage() {
         duplicate.id,
         'gmail_detection_confirmed',
         `Updated from Gmail (${EMAIL_CATEGORY_LABELS[det.emailCategory]})`,
-        'gmail_sync',
+        'gmail_discovery',
       )
       notify({
         title: `Updated ${duplicate.name}`,
@@ -457,7 +606,7 @@ export function ImportSubscriptionPage() {
       createRes.data.id,
       'gmail_detection_confirmed',
       `Confirmed from Gmail (${EMAIL_CATEGORY_LABELS[det.emailCategory]})`,
-      'gmail_sync',
+      'gmail_discovery',
     )
     notify({
       title: `${det.serviceName} confirmed`,
@@ -561,7 +710,7 @@ export function ImportSubscriptionPage() {
       res.data.id,
       'created',
       `Added via ${sourceTag === 'gmail_discovery' ? 'Gmail Discovery' : sourceTag === 'directory' ? 'Directory' : 'Custom Form'}`,
-      sourceTag === 'gmail_discovery' ? 'gmail_sync' : 'user',
+      sourceTag === 'gmail_discovery' ? 'gmail_discovery' : 'user',
     )
 
     setIsSubmittingCustom(false)
@@ -581,6 +730,44 @@ export function ImportSubscriptionPage() {
       <div className="relative space-y-6">
         <SectionAmbientGlow tone="dual" />
 
+        {/* Quick Gmail Connection Banner across Discovery Hub */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/70 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-xs">
+            <MailCheck
+              className={cn(
+                'h-4 w-4 shrink-0',
+                gmailAccount?.status === 'connected' ? 'text-emerald-400' : 'text-primary',
+              )}
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-semibold text-foreground">
+                {gmailAccount?.status === 'connected'
+                  ? `Gmail Connected (Read-Only): ${gmailAccount.email}`
+                  : 'Connect Gmail (Read-Only) for Automatic Status Evidence'}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {gmailAccount?.status === 'connected'
+                  ? 'Imported services automatically check Gmail billing emails alongside provider adapters.'
+                  : 'Subpilot requests gmail.readonly consent to check receipts & trial emails — never modifies mail.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {gmailAccount?.status === 'connected' ? (
+              <Button size="sm" variant="outline" onClick={() => void handleSyncGmail()} isLoading={isSyncingGmail}>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sync Inbox</span>
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => void handleConnectGmail()} isLoading={isConnectingGmail} disabled={gmailLoading}>
+                <MailCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Connect Gmail</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
         {/* 3-Tab Switcher */}
         <div
           role="tablist"
@@ -588,7 +775,7 @@ export function ImportSubscriptionPage() {
           className="inline-flex flex-wrap gap-2 rounded-xl border border-border bg-surface-elevated/70 p-1.5"
         >
           {[
-            { id: 'directory' as const, label: 'Search Directory', icon: Search },
+            { id: 'directory' as const, label: 'Service Explorer & Plans', icon: Search },
             {
               id: 'gmail' as const,
               label: `Gmail Discovery${pendingDetections.length > 0 ? ` (${pendingDetections.length})` : ''}`,
@@ -624,16 +811,83 @@ export function ImportSubscriptionPage() {
           <div className="space-y-4">
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="type-h4">Subscription Service Directory</CardTitle>
-                <CardDescription>
-                  Pick a service to import in one click or prefill its defaults for customization.
-                </CardDescription>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <CardTitle className="type-h4">Service Explorer &amp; Regional Plans</CardTitle>
+                    <CardDescription>
+                      Select services to import and check Gmail/provider evidence, or explore verified regional pricing and checkout options.
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      isLoading={isCheckingEvidence}
+                      onClick={() => void handleCheckEvidenceAll()}
+                      disabled={directoryLoading || filteredDirectory.length === 0}
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Check Evidence</span>
+                    </Button>
+                    {selectedServiceIds.length > 0 && (
+                      <Button
+                        size="sm"
+                        isLoading={isImportingSelected}
+                        onClick={() => void handleImportSelectedAndCheck()}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Import Selected ({selectedServiceIds.length}) &amp; Verify</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
+                {evidenceResults.length > 0 && (
+                  <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-foreground">
+                        Latest Gmail &amp; Provider Evidence Check ({evidenceResults.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setEvidenceResults([])}
+                        className="text-[11px] text-muted-foreground hover:text-foreground"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                    <div className="grid gap-2 md:grid-cols-2">
+                      {evidenceResults.map((ev) => {
+                        const evBadge = getEvidenceStatusBadge(ev.evidenceStatus)
+                        return (
+                          <div
+                            key={ev.serviceId}
+                            className="rounded-lg border border-border bg-background/70 p-2.5 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-foreground">{ev.serviceName}</span>
+                              <div className="flex items-center gap-1.5">
+                                <Badge variant={evBadge.variant}>{evBadge.label}</Badge>
+                                <Badge variant="outline">
+                                  {ev.providerIntegrationState === 'authorized_sandbox'
+                                    ? 'Razorpay Sandbox'
+                                    : 'Merchant Partnership Pending'}
+                                </Badge>
+                              </div>
+                            </div>
+                            <p className="mt-1 text-[11px] text-muted-foreground">{ev.summary}</p>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid gap-3 sm:grid-cols-[1fr_220px]">
                   <FormField
                     label="Search services"
-                    placeholder="Search Netflix, Spotify, ChatGPT, Notion, iCloud+..."
+                    placeholder="Search Netflix, Spotify, YouTube Premium, Amazon Prime, ChatGPT..."
                     value={directoryQuery}
                     onChange={(e) => setDirectoryQuery(e.target.value)}
                     leadingAddon={<Search className="h-4 w-4" />}
@@ -654,7 +908,7 @@ export function ImportSubscriptionPage() {
 
                 {directoryLoading ? (
                   <p className="py-6 text-center text-xs text-muted-foreground">
-                    Loading curated subscription directory...
+                    Loading curated subscription directory &amp; regional plans...
                   </p>
                 ) : filteredDirectory.length === 0 ? (
                   <EmptyState
@@ -670,56 +924,114 @@ export function ImportSubscriptionPage() {
                   />
                 ) : (
                   <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {filteredDirectory.map((svc) => (
-                      <div
-                        key={svc.id}
-                        className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 p-4 transition-colors hover:border-border-strong"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <ServiceAvatar
-                              name={svc.name}
-                              category={svc.category}
-                              websiteUrl={svc.officialBillingUrl}
-                            />
-                            <div>
-                              <p className="text-sm font-semibold text-foreground">{svc.name}</p>
-                              <p className="text-xs text-muted-foreground">
-                                {SUBSCRIPTION_CATEGORY_LABELS[svc.category]} ·{' '}
-                                {BILLING_CYCLE_LABELS[svc.defaultBillingCycle]}
-                              </p>
+                    {filteredDirectory.map((svc) => {
+                      const plansForSvc = servicePlans.filter((p) => p.serviceId === svc.id)
+                      const isSelected = selectedServiceIds.includes(svc.id)
+                      const alreadyTracked = subscriptions.some(
+                        (s) =>
+                          !s.archivedAt &&
+                          (s.serviceId === svc.id ||
+                            s.name.toLowerCase() === svc.name.toLowerCase()),
+                      )
+                      return (
+                        <div
+                          key={svc.id}
+                          className={cn(
+                            'flex flex-col justify-between gap-3 rounded-xl border bg-surface-elevated/60 p-4 transition-colors',
+                            isSelected
+                              ? 'border-primary/70 ring-1 ring-primary/30'
+                              : 'border-border hover:border-border-strong',
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-start gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => toggleServiceSelection(svc.id)}
+                                aria-label={`Select ${svc.name} to import`}
+                                className="mt-1 h-4 w-4 accent-primary"
+                              />
+                              <ServiceAvatar
+                                name={svc.name}
+                                category={svc.category}
+                                websiteUrl={svc.officialBillingUrl}
+                              />
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <p className="text-sm font-semibold text-foreground">{svc.name}</p>
+                                  {alreadyTracked && <Badge variant="success">Tracked</Badge>}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  {SUBSCRIPTION_CATEGORY_LABELS[svc.category]} ·{' '}
+                                  {plansForSvc.length > 0
+                                    ? `${plansForSvc.length} regional plan${plansForSvc.length === 1 ? '' : 's'}`
+                                    : BILLING_CYCLE_LABELS[svc.defaultBillingCycle]}
+                                </p>
+                              </div>
+                            </div>
+                            {svc.typicalPriceCents !== null && (
+                              <span className="font-mono text-xs font-semibold text-foreground">
+                                {formatCurrencyFromCents(svc.typicalPriceCents, svc.defaultCurrency)}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <Badge variant={svc.supportsDirectPayment ? 'success' : 'secondary'}>
+                              {svc.supportsDirectPayment ? 'Direct Sandbox' : 'External payment'}
+                            </Badge>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setExploringService(svc)}
+                              >
+                                Explore Plans
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => prefillCustomFromDirectory(svc)}
+                              >
+                                Customize
+                              </Button>
+                              <Button size="sm" onClick={() => void quickImportDirectoryService(svc)}>
+                                Import
+                              </Button>
                             </div>
                           </div>
-                          {svc.typicalPriceCents !== null && (
-                            <span className="font-mono text-xs font-semibold text-foreground">
-                              {formatCurrencyFromCents(svc.typicalPriceCents, svc.defaultCurrency)}
-                            </span>
-                          )}
                         </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <Badge variant={svc.supportsDirectPayment ? 'success' : 'secondary'}>
-                            {svc.supportsDirectPayment ? 'Direct Sandbox' : 'External payment'}
-                          </Badge>
-                          <div className="flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => prefillCustomFromDirectory(svc)}
-                            >
-                              Customize
-                            </Button>
-                            <Button size="sm" onClick={() => void quickImportDirectoryService(svc)}>
-                              Import
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </CardContent>
             </Card>
+
+            <PlanCatalogueModal
+              open={Boolean(exploringService)}
+              onOpenChange={(open) => !open && setExploringService(null)}
+              service={exploringService}
+              plans={
+                exploringService
+                  ? servicePlans.filter((p) => p.serviceId === exploringService.id)
+                  : []
+              }
+              defaultCurrency={defaultCurrencyPref}
+              onTrackPlan={handleTrackSpecificPlan}
+              onCheckoutSuccess={(plan) => {
+                notify({
+                  title: `${plan.planName} Activated!`,
+                  description: 'Verified Razorpay Sandbox payment and added subscription.',
+                  variant: 'success',
+                })
+                navigate(ROUTES.subscriptions)
+              }}
+              onCheckoutError={(title, description, variant) =>
+                notify({ title, description, variant })
+              }
+            />
           </div>
         )}
 

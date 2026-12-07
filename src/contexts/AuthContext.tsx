@@ -101,6 +101,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [resolveOnboardingForUser])
 
+  const signInWithGoogle = useCallback(async (nextPath = '/overview'): Promise<boolean> => {
+    setError(null)
+    setIsLoading(true)
+    const result = await authService.signInWithGoogle(nextPath)
+    if (result.error) {
+      setError(result.error)
+      setIsLoading(false)
+      return false
+    }
+    return true
+  }, [])
+
   const signIn = useCallback(
     async (credentials: SignInCredentials): Promise<boolean> => {
       setError(null)
@@ -270,6 +282,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isConfigured: env.isSupabaseConfigured,
       error,
       signIn,
+      signInWithGoogle,
       signUp,
       sendGmailOtp,
       verifyGmailOtp,
@@ -290,6 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isRecoveryMode,
       error,
       signIn,
+      signInWithGoogle,
       signUp,
       sendGmailOtp,
       verifyGmailOtp,

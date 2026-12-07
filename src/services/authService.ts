@@ -39,6 +39,25 @@ export const authService = {
     }, 'Unable to retrieve current session.')
   },
 
+  async signInWithGoogle(nextPath = '/overview'): Promise<ServiceResult<void>> {
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const safeNext = sanitizeInternalRedirect(nextPath, '/overview')
+      const redirectTo = `${getAppOrigin()}/auth/callback?next=${encodeURIComponent(safeNext)}`
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'select_account',
+          },
+        },
+      })
+      if (error) throw error
+    }, 'Unable to start Google sign-in. Ensure Google OAuth is enabled in Supabase Auth.')
+  },
+
   async signInWithPassword(
     credentials: SignInCredentials,
   ): Promise<ServiceResult<{ user: User | null; session: Session | null }>> {

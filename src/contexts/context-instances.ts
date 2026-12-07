@@ -58,6 +58,7 @@ export interface AuthContextValue {
   refreshOnboardingStatus: () => Promise<boolean>
   signOut: (scope?: 'local' | 'global') => Promise<void>
   clearError: () => void
+  signInWithGoogle: (nextPath?: string) => Promise<boolean>
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null)

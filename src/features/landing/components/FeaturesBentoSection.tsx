@@ -79,11 +79,11 @@ export function FeaturesBentoSection() {
                 FEATURE 01
               </span>
               <h3 className="mt-1.5 text-xl font-bold tracking-tight text-white">
-                Gmail Discovery &amp; Directory Import
+                Service Explorer, Evidence &amp; Regional Plans
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#9A9AA8]">
-                Connect Gmail read-only to spot receipts and trials, search curated plans, or add
-                custom subscriptions with private invoices.
+                Search Spotify, Netflix, YouTube Premium &amp; more, check Gmail status evidence,
+                and explore reliable regional pricing before importing.
               </p>
             </div>
 
@@ -120,11 +120,11 @@ export function FeaturesBentoSection() {
                 FEATURE 02
               </span>
               <h3 className="mt-1 text-base font-bold text-white">
-                Renewal Calendar &amp; Payment Center
+                Authorized Checkout &amp; Payment Center
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[#9A9AA8]">
-                Track trials, due bills, Razorpay Sandbox checkout, and official merchant portals in
-                one queue.
+                Purchase supported tiers via Razorpay Sandbox, launch official merchant portals, and
+                prevent surprise renewals.
               </p>
             </div>
             <div className="mt-4 flex items-center justify-between rounded-xl border border-[#F97316]/30 bg-[#F97316]/10 px-3 py-2.5 text-xs">

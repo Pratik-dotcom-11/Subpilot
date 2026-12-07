@@ -103,7 +103,7 @@ export const paymentService = {
   },
 
   async createRazorpayOrder(
-    subscriptionId: string,
+    target: string | { subscriptionId?: string; planId?: string },
     idempotencyKey: string,
   ): Promise<
     ServiceResult<{
@@ -119,6 +119,10 @@ export const paymentService = {
     if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {
       return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
     }
+    const payload =
+      typeof target === 'string'
+        ? { subscriptionId: target }
+        : { subscriptionId: target.subscriptionId, planId: target.planId }
     return executeService(async () => {
       const res = await fetch(`${env.supabaseUrl}/functions/v1/payment-checkout`, {
         method: 'POST',
@@ -129,7 +133,7 @@ export const paymentService = {
         },
         body: JSON.stringify({
           action: 'create_order',
-          subscriptionId,
+          ...payload,
           idempotencyKey,
         }),
       })
@@ -165,6 +169,7 @@ export const paymentService = {
     razorpayOrderId: string
     razorpayPaymentId: string
     razorpaySignature: string
+    planId?: string
   }): Promise<ServiceResult<PaymentTransactionRecord>> {
     const token = await getAccessToken()
     if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {

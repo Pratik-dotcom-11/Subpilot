@@ -9,6 +9,7 @@ import {
   History,
   Info,
   Pencil,
+  RefreshCw,
   ShieldCheck,
   Trash2,
 } from 'lucide-react'
@@ -18,6 +19,7 @@ import { EmptyState, Modal, ServiceAvatar } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { getEvidenceStatusBadge } from '@/features/import/providerAdapters'
 import { PriceHistorySection } from '@/features/price-intelligence'
 import { SubscriptionFormModal, useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
@@ -32,8 +34,12 @@ import {
   USAGE_FREQUENCY_LABELS,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import { paymentService, subscriptionService } from '@/services'
-import type { CreateSubscriptionInput, SubscriptionActivityLog } from '@/types'
+import { gmailService, paymentService, subscriptionService } from '@/services'
+import type {
+  CreateSubscriptionInput,
+  SubscriptionActivityLog,
+  SubscriptionEvidenceRecord,
+} from '@/types'
 import {
   formatCurrencyFromCents,
   normalizeToAnnualCents,
@@ -60,6 +66,8 @@ export function SubscriptionDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [activityLogs, setActivityLogs] = useState<SubscriptionActivityLog[]>([])
+  const [evidenceLogs, setEvidenceLogs] = useState<SubscriptionEvidenceRecord[]>([])
+  const [isCheckingEvidence, setIsCheckingEvidence] = useState(false)
 
   const subscription = useMemo(
     () => allSubscriptions.find((item) => item.id === id) ?? null,
@@ -73,10 +81,37 @@ export function SubscriptionDetailPage() {
 
   useEffect(() => {
     if (!subscription?.id) return
-    void paymentService.listActivityLogs(user?.id ?? null, subscription.id).then((res) => {
-      setActivityLogs(res.data ?? [])
+    void Promise.all([
+      paymentService.listActivityLogs(user?.id ?? null, subscription.id),
+      gmailService.listSubscriptionEvidence(user?.id ?? null, subscription.id),
+    ]).then(([actRes, evRes]) => {
+      setActivityLogs(actRes.data ?? [])
+      setEvidenceLogs(evRes.data ?? [])
     })
   }, [subscription?.id, user?.id])
+
+  const handleCheckEvidence = async () => {
+    if (!subscription) return
+    setIsCheckingEvidence(true)
+    const res = await gmailService.checkServiceEvidence({
+      subscriptionId: subscription.id,
+      serviceIds: subscription.serviceId ? [subscription.serviceId] : undefined,
+      runLiveGmailSearch: true,
+    })
+    setIsCheckingEvidence(false)
+    if (res.error) {
+      notify({ title: 'Evidence check failed', description: res.error.message, variant: 'error' })
+      return
+    }
+    const evRes = await gmailService.listSubscriptionEvidence(user?.id ?? null, subscription.id)
+    setEvidenceLogs(evRes.data ?? [])
+    notify({
+      title: 'Evidence refreshed',
+      description:
+        res.data?.results[0]?.summary || 'Checked Gmail and provider adapter records.',
+      variant: 'success',
+    })
+  }
 
   const handleToggleArchive = async () => {
     if (!subscription) return
@@ -256,6 +291,9 @@ export function SubscriptionDetailPage() {
                     <Badge variant="outline">
                       {PAYMENT_INTEGRATION_LABELS[subscription.paymentIntegrationStatus]}
                     </Badge>
+                    <Badge variant={getEvidenceStatusBadge(subscription.evidenceStatus).variant}>
+                      {getEvidenceStatusBadge(subscription.evidenceStatus).label}
+                    </Badge>
                   </div>
                   <CardDescription className="mt-1">
                     {subscription.planName ? `${subscription.planName} · ` : ''}
@@ -338,6 +376,60 @@ export function SubscriptionDetailPage() {
 
         {/* Price Change Intelligence Section */}
         <PriceHistorySection subscription={subscription} entries={subHistory} />
+
+        {/* Gmail & Provider Evidence Verification */}
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                Gmail &amp; Provider Verification Evidence
+              </CardTitle>
+              <CardDescription>
+                Shows whether status is confirmed via Gmail receipts, authorized Sandbox checkout, or requires manual/external tracking.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              isLoading={isCheckingEvidence}
+              onClick={() => void handleCheckEvidence()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Re-check Evidence</span>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            {evidenceLogs.length === 0 ? (
+              <p className="text-muted-foreground">
+                No evidence checks recorded yet. Click Re-check Evidence to scan connected Gmail receipts or provider status.
+              </p>
+            ) : (
+              evidenceLogs.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-surface-elevated/40 px-3 py-2"
+                >
+                  <div>
+                    <p className="font-medium text-foreground">{ev.evidenceSummary}</p>
+                    {ev.senderEmail && (
+                      <p className="text-[11px] text-muted-foreground">
+                        From {ev.senderEmail}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="secondary">{ev.confidence} confidence</Badge>
+                    <span className="text-[11px] text-muted-foreground">
+                      {formatShortDate(ev.observedAt)}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
 
         {/* Activity Timeline */}
         <Card>

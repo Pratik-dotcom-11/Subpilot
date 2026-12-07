@@ -61,3 +61,6 @@ verify_jwt = true
 
 [functions.payment-webhook]
 verify_jwt = false
+
+[functions.service-discovery]
+verify_jwt = true
