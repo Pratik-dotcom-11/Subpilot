@@ -1,6 +1,7 @@
 // Supabase Edge Function: payment-webhook
-// Verifies Razorpay HMAC-SHA256 webhook signatures, deduplicates delivered events via
-// `payment_webhook_events`, and updates `payment_transactions` & `subscriptions` safely.
+// Verifies Razorpay HMAC-SHA256 webhook signatures, prevents duplicate delivery via
+// `payment_webhook_events`, enforces valid payment state transitions across Part F
+// statuses ('processing', 'successful', 'failed', 'refunded'), and audits history.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -34,6 +35,23 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0
 }
 
+const ALLOWED_TRANSITIONS: Record<string, readonly string[]> = {
+  upcoming: ['due', 'pending', 'processing', 'successful', 'completed', 'failed', 'cancelled'],
+  due: ['pending', 'processing', 'successful', 'completed', 'failed', 'cancelled'],
+  pending: ['processing', 'successful', 'completed', 'failed', 'cancelled'],
+  processing: ['successful', 'completed', 'failed', 'cancelled'],
+  successful: ['refunded'],
+  completed: ['refunded'],
+  failed: ['pending', 'processing'],
+  cancelled: ['pending'],
+  refunded: [],
+}
+
+function canTransition(current: string, next: string): boolean {
+  if (current === next) return true
+  return ALLOWED_TRANSITIONS[current]?.includes(next) ?? false
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
     return jsonResponse({ error: 'Method not allowed.' }, 405)
@@ -64,11 +82,16 @@ Deno.serve(async (req: Request) => {
   }
 
   const eventType = typeof payload.event === 'string' ? payload.event : 'unknown'
-  const paymentEntity = ((payload.payload as Record<string, unknown> | undefined)?.payment as
-    | { entity?: Record<string, unknown> }
-    | undefined)?.entity
+  const payloadNode = payload.payload as Record<string, unknown> | undefined
+  const paymentEntity = (payloadNode?.payment as { entity?: Record<string, unknown> } | undefined)?.entity
+  const refundEntity = (payloadNode?.refund as { entity?: Record<string, unknown> } | undefined)?.entity
 
-  const paymentId = typeof paymentEntity?.id === 'string' ? paymentEntity.id : ''
+  const paymentId =
+    typeof paymentEntity?.id === 'string'
+      ? paymentEntity.id
+      : typeof refundEntity?.payment_id === 'string'
+        ? refundEntity.payment_id
+        : ''
   const orderId = typeof paymentEntity?.order_id === 'string' ? paymentEntity.order_id : ''
   const errorDesc =
     typeof paymentEntity?.error_description === 'string' ? paymentEntity.error_description : null
@@ -88,65 +111,81 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ duplicate: true, processed: true }, 200)
   }
 
-  if (orderId) {
-    const { data: tx } = await admin
-      .from('payment_transactions')
-      .select('id, user_id, subscription_id')
-      .eq('provider_order_id', orderId)
-      .maybeSingle()
+  const txQuery = orderId
+    ? admin.from('payment_transactions').select('id, user_id, subscription_id, status').eq('provider_order_id', orderId).maybeSingle()
+    : paymentId
+      ? admin.from('payment_transactions').select('id, user_id, subscription_id, status').eq('provider_payment_id', paymentId).maybeSingle()
+      : null
+
+  if (txQuery) {
+    const { data: tx } = await txQuery
 
     if (tx) {
-      if (eventType === 'payment.captured' || eventType === 'order.paid') {
-        await admin
-          .from('payment_transactions')
-          .update({
-            status: 'completed',
-            verification_source: 'razorpay_verified',
-            provider_payment_id: paymentId || null,
-            paid_at: new Date().toISOString(),
-            failure_reason: null,
-          })
-          .eq('id', tx.id)
-
-        if (tx.subscription_id) {
-          await admin
-            .from('subscriptions')
-            .update({ status: 'active' })
-            .eq('id', tx.subscription_id)
-            .eq('user_id', tx.user_id)
-
-          await admin.from('subscription_activity_logs').insert({
-            user_id: tx.user_id,
-            subscription_id: tx.subscription_id,
-            event_type: 'webhook_payment_captured',
-            summary: `Webhook verified payment ${paymentId || orderId}`,
-            source: 'razorpay_webhook',
-          })
-        }
+      let nextStatus: string | null = null
+      if (eventType === 'payment.authorized') {
+        nextStatus = 'processing'
+      } else if (eventType === 'payment.captured' || eventType === 'order.paid') {
+        nextStatus = 'successful'
       } else if (eventType === 'payment.failed') {
+        nextStatus = 'failed'
+      } else if (eventType === 'refund.created' || eventType === 'payment.refunded') {
+        nextStatus = 'refunded'
+      }
+
+      if (nextStatus && canTransition(tx.status, nextStatus)) {
+        const nowIso = new Date().toISOString()
         await admin
           .from('payment_transactions')
           .update({
-            status: 'failed',
+            status: nextStatus,
             verification_source: 'razorpay_verified',
+            provider_signature_verified: true,
             provider_payment_id: paymentId || null,
-            failure_reason: errorDesc || 'Payment failed at provider.',
+            ...(nextStatus === 'successful' ? { paid_at: nowIso, failure_reason: null } : {}),
+            ...(nextStatus === 'failed'
+              ? { failure_reason: errorDesc || 'Payment failed at provider.' }
+              : {}),
           })
           .eq('id', tx.id)
 
         if (tx.subscription_id) {
-          await admin
-            .from('subscriptions')
-            .update({ status: 'payment_failed' })
-            .eq('id', tx.subscription_id)
-            .eq('user_id', tx.user_id)
+          if (nextStatus === 'successful') {
+            await admin
+              .from('subscriptions')
+              .update({
+                status: 'active',
+                status_source: 'provider_verified',
+                evidence_status: 'provider_api_verified',
+                verification_confidence: 'high',
+                verification_confidence_score: 98,
+                verification_evidence_ref: paymentId || orderId,
+                last_evidence_checked_at: nowIso,
+              })
+              .eq('id', tx.subscription_id)
+              .eq('user_id', tx.user_id)
+          } else if (nextStatus === 'failed') {
+            await admin
+              .from('subscriptions')
+              .update({
+                status: 'payment_failed',
+                status_source: 'provider_verified',
+              })
+              .eq('id', tx.subscription_id)
+              .eq('user_id', tx.user_id)
+          }
 
           await admin.from('subscription_activity_logs').insert({
             user_id: tx.user_id,
             subscription_id: tx.subscription_id,
-            event_type: 'webhook_payment_failed',
-            summary: errorDesc || 'Webhook reported payment failure.',
+            event_type: `webhook_${eventType.replace(/\./g, '_')}`,
+            summary:
+              nextStatus === 'successful'
+                ? `Webhook verified payment ${paymentId || orderId}`
+                : nextStatus === 'failed'
+                  ? errorDesc || 'Webhook reported payment failure.'
+                  : `Webhook updated transaction state to ${nextStatus}`,
             source: 'razorpay_webhook',
+            metadata: { orderId, paymentId, eventType, nextStatus },
           })
         }
       }

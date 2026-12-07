@@ -82,6 +82,7 @@ export function PlanCatalogueModal({
   )
   const [compareBaselineId, setCompareBaselineId] = useState<string>('none')
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null)
+  const [mandateAuthorized, setMandateAuthorized] = useState(false)
 
   const visiblePlans = useMemo(() => {
     if (!service) return []
@@ -104,9 +105,21 @@ export function PlanCatalogueModal({
   const capability = describeProviderAdapter(service)
 
   const handleDirectCheckout = async (plan: ServicePlanRecord) => {
+    if (!mandateAuthorized) {
+      onCheckoutError(
+        'Authorization Required',
+        'Please confirm explicit payment & mandate authorization below before initiating checkout.',
+        'warning',
+      )
+      return
+    }
     setBusyPlanId(plan.id)
     const idempotencyKey = `plan_${plan.id}_${Math.floor(Date.now() / 60_000)}`
-    const orderRes = await paymentService.createRazorpayOrder({ planId: plan.id }, idempotencyKey)
+    const orderRes = await paymentService.createRazorpayOrder(
+      { planId: plan.id },
+      idempotencyKey,
+      { mandateAuthorized: true },
+    )
 
     if (orderRes.error || !orderRes.data) {
       setBusyPlanId(null)
@@ -153,7 +166,12 @@ export function PlanCatalogueModal({
         onCheckoutSuccess(plan)
         onOpenChange(false)
       },
-      modal: { ondismiss: () => setBusyPlanId(null) },
+      modal: {
+        ondismiss: () => {
+          void paymentService.cancelRazorpayOrder(orderData.transactionId)
+          setBusyPlanId(null)
+        },
+      },
       theme: { color: '#7C3AED' },
     })
     rzp.open()
@@ -388,6 +406,22 @@ export function PlanCatalogueModal({
               )
             })}
           </div>
+        )}
+
+        {visiblePlans.some((p) => p.supportsDirectCheckout && !p.pricingUnavailable) && (
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-primary/35 bg-primary/10 px-3 py-2.5 text-xs text-foreground">
+            <input
+              type="checkbox"
+              checked={mandateAuthorized}
+              onChange={(e) => setMandateAuthorized(e.target.checked)}
+              className="mt-0.5 h-3.5 w-3.5 accent-primary"
+            />
+            <span>
+              <strong className="font-semibold">Explicit Payment Authorization:</strong> I authorize Subpilot to
+              create a verified Razorpay Sandbox checkout order (and UPI AutoPay / e-Mandate where applicable) for my
+              selected plan.
+            </span>
+          </label>
         )}
 
         <p className="flex items-start gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-[11px] text-muted-foreground">

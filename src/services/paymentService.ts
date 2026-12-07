@@ -25,6 +25,8 @@ function mapPaymentMethod(row: MethodRow): PaymentMethodRecord {
     upiHandleMasked: row.upi_handle,
     expiryMonth: null,
     expiryYear: null,
+    mandateSupported: row.mandate_supported,
+    mandateReference: row.mandate_reference,
     isDefault: row.is_default,
     createdAt: row.created_at,
   }
@@ -44,6 +46,11 @@ function mapTransaction(row: TransactionRow): PaymentTransactionRecord {
     providerPaymentId: row.provider_payment_id,
     dueDate: row.due_date,
     paidAt: row.paid_at,
+    sessionExpiresAt: row.session_expires_at,
+    providerSignatureVerified: row.provider_signature_verified,
+    mandateAuthorized: row.mandate_authorized,
+    mandateReference: row.mandate_reference,
+    paymentMethodSnapshot: row.payment_method_snapshot,
     failureReason: row.failure_reason,
     externalPortalUrl: row.receipt_url,
     notes: row.notes,
@@ -105,6 +112,11 @@ export const paymentService = {
   async createRazorpayOrder(
     target: string | { subscriptionId?: string; planId?: string },
     idempotencyKey: string,
+    options?: {
+      mandateAuthorized?: boolean
+      paymentMethodId?: string
+      paymentMethodSnapshot?: string
+    },
   ): Promise<
     ServiceResult<{
       transactionId: string
@@ -113,6 +125,7 @@ export const paymentService = {
       amountCents: number
       currency: string
       sandboxMode: boolean
+      sessionExpiresAt: string | null
     }>
   > {
     const token = await getAccessToken()
@@ -135,6 +148,9 @@ export const paymentService = {
           action: 'create_order',
           ...payload,
           idempotencyKey,
+          mandateAuthorized: options?.mandateAuthorized ?? false,
+          paymentMethodId: options?.paymentMethodId ?? null,
+          paymentMethodSnapshot: options?.paymentMethodSnapshot ?? null,
         }),
       })
       const json = (await res.json().catch(() => ({}))) as {
@@ -144,6 +160,7 @@ export const paymentService = {
         amountCents?: number
         currency?: string
         sandboxMode?: boolean
+        sessionExpiresAt?: string | null
         code?: string
         error?: string
       }
@@ -160,8 +177,29 @@ export const paymentService = {
         amountCents: json.amountCents ?? 0,
         currency: json.currency ?? 'INR',
         sandboxMode: Boolean(json.sandboxMode),
+        sessionExpiresAt: json.sessionExpiresAt ?? null,
       }
     }, 'Failed to initiate Razorpay checkout.')
+  },
+
+  async cancelRazorpayOrder(transactionId: string): Promise<ServiceResult<{ cancelled: boolean }>> {
+    const token = await getAccessToken()
+    if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {
+      return { data: { cancelled: false }, error: null }
+    }
+    return executeService(async () => {
+      const res = await fetch(`${env.supabaseUrl}/functions/v1/payment-checkout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: env.supabaseAnonKey,
+        },
+        body: JSON.stringify({ action: 'cancel_order', transactionId }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { cancelled?: boolean }
+      return { cancelled: Boolean(res.ok && json.cancelled) }
+    }, 'Failed to cancel checkout session.')
   },
 
   async verifyRazorpayPayment(input: {
@@ -225,6 +263,7 @@ export const paymentService = {
       upiHandleMasked?: string | null
       expiryMonth?: number | null
       expiryYear?: number | null
+      mandateSupported?: boolean
       isDefault?: boolean
     },
   ): Promise<ServiceResult<PaymentMethodRecord>> {
@@ -249,6 +288,7 @@ export const paymentService = {
           brand: input.brand?.trim() || null,
           last4: cleanLast4 || null,
           upi_handle: input.upiHandleMasked?.trim() || null,
+          mandate_supported: Boolean(input.mandateSupported ?? input.methodType === 'upi'),
           is_default: Boolean(input.isDefault),
         })
         .select('*')
@@ -290,7 +330,7 @@ export const paymentService = {
       amountCents: number
       currency: string
       dueDate: string
-      status: 'completed' | 'failed'
+      status: 'successful' | 'completed' | 'failed'
       notes?: string | null
       externalPortalUrl?: string | null
     },
@@ -298,6 +338,7 @@ export const paymentService = {
     if (!supabase || !userId) {
       return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
     }
+    const isPaid = input.status === 'successful' || input.status === 'completed'
     return executeService(async () => {
       const client = requireSupabaseClient()
       const nowIso = new Date().toISOString()
@@ -313,7 +354,7 @@ export const paymentService = {
           provider: 'manual',
           idempotency_key: crypto.randomUUID(),
           due_date: input.dueDate,
-          paid_at: input.status === 'completed' ? nowIso : null,
+          paid_at: isPaid ? nowIso : null,
           failure_reason: input.status === 'failed' ? input.notes?.trim() || 'Marked failed by user' : null,
           receipt_url: input.externalPortalUrl ?? null,
           notes: input.notes?.trim() || null,
@@ -325,9 +366,9 @@ export const paymentService = {
       await client.from('subscription_activity_logs').insert({
         user_id: userId,
         subscription_id: input.subscriptionId,
-        event_type: input.status === 'completed' ? 'manual_payment_recorded' : 'payment_failed_recorded',
+        event_type: isPaid ? 'manual_payment_recorded' : 'payment_failed_recorded',
         summary:
-          input.status === 'completed'
+          isPaid
             ? `User recorded external payment for ${input.subscriptionName}`
             : `User marked billing failure for ${input.subscriptionName}`,
         source: 'user',

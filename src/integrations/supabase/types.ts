@@ -406,6 +406,8 @@ export type Database = {
           is_default: boolean
           label: string
           last4: string | null
+          mandate_reference: string | null
+          mandate_supported: boolean
           method_type: string
           provider: string
           updated_at: string
@@ -420,6 +422,8 @@ export type Database = {
           is_default?: boolean
           label: string
           last4?: string | null
+          mandate_reference?: string | null
+          mandate_supported?: boolean
           method_type: string
           provider?: string
           updated_at?: string
@@ -433,6 +437,8 @@ export type Database = {
           is_default?: boolean
           label?: string
           last4?: string | null
+          mandate_reference?: string | null
+          mandate_supported?: boolean
           method_type?: string
           provider?: string
           updated_at?: string
@@ -450,13 +456,18 @@ export type Database = {
           failure_reason: string | null
           id: string
           idempotency_key: string
+          mandate_authorized: boolean
+          mandate_reference: string | null
           notes: string | null
           paid_at: string | null
           payment_method_id: string | null
+          payment_method_snapshot: string | null
           provider: string
           provider_order_id: string | null
           provider_payment_id: string | null
+          provider_signature_verified: boolean
           receipt_url: string | null
+          session_expires_at: string | null
           status: string
           subscription_id: string | null
           updated_at: string
@@ -472,13 +483,18 @@ export type Database = {
           failure_reason?: string | null
           id?: string
           idempotency_key: string
+          mandate_authorized?: boolean
+          mandate_reference?: string | null
           notes?: string | null
           paid_at?: string | null
           payment_method_id?: string | null
+          payment_method_snapshot?: string | null
           provider?: string
           provider_order_id?: string | null
           provider_payment_id?: string | null
+          provider_signature_verified?: boolean
           receipt_url?: string | null
+          session_expires_at?: string | null
           status?: string
           subscription_id?: string | null
           updated_at?: string
@@ -493,13 +509,18 @@ export type Database = {
           failure_reason?: string | null
           id?: string
           idempotency_key?: string
+          mandate_authorized?: boolean
+          mandate_reference?: string | null
           notes?: string | null
           paid_at?: string | null
           payment_method_id?: string | null
+          payment_method_snapshot?: string | null
           provider?: string
           provider_order_id?: string | null
           provider_payment_id?: string | null
+          provider_signature_verified?: boolean
           receipt_url?: string | null
+          session_expires_at?: string | null
           status?: string
           subscription_id?: string | null
           updated_at?: string

@@ -4,6 +4,7 @@ import type {
   EmailCategory,
   ImportanceLevel,
   PaymentIntegrationStatus,
+  PaymentTransactionStatus,
   ProviderIntegrationState,
   PurchaseAvailability,
   SatisfactionLevel,
@@ -127,7 +128,19 @@ export const EMAIL_CATEGORY_LABELS: Record<EmailCategory, string> = {
 
 export const PAYMENT_INTEGRATION_LABELS: Record<PaymentIntegrationStatus, string> = {
   direct_razorpay: 'Direct Sandbox Checkout',
-  external_only: 'External payment',
+  external_only: 'External Checkout',
+}
+
+export const PAYMENT_STATUS_LABELS: Record<PaymentTransactionStatus, string> = {
+  upcoming: 'Upcoming',
+  due: 'Due',
+  pending: 'Pending',
+  processing: 'Processing',
+  successful: 'Successful',
+  completed: 'Successful',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
 }
 
 export const SUBSCRIPTION_CATEGORY_LABELS: Record<SubscriptionCategory, string> = {

@@ -33,20 +33,52 @@ import { useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { AppLayout } from '@/layouts/AppLayout'
-import { BILLING_CYCLE_LABELS, DEFAULT_CURRENCY, ROUTES } from '@/lib/constants'
+import {
+  BILLING_CYCLE_LABELS,
+  DEFAULT_CURRENCY,
+  PAYMENT_STATUS_LABELS,
+  ROUTES,
+} from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { intelligenceService, paymentService } from '@/services'
 import type {
   PaymentMethodRecord,
   PaymentMethodType,
   PaymentTransactionRecord,
+  PaymentTransactionStatus,
   SelectOption,
   Subscription,
 } from '@/types'
 import { formatCurrencyFromCents } from '@/utils/currency'
 import { daysUntilDate, formatShortDate } from '@/utils/date'
 
-type PaymentsTab = 'queue' | 'failed' | 'history' | 'methods'
+type PaymentsTab = 'queue' | 'completed' | 'failed' | 'history' | 'methods'
+type HistoryStatusFilter =
+  | 'all'
+  | 'pending'
+  | 'processing'
+  | 'successful'
+  | 'failed'
+  | 'cancelled'
+  | 'refunded'
+
+const HISTORY_FILTER_OPTIONS: readonly { value: HistoryStatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'processing', label: 'Processing' },
+  { value: 'successful', label: 'Successful' },
+  { value: 'failed', label: 'Failed' },
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'refunded', label: 'Refunded' },
+]
+
+function getStatusBadgeVariant(status: PaymentTransactionStatus) {
+  if (status === 'successful' || status === 'completed') return 'success' as const
+  if (status === 'failed') return 'destructive' as const
+  if (status === 'pending') return 'warning' as const
+  if (status === 'processing') return 'default' as const
+  return 'secondary' as const
+}
 
 interface RazorpayCheckoutResponse {
   razorpay_order_id: string
@@ -94,10 +126,17 @@ export function PaymentsPage() {
   }>({ configured: false, sandboxMode: false })
   const [isLoading, setIsLoading] = useState(true)
   const [busySubId, setBusySubId] = useState<string | null>(null)
+  const [historyFilter, setHistoryFilter] = useState<HistoryStatusFilter>('all')
+  const [selectedTransaction, setSelectedTransaction] = useState<PaymentTransactionRecord | null>(null)
+
+  // Explicit checkout authorization modal before initiating Razorpay order
+  const [checkoutConfirmSub, setCheckoutConfirmSub] = useState<Subscription | null>(null)
+  const [checkoutMandateChecked, setCheckoutMandateChecked] = useState(false)
+  const [checkoutSelectedMethodId, setCheckoutSelectedMethodId] = useState<string>('')
 
   // Manual payment confirmation modal
   const [manualModalSub, setManualModalSub] = useState<Subscription | null>(null)
-  const [manualOutcome, setManualOutcome] = useState<'completed' | 'failed'>('completed')
+  const [manualOutcome, setManualOutcome] = useState<'successful' | 'failed'>('successful')
   const [manualNotes, setManualNotes] = useState('')
   const [isSavingManual, setIsSavingManual] = useState(false)
 
@@ -107,6 +146,7 @@ export function PaymentsPage() {
   const [brand, setBrand] = useState('')
   const [last4, setLast4] = useState('')
   const [upiMasked, setUpiMasked] = useState('')
+  const [mandateSupported, setMandateSupported] = useState(true)
   const [isDefaultMethod, setIsDefaultMethod] = useState(false)
   const [isAddingMethod, setIsAddingMethod] = useState(false)
 
@@ -169,16 +209,43 @@ export function PaymentsPage() {
   const upcomingCount = actionableSubscriptions.filter(
     (i) => i.daysUntil > 3 && i.daysUntil <= 14,
   ).length
-  const completedTxCount = transactions.filter((t) => t.status === 'completed').length
+  const completedTransactions = useMemo(
+    () =>
+      transactions.filter((t) => t.status === 'successful' || t.status === 'completed'),
+    [transactions],
+  )
+  const filteredHistory = useMemo(() => {
+    if (historyFilter === 'all') return transactions
+    if (historyFilter === 'successful') {
+      return transactions.filter((t) => t.status === 'successful' || t.status === 'completed')
+    }
+    return transactions.filter((t) => t.status === historyFilter)
+  }, [historyFilter, transactions])
+  const completedTxCount = completedTransactions.length
 
   const dueSumCents = actionableSubscriptions
     .filter((i) => i.daysUntil <= 7 && i.sub.currency === defaultCurrency)
     .reduce((sum, i) => sum + i.sub.amountCents, 0)
 
-  const handleRazorpayCheckout = async (sub: Subscription) => {
+  const openCheckoutAuthorization = (sub: Subscription) => {
+    const defaultMethod = methods.find((m) => m.isDefault) ?? methods[0]
+    setCheckoutSelectedMethodId(defaultMethod?.id ?? '')
+    setCheckoutMandateChecked(false)
+    setCheckoutConfirmSub(sub)
+  }
+
+  const handleRazorpayCheckout = async (sub: Subscription, selectedMethodId?: string) => {
     setBusySubId(sub.id)
+    const selectedMethod = methods.find((m) => m.id === selectedMethodId)
+    const snapshot = selectedMethod
+      ? `${selectedMethod.label}${selectedMethod.last4 ? ` •••• ${selectedMethod.last4}` : selectedMethod.upiHandleMasked ? ` (${selectedMethod.upiHandleMasked})` : ''}`
+      : undefined
     const idempotencyKey = buildCheckoutIdempotencyKey(sub.id, sub.nextBillingDate)
-    const orderRes = await paymentService.createRazorpayOrder(sub.id, idempotencyKey)
+    const orderRes = await paymentService.createRazorpayOrder(sub.id, idempotencyKey, {
+      mandateAuthorized: true,
+      paymentMethodId: selectedMethod?.id,
+      paymentMethodSnapshot: snapshot,
+    })
 
     if (orderRes.error || !orderRes.data) {
       setBusySubId(null)
@@ -241,14 +308,18 @@ export function PaymentsPage() {
         void loadData()
       },
       modal: {
-        ondismiss: () => setBusySubId(null),
+        ondismiss: () => {
+          void paymentService.cancelRazorpayOrder(orderData.transactionId)
+          setBusySubId(null)
+          void loadData()
+        },
       },
       theme: { color: '#7C3AED' },
     })
     rzp.open()
   }
 
-  const openManualModal = (sub: Subscription, outcome: 'completed' | 'failed') => {
+  const openManualModal = (sub: Subscription, outcome: 'successful' | 'failed') => {
     setManualModalSub(sub)
     setManualOutcome(outcome)
     setManualNotes('')
@@ -279,7 +350,7 @@ export function PaymentsPage() {
       return
     }
 
-    if (manualOutcome === 'completed') {
+    if (manualOutcome === 'successful') {
       const nextDate = deriveNextBillingDateAfterPayment(
         manualModalSub.nextBillingDate,
         manualModalSub.billingCycle,
@@ -296,10 +367,10 @@ export function PaymentsPage() {
     setManualModalSub(null)
     notify({
       title:
-        manualOutcome === 'completed'
+        manualOutcome === 'successful'
           ? `Recorded manual payment for ${manualModalSub.name}`
           : `Marked ${manualModalSub.name} payment failed`,
-      variant: manualOutcome === 'completed' ? 'success' : 'warning',
+      variant: manualOutcome === 'successful' ? 'success' : 'warning',
     })
     void loadData()
   }
@@ -314,6 +385,7 @@ export function PaymentsPage() {
       brand: brand.trim() || null,
       last4: methodType === 'card' ? last4 : null,
       upiHandleMasked: methodType === 'upi' ? upiMasked.trim() : null,
+      mandateSupported,
       isDefault: isDefaultMethod,
     })
     setIsAddingMethod(false)
@@ -325,6 +397,7 @@ export function PaymentsPage() {
     setBrand('')
     setLast4('')
     setUpiMasked('')
+    setMandateSupported(true)
     setIsDefaultMethod(false)
     notify({ title: 'Payment method metadata saved', variant: 'success' })
     void loadData()
@@ -392,10 +465,10 @@ export function PaymentsPage() {
             Payment Transparency &amp; Security Policy
           </p>
           <p className="mt-1 leading-relaxed">
-            Services marked <strong className="text-foreground">Direct Sandbox Checkout</strong> can initiate server-verified Razorpay Sandbox orders (UPI / Card / NetBanking) once{' '}
+            Services marked <strong className="text-foreground">Direct Sandbox Checkout</strong> initiate server-verified Razorpay Sandbox orders (UPI AutoPay / e-Mandate / Card / NetBanking) after explicit authorization when{' '}
             <code className="text-foreground">RAZORPAY_KEY_ID</code> and{' '}
-            <code className="text-foreground">RAZORPAY_KEY_SECRET</code> are configured. All other providers are labeled{' '}
-            <strong className="text-foreground">External payment</strong> — Subpilot links to their official billing portal and only marks them paid when you explicitly record confirmation. No full PAN or CVV is ever collected or stored.
+            <code className="text-foreground">RAZORPAY_KEY_SECRET</code> are configured. Unsupported merchants are labeled{' '}
+            <strong className="text-foreground">External Checkout</strong> — Subpilot opens their official billing portal and visually distinguishes user-recorded confirmations from verified gateway payments. No full PAN or CVV is ever collected or stored.
           </p>
         </div>
 
@@ -407,6 +480,7 @@ export function PaymentsPage() {
         >
           {[
             { id: 'queue' as const, label: `Upcoming & Due (${actionableSubscriptions.length})`, icon: Wallet },
+            { id: 'completed' as const, label: `Successful (${completedTxCount})`, icon: CheckCircle2 },
             { id: 'failed' as const, label: `Failed (${failedSubscriptions.length})`, icon: AlertTriangle },
             { id: 'history' as const, label: `History (${transactions.length})`, icon: History },
             { id: 'methods' as const, label: `Payment Methods (${methods.length})`, icon: CreditCard },
@@ -523,7 +597,7 @@ export function PaymentsPage() {
                             <Button
                               size="sm"
                               isLoading={busySubId === sub.id}
-                              onClick={() => void handleRazorpayCheckout(sub)}
+                              onClick={() => openCheckoutAuthorization(sub)}
                             >
                               <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Pay via Razorpay</span>
@@ -537,7 +611,7 @@ export function PaymentsPage() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
-                                <span>Billing Portal</span>
+                                <span>{adapter.supportsInAppCheckout ? 'Billing Portal' : 'External Checkout'}</span>
                                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                               </a>
                             </Button>
@@ -546,7 +620,7 @@ export function PaymentsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => openManualModal(sub, 'completed')}
+                            onClick={() => openManualModal(sub, 'successful')}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Record Paid</span>
@@ -571,31 +645,102 @@ export function PaymentsPage() {
           </Card>
         )}
 
+        {/* TAB: COMPLETED / SUCCESSFUL PAYMENTS */}
+        {activeTab === 'completed' && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="type-h4">Completed &amp; Verified Payments</CardTitle>
+              <CardDescription>
+                Shows settled Razorpay Sandbox transactions and manually confirmed external payments. Click any row for full audit details.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {completedTransactions.length === 0 ? (
+                <EmptyState
+                  icon={CheckCircle2}
+                  title="No completed payments recorded yet"
+                  description="Once a Razorpay Sandbox payment verifies or you record an external merchant payment, it appears here."
+                />
+              ) : (
+                completedTransactions.map((tx) => (
+                  <button
+                    key={tx.id}
+                    type="button"
+                    onClick={() => setSelectedTransaction(tx)}
+                    className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/50 p-3.5 text-left text-xs transition-colors hover:border-primary/40 hover:bg-surface-elevated"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">
+                          {(tx.subscriptionId && subNameMap.get(tx.subscriptionId)) || 'Subscription'}
+                        </span>
+                        <Badge variant={getStatusBadgeVariant(tx.status)}>
+                          {PAYMENT_STATUS_LABELS[tx.status]}
+                        </Badge>
+                        <Badge variant={tx.verificationSource === 'razorpay_verified' ? 'success' : 'outline'}>
+                          {tx.verificationSource === 'razorpay_verified' ? 'Gateway Verified' : 'Manual Record'}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground">
+                        {tx.paidAt ? `Settled ${formatShortDate(tx.paidAt)}` : formatShortDate(tx.createdAt)}
+                        {tx.paymentMethodSnapshot ? ` · ${tx.paymentMethodSnapshot}` : ''}
+                        {tx.providerPaymentId ? ` · Ref: ${tx.providerPaymentId}` : ''}
+                      </p>
+                    </div>
+                    <span className="font-mono text-sm font-semibold text-foreground">
+                      {formatCurrencyFromCents(tx.amountCents, tx.currency)}
+                    </span>
+                  </button>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {/* TAB 3: HISTORY */}
         {activeTab === 'history' && (
           <Card>
             <CardHeader>
               <CardTitle className="type-h4">Payment Transaction Ledger</CardTitle>
               <CardDescription>
-                Shows verified Razorpay Sandbox transactions and explicitly user-recorded manual payments.
+                Shows verified Razorpay Sandbox transactions and explicitly user-recorded manual payments across every payment state. Click any item to inspect verification metadata.
               </CardDescription>
+              <div className="flex flex-wrap gap-1.5 pt-2">
+                {HISTORY_FILTER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setHistoryFilter(opt.value)}
+                    className={cn(
+                      'rounded-full border px-3 py-1 text-[11px] font-medium transition-colors',
+                      historyFilter === opt.value
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-border bg-background/60 text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </CardHeader>
             <CardContent className="space-y-2.5">
               {isLoading ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">
                   Loading payment history...
                 </p>
-              ) : transactions.length === 0 ? (
+              ) : filteredHistory.length === 0 ? (
                 <EmptyState
                   icon={History}
-                  title="No payment transactions yet"
-                  description="Verified Razorpay checkouts and recorded external payments will appear here."
+                  title="No matching payment transactions"
+                  description="Verified Razorpay checkouts and recorded external payments matching this filter will appear here."
                 />
               ) : (
-                transactions.map((tx) => (
-                  <div
+                filteredHistory.map((tx) => (
+                  <button
                     key={tx.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/50 p-3.5 text-xs"
+                    type="button"
+                    onClick={() => setSelectedTransaction(tx)}
+                    className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/50 p-3.5 text-left text-xs transition-colors hover:border-primary/40 hover:bg-surface-elevated"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -603,21 +748,13 @@ export function PaymentsPage() {
                           {(tx.subscriptionId && subNameMap.get(tx.subscriptionId)) ||
                             'Subscription'}
                         </span>
-                        <Badge
-                          variant={
-                            tx.status === 'completed'
-                              ? 'success'
-                              : tx.status === 'failed'
-                                ? 'destructive'
-                                : 'secondary'
-                          }
-                        >
-                          {tx.status}
+                        <Badge variant={getStatusBadgeVariant(tx.status)}>
+                          {PAYMENT_STATUS_LABELS[tx.status] ?? tx.status}
                         </Badge>
-                        <Badge variant="outline">
+                        <Badge variant={tx.verificationSource === 'razorpay_verified' ? 'success' : 'outline'}>
                           {tx.verificationSource === 'razorpay_verified'
-                            ? 'Razorpay Verified'
-                            : 'User Recorded'}
+                            ? 'Gateway Verified'
+                            : 'Manual Record'}
                         </Badge>
                       </div>
                       <p className="text-muted-foreground">
@@ -626,6 +763,7 @@ export function PaymentsPage() {
                           : tx.dueDate
                             ? `Due ${formatShortDate(tx.dueDate)}`
                             : formatShortDate(tx.createdAt)}
+                        {tx.paymentMethodSnapshot ? ` · ${tx.paymentMethodSnapshot}` : ''}
                         {tx.providerPaymentId ? ` · Ref: ${tx.providerPaymentId}` : ''}
                         {tx.failureReason ? ` · Reason: ${tx.failureReason}` : ''}
                       </p>
@@ -633,7 +771,7 @@ export function PaymentsPage() {
                     <span className="font-mono text-sm font-semibold text-foreground">
                       {formatCurrencyFromCents(tx.amountCents, tx.currency)}
                     </span>
-                  </div>
+                  </button>
                 ))
               )}
             </CardContent>
@@ -696,6 +834,15 @@ export function PaymentsPage() {
                   <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                     <input
                       type="checkbox"
+                      checked={mandateSupported}
+                      onChange={(e) => setMandateSupported(e.target.checked)}
+                      className="h-4 w-4 accent-primary"
+                    />
+                    <span>Supports UPI AutoPay / recurring e-Mandate</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
                       checked={isDefaultMethod}
                       onChange={(e) => setIsDefaultMethod(e.target.checked)}
                       className="h-4 w-4 accent-primary"
@@ -731,9 +878,12 @@ export function PaymentsPage() {
                       className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/50 p-3.5"
                     >
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-semibold text-foreground">{m.label}</span>
                           {m.isDefault && <Badge variant="success">Default</Badge>}
+                          {m.mandateSupported && (
+                            <Badge variant="outline">AutoPay / e-Mandate Ready</Badge>
+                          )}
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {m.methodType.toUpperCase()}
@@ -758,26 +908,233 @@ export function PaymentsPage() {
           </div>
         )}
 
+        {/* Explicit Razorpay Sandbox Authorization & Mandate Confirmation Modal */}
+        <Modal
+          open={Boolean(checkoutConfirmSub)}
+          onOpenChange={(open) => !open && setCheckoutConfirmSub(null)}
+          title={`Authorize Checkout — ${checkoutConfirmSub?.name ?? ''}`}
+          description="Confirm payment method metadata and explicit Razorpay Sandbox mandate authorization before creating an order."
+        >
+          {checkoutConfirmSub && (
+            <div className="space-y-4 text-xs">
+              <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 p-3.5">
+                <div>
+                  <p className="font-semibold text-foreground">{checkoutConfirmSub.name}</p>
+                  <p className="text-muted-foreground">
+                    {BILLING_CYCLE_LABELS[checkoutConfirmSub.billingCycle]} ·{' '}
+                    {checkoutConfirmSub.planName || 'Subscription Renewal'}
+                  </p>
+                </div>
+                <span className="font-mono text-base font-bold text-foreground">
+                  {formatCurrencyFromCents(
+                    checkoutConfirmSub.amountCents,
+                    checkoutConfirmSub.currency,
+                  )}
+                </span>
+              </div>
+
+              {methods.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="block font-medium text-foreground">
+                    Payment Method Label (Optional Reference)
+                  </span>
+                  <DropdownSelect
+                    value={checkoutSelectedMethodId || 'none'}
+                    onValueChange={(v) => setCheckoutSelectedMethodId(v === 'none' ? '' : v)}
+                    options={[
+                      { value: 'none', label: 'Select during Razorpay Checkout' },
+                      ...methods.map((m) => ({
+                        value: m.id,
+                        label: `${m.label}${m.last4 ? ` (•••• ${m.last4})` : m.upiHandleMasked ? ` (${m.upiHandleMasked})` : ''}`,
+                      })),
+                    ]}
+                    ariaLabel="Payment method label for checkout"
+                  />
+                </div>
+              )}
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-primary/35 bg-primary/10 p-3 text-foreground">
+                <input
+                  type="checkbox"
+                  checked={checkoutMandateChecked}
+                  onChange={(e) => setCheckoutMandateChecked(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                />
+                <span>
+                  I authorize Subpilot to initiate a server-verified Razorpay Sandbox checkout order (including UPI AutoPay / e-Mandate support where selected) for{' '}
+                  <strong>
+                    {formatCurrencyFromCents(
+                      checkoutConfirmSub.amountCents,
+                      checkoutConfirmSub.currency,
+                    )}
+                  </strong>
+                  . Session expires automatically after 30 minutes.
+                </span>
+              </label>
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCheckoutConfirmSub(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={!checkoutMandateChecked}
+                  isLoading={busySubId === checkoutConfirmSub.id}
+                  onClick={() => {
+                    const targetSub = checkoutConfirmSub
+                    const targetMethodId = checkoutSelectedMethodId
+                    setCheckoutConfirmSub(null)
+                    void handleRazorpayCheckout(targetSub, targetMethodId)
+                  }}
+                >
+                  <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Proceed to Razorpay</span>
+                </Button>
+              </div>
+            </div>
+          )}
+        </Modal>
+
+        {/* Transaction Details Modal */}
+        <Modal
+          open={Boolean(selectedTransaction)}
+          onOpenChange={(open) => !open && setSelectedTransaction(null)}
+          title="Transaction Details"
+          description="Audited payment record, verification source, and provider state."
+        >
+          {selectedTransaction && (
+            <div className="space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated/60 p-3.5">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    {(selectedTransaction.subscriptionId &&
+                      subNameMap.get(selectedTransaction.subscriptionId)) ||
+                      'Subscription Payment'}
+                  </p>
+                  <p className="text-muted-foreground">
+                    Provider: {(selectedTransaction.provider ?? 'manual').toUpperCase()}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={getStatusBadgeVariant(selectedTransaction.status)}>
+                    {PAYMENT_STATUS_LABELS[selectedTransaction.status] ?? selectedTransaction.status}
+                  </Badge>
+                  <span className="font-mono text-sm font-bold text-foreground">
+                    {formatCurrencyFromCents(
+                      selectedTransaction.amountCents,
+                      selectedTransaction.currency,
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border/80 bg-background/50 p-3.5">
+                <div>
+                  <dt className="text-muted-foreground">Verification Source</dt>
+                  <dd className="font-medium text-foreground">
+                    {selectedTransaction.verificationSource === 'razorpay_verified'
+                      ? 'Razorpay HMAC & API Verified'
+                      : 'Manual User Record (Unverified by Gateway)'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Signature / Mandate</dt>
+                  <dd className="font-medium text-foreground">
+                    {selectedTransaction.providerSignatureVerified ? 'HMAC Verified' : 'Not Gateway Signed'}
+                    {selectedTransaction.mandateAuthorized ? ' · Mandate Authorized' : ''}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Order ID</dt>
+                  <dd className="font-mono text-foreground">
+                    {selectedTransaction.providerOrderId || '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Payment ID</dt>
+                  <dd className="font-mono text-foreground">
+                    {selectedTransaction.providerPaymentId || '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Payment Method</dt>
+                  <dd className="font-medium text-foreground">
+                    {selectedTransaction.paymentMethodSnapshot || '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Timestamp / Expiry</dt>
+                  <dd className="font-medium text-foreground">
+                    {selectedTransaction.paidAt
+                      ? `Paid ${formatShortDate(selectedTransaction.paidAt)}`
+                      : selectedTransaction.sessionExpiresAt
+                        ? `Expires ${formatShortDate(selectedTransaction.sessionExpiresAt)}`
+                        : formatShortDate(selectedTransaction.createdAt)}
+                  </dd>
+                </div>
+              </dl>
+
+              {selectedTransaction.failureReason && (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-destructive">
+                  <strong>Failure / Cancellation Note:</strong> {selectedTransaction.failureReason}
+                </div>
+              )}
+
+              {selectedTransaction.notes && (
+                <p className="rounded-lg border border-border bg-surface-elevated/40 p-3 text-muted-foreground">
+                  <strong className="text-foreground">Notes:</strong> {selectedTransaction.notes}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                {selectedTransaction.externalPortalUrl && (
+                  <Button asChild size="sm" variant="outline">
+                    <a
+                      href={selectedTransaction.externalPortalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>Open Billing Portal</span>
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setSelectedTransaction(null)}
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </Modal>
+
         {/* Manual Confirmation Modal */}
         <Modal
           open={Boolean(manualModalSub)}
           onOpenChange={(open) => !open && setManualModalSub(null)}
           title={
-            manualOutcome === 'completed'
+            manualOutcome === 'successful'
               ? `Record External Payment — ${manualModalSub?.name ?? ''}`
               : `Mark Payment Failed — ${manualModalSub?.name ?? ''}`
           }
           description={
-            manualOutcome === 'completed'
-              ? 'Records an explicit manual user confirmation (`manual_user_record`) and advances the next renewal date.'
+            manualOutcome === 'successful'
+              ? 'Records an explicit manual user confirmation (`manual_user_record`) and advances the next renewal date. Visually distinguished from gateway-verified payments.'
               : 'Flags this subscription as Payment Failed so it surfaces in your dashboard and payment alerts.'
           }
         >
           <form onSubmit={(e) => void handleSaveManualRecord(e)} className="space-y-4">
             <FormField
-              label={manualOutcome === 'completed' ? 'Notes / Reference (optional)' : 'Failure Reason'}
+              label={manualOutcome === 'successful' ? 'Notes / Reference (optional)' : 'Failure Reason'}
               placeholder={
-                manualOutcome === 'completed'
+                manualOutcome === 'successful'
                   ? 'e.g. Paid via HDFC netbanking on merchant portal'
                   : 'e.g. Card expired or insufficient UPI limit'
               }
@@ -790,10 +1147,10 @@ export function PaymentsPage() {
               </Button>
               <Button
                 type="submit"
-                variant={manualOutcome === 'completed' ? 'default' : 'destructive'}
+                variant={manualOutcome === 'successful' ? 'default' : 'destructive'}
                 isLoading={isSavingManual}
               >
-                {manualOutcome === 'completed' ? 'Confirm Paid' : 'Mark Payment Failed'}
+                {manualOutcome === 'successful' ? 'Confirm Paid' : 'Mark Payment Failed'}
               </Button>
             </div>
           </form>

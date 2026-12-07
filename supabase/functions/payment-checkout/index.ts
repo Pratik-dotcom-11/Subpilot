@@ -1,6 +1,10 @@
 // Supabase Edge Function: payment-checkout
-// Creates idempotent Razorpay Sandbox orders server-side for authorized direct_razorpay
-// services and verifies returned Razorpay payment signatures using HMAC-SHA256.
+// Modular server-side Razorpay Sandbox/Live checkout orchestrator:
+//   - Validates plan/subscription & merchant integration authorization (never fakes external merchants)
+//   - Enforces explicit user authorization & mandate confirmation
+//   - Tracks 30-minute checkout session expiration & idempotency
+//   - Verifies HMAC-SHA256 signature & provider amount/status before marking 'successful'
+//   - Records 'cancelled' when user dismisses checkout cleanly
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -81,6 +85,7 @@ Deno.serve(async (req: Request) => {
         configured: razorpayConfigured,
         sandboxMode,
         provider: razorpayConfigured ? 'razorpay' : null,
+        supportedCapabilities: ['upi', 'upi_autopay', 'card', 'netbanking', 'wallet'],
       },
       200,
     )
@@ -110,6 +115,37 @@ Deno.serve(async (req: Request) => {
 
   const action = typeof body.action === 'string' ? body.action : 'create_order'
 
+  if (action === 'cancel_order') {
+    const transactionId = typeof body.transactionId === 'string' ? body.transactionId.trim() : ''
+    if (!transactionId) {
+      return jsonResponse({ error: 'transactionId is required.' }, 400)
+    }
+
+    const { data: tx } = await supabase
+      .from('payment_transactions')
+      .select('id, status, subscription_id')
+      .eq('id', transactionId)
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (!tx) {
+      return jsonResponse({ error: 'Transaction not found.' }, 404)
+    }
+
+    if (tx.status === 'pending' || tx.status === 'processing') {
+      await supabase
+        .from('payment_transactions')
+        .update({
+          status: 'cancelled',
+          failure_reason: 'Checkout cancelled before completion.',
+        })
+        .eq('id', tx.id)
+        .eq('user_id', user.id)
+    }
+
+    return jsonResponse({ cancelled: true, transactionId: tx.id }, 200)
+  }
+
   if (action === 'verify_payment') {
     const orderId = typeof body.razorpayOrderId === 'string' ? body.razorpayOrderId.trim() : ''
     const paymentId = typeof body.razorpayPaymentId === 'string' ? body.razorpayPaymentId.trim() : ''
@@ -120,29 +156,130 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: 'Missing payment verification parameters.' }, 400)
     }
 
+    const { data: existingTx } = await supabase
+      .from('payment_transactions')
+      .select('*')
+      .eq('id', transactionId)
+      .eq('user_id', user.id)
+      .eq('provider_order_id', orderId)
+      .maybeSingle()
+
+    if (!existingTx) {
+      return jsonResponse({ error: 'Checkout transaction not found for this order.' }, 404)
+    }
+
+    if (
+      (existingTx.status === 'successful' || existingTx.status === 'completed') &&
+      existingTx.provider_payment_id === paymentId
+    ) {
+      return jsonResponse(
+        { verified: true, alreadyVerified: true, subscriptionId: existingTx.subscription_id, transaction: existingTx },
+        200,
+      )
+    }
+
+    if (existingTx.status === 'cancelled' || existingTx.status === 'refunded') {
+      return jsonResponse(
+        { code: 'INVALID_PAYMENT_STATE', error: `Cannot verify payment in ${existingTx.status} state.` },
+        409,
+      )
+    }
+
+    if (
+      existingTx.session_expires_at &&
+      new Date(existingTx.session_expires_at).getTime() < Date.now()
+    ) {
+      await supabase
+        .from('payment_transactions')
+        .update({
+          status: 'failed',
+          failure_reason: 'Checkout session expired prior to payment confirmation.',
+        })
+        .eq('id', existingTx.id)
+        .eq('user_id', user.id)
+      return jsonResponse(
+        { code: 'SESSION_EXPIRED', error: 'Checkout session has expired. Please start a fresh checkout.' },
+        410,
+      )
+    }
+
     const expected = await hmacSha256Hex(razorpayKeySecret, `${orderId}|${paymentId}`)
     if (!constantTimeEqual(expected, signature)) {
       await supabase
         .from('payment_transactions')
-        .update({ status: 'failed', failure_reason: 'Signature verification failed.' })
-        .eq('id', transactionId)
+        .update({
+          status: 'failed',
+          provider_signature_verified: false,
+          failure_reason: 'Signature verification failed.',
+        })
+        .eq('id', existingTx.id)
         .eq('user_id', user.id)
-      return jsonResponse({ error: 'Invalid payment signature.' }, 400)
+      return jsonResponse({ code: 'INVALID_SIGNATURE', error: 'Invalid payment signature.' }, 400)
+    }
+
+    // Cross-check payment entity directly with Razorpay server when reachable
+    const rzpPayRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+      headers: {
+        Authorization: `Basic ${btoa(`${razorpayKeyId}:${razorpayKeySecret}`)}`,
+      },
+      signal: AbortSignal.timeout(7_000),
+    }).catch(() => null)
+
+    let methodSnapshot = existingTx.payment_method_snapshot
+    if (rzpPayRes?.ok) {
+      const rzpPayJson = (await rzpPayRes.json().catch(() => null)) as {
+        id?: string
+        amount?: number
+        currency?: string
+        status?: string
+        method?: string
+      } | null
+      if (rzpPayJson) {
+        if (
+          typeof rzpPayJson.amount === 'number' &&
+          rzpPayJson.amount !== Math.max(100, existingTx.amount_cents)
+        ) {
+          await supabase
+            .from('payment_transactions')
+            .update({
+              status: 'failed',
+              failure_reason: 'Provider payment amount mismatch.',
+            })
+            .eq('id', existingTx.id)
+            .eq('user_id', user.id)
+          return jsonResponse({ code: 'AMOUNT_MISMATCH', error: 'Verified provider amount does not match order.' }, 400)
+        }
+        if (rzpPayJson.status === 'failed') {
+          await supabase
+            .from('payment_transactions')
+            .update({
+              status: 'failed',
+              failure_reason: 'Provider reported payment status failed.',
+            })
+            .eq('id', existingTx.id)
+            .eq('user_id', user.id)
+          return jsonResponse({ code: 'PROVIDER_PAYMENT_FAILED', error: 'Provider marked payment failed.' }, 400)
+        }
+        if (rzpPayJson.method) {
+          methodSnapshot = rzpPayJson.method.toUpperCase()
+        }
+      }
     }
 
     const paidAt = new Date().toISOString()
     const { data: updatedTx, error: txErr } = await supabase
       .from('payment_transactions')
       .update({
-        status: 'completed',
+        status: 'successful',
         verification_source: 'razorpay_verified',
+        provider_signature_verified: true,
         provider_payment_id: paymentId,
+        payment_method_snapshot: methodSnapshot,
         paid_at: paidAt,
         failure_reason: null,
       })
-      .eq('id', transactionId)
+      .eq('id', existingTx.id)
       .eq('user_id', user.id)
-      .eq('provider_order_id', orderId)
       .select('*')
       .single()
 
@@ -166,6 +303,7 @@ Deno.serve(async (req: Request) => {
           name?: string
           category?: string
           website_url?: string
+          logo_url?: string
         } | null
         const nextBillingDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
         const { data: newSub } = await supabase
@@ -182,11 +320,17 @@ Deno.serve(async (req: Request) => {
             currency: plan.currency,
             billing_cycle: plan.billing_cycle,
             status: 'active',
+            status_source: 'provider_verified',
             source: 'directory',
             payment_integration_status: 'direct_razorpay',
             evidence_status: 'provider_api_verified',
+            integration_state: 'direct_provider_available',
+            verification_confidence: 'high',
+            verification_confidence_score: 98,
+            verification_evidence_ref: paymentId,
             last_evidence_checked_at: paidAt,
             next_billing_date: nextBillingDate,
+            logo_url: svc?.logo_url ?? null,
             website_url: svc?.website_url ?? null,
           })
           .select('id')
@@ -208,8 +352,15 @@ Deno.serve(async (req: Request) => {
         .from('subscriptions')
         .update({
           status: 'active',
+          status_source: 'provider_verified',
           evidence_status: 'provider_api_verified',
+          integration_state: 'direct_provider_available',
+          verification_confidence: 'high',
+          verification_confidence_score: 98,
+          verification_evidence_ref: paymentId,
           last_evidence_checked_at: paidAt,
+          verification_error_code: null,
+          verification_error_message: null,
         })
         .eq('id', resolvedSubscriptionId)
         .eq('user_id', user.id)
@@ -220,7 +371,7 @@ Deno.serve(async (req: Request) => {
         event_type: 'payment_verified',
         summary: `Verified Razorpay payment ${paymentId}`,
         source: 'razorpay_webhook',
-        metadata: { orderId, paymentId },
+        metadata: { orderId, paymentId, signatureVerified: true },
       })
     }
 
@@ -230,9 +381,23 @@ Deno.serve(async (req: Request) => {
     )
   }
 
-  // Create idempotent Razorpay Sandbox Order (either by subscriptionId OR directly by planId)
+  // Create idempotent Razorpay Sandbox Order (requires explicit mandate/authorization confirmation)
+  const mandateAuthorized = Boolean(body.mandateAuthorized)
+  if (!mandateAuthorized) {
+    return jsonResponse(
+      {
+        code: 'AUTHORIZATION_REQUIRED',
+        error: 'Explicit payment & mandate authorization is required before initiating checkout.',
+      },
+      400,
+    )
+  }
+
   const subscriptionId = typeof body.subscriptionId === 'string' ? body.subscriptionId.trim() : ''
   const planId = typeof body.planId === 'string' ? body.planId.trim() : ''
+  const paymentMethodId = typeof body.paymentMethodId === 'string' ? body.paymentMethodId.trim() : null
+  const paymentMethodSnapshot =
+    typeof body.paymentMethodSnapshot === 'string' ? body.paymentMethodSnapshot.trim().slice(0, 80) : null
   const idempotencyKey =
     typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
       ? body.idempotencyKey.trim()
@@ -264,7 +429,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse(
         {
           code: 'EXTERNAL_PAYMENT_ONLY',
-          error: `${sub.name} uses official external merchant billing rather than direct Razorpay checkout.`,
+          error: `${sub.name} uses External Checkout — official merchant portal billing is required instead of unauthorized in-app charging.`,
         },
         400,
       )
@@ -278,20 +443,30 @@ Deno.serve(async (req: Request) => {
   } else {
     const { data: plan, error: planErr } = await supabase
       .from('service_plans')
-      .select('id, plan_name, price_cents, currency, supports_direct_checkout, subscription_services(name)')
+      .select('id, plan_name, price_cents, currency, supports_direct_checkout, is_active, pricing_unavailable, subscription_services(name)')
       .eq('id', planId)
       .maybeSingle()
 
-    if (planErr || !plan) {
-      return jsonResponse({ error: 'Plan not found.' }, 404)
+    if (planErr || !plan || !plan.is_active) {
+      return jsonResponse({ error: 'Active plan not found.' }, 404)
     }
 
     const svcName = (plan.subscription_services as { name?: string } | null)?.name ?? plan.plan_name
+    if (plan.pricing_unavailable) {
+      return jsonResponse(
+        {
+          code: 'PRICING_UNAVAILABLE',
+          error: `Verified pricing is currently unavailable for ${svcName} (${plan.plan_name}).`,
+        },
+        400,
+      )
+    }
+
     if (!plan.supports_direct_checkout) {
       return jsonResponse(
         {
           code: 'EXTERNAL_PAYMENT_ONLY',
-          error: `${svcName} (${plan.plan_name}) requires an official merchant partnership or external billing checkout.`,
+          error: `${svcName} (${plan.plan_name}) requires an official merchant partnership and uses External Checkout.`,
         },
         400,
       )
@@ -310,18 +485,31 @@ Deno.serve(async (req: Request) => {
     .eq('idempotency_key', idempotencyKey)
     .maybeSingle()
 
-  if (existingTx?.provider_order_id) {
-    return jsonResponse(
-      {
-        transactionId: existingTx.id,
-        orderId: existingTx.provider_order_id,
-        keyId: razorpayKeyId,
-        amountCents: existingTx.amount_cents,
-        currency: existingTx.currency,
-        sandboxMode,
-      },
-      200,
-    )
+  if (existingTx?.provider_order_id && existingTx.status === 'pending') {
+    const isExpired =
+      existingTx.session_expires_at &&
+      new Date(existingTx.session_expires_at).getTime() < Date.now()
+
+    if (!isExpired) {
+      return jsonResponse(
+        {
+          transactionId: existingTx.id,
+          orderId: existingTx.provider_order_id,
+          keyId: razorpayKeyId,
+          amountCents: existingTx.amount_cents,
+          currency: existingTx.currency,
+          sandboxMode,
+          sessionExpiresAt: existingTx.session_expires_at,
+        },
+        200,
+      )
+    }
+
+    await supabase
+      .from('payment_transactions')
+      .update({ status: 'cancelled', failure_reason: 'Previous checkout session expired.' })
+      .eq('id', existingTx.id)
+      .eq('user_id', user.id)
   }
 
   const orderRes = await fetch('https://api.razorpay.com/v1/orders', {
@@ -350,18 +538,28 @@ Deno.serve(async (req: Request) => {
     )
   }
 
+  const sessionExpiresAt = new Date(Date.now() + 30 * 60_000).toISOString()
+  const finalIdempotencyKey =
+    existingTx?.status === 'cancelled' || existingTx?.status === 'failed'
+      ? `${idempotencyKey}_r_${Date.now().toString(36)}`
+      : idempotencyKey
+
   const { data: tx, error: insertErr } = await supabase
     .from('payment_transactions')
     .insert({
       user_id: user.id,
       subscription_id: resolvedSubId,
+      payment_method_id: paymentMethodId || null,
+      payment_method_snapshot: paymentMethodSnapshot,
       amount_cents: targetAmountCents,
       currency: targetCurrency,
       status: 'pending',
       verification_source: 'razorpay_verified',
       provider: 'razorpay',
       provider_order_id: orderJson.id,
-      idempotency_key: idempotencyKey,
+      idempotency_key: finalIdempotencyKey,
+      mandate_authorized: true,
+      session_expires_at: sessionExpiresAt,
       due_date: new Date().toISOString().slice(0, 10),
     })
     .select('id')
@@ -379,6 +577,7 @@ Deno.serve(async (req: Request) => {
       amountCents: targetAmountCents,
       currency: targetCurrency,
       sandboxMode,
+      sessionExpiresAt,
     },
     200,
   )

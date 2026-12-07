@@ -74,7 +74,16 @@ export type EvidenceStatus =
 
 export type PaymentMethodType = 'card' | 'upi' | 'netbanking' | 'wallet'
 
-export type PaymentTransactionStatus = 'upcoming' | 'due' | 'pending' | 'completed' | 'failed'
+export type PaymentTransactionStatus =
+  | 'upcoming'
+  | 'due'
+  | 'pending'
+  | 'processing'
+  | 'successful'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'refunded'
 
 export type PaymentVerificationSource = 'razorpay_verified' | 'manual_user_record' | 'unverified'
 
@@ -438,6 +447,8 @@ export interface PaymentMethodRecord {
   upiHandleMasked: string | null
   expiryMonth: number | null
   expiryYear: number | null
+  mandateSupported?: boolean
+  mandateReference?: string | null
   isDefault: boolean
   createdAt: string
 }
@@ -456,6 +467,11 @@ export interface PaymentTransactionRecord {
   providerPaymentId: string | null
   dueDate: string | null
   paidAt: string | null
+  sessionExpiresAt?: string | null
+  providerSignatureVerified?: boolean
+  mandateAuthorized?: boolean
+  mandateReference?: string | null
+  paymentMethodSnapshot?: string | null
   failureReason: string | null
   externalPortalUrl: string | null
   notes: string | null
