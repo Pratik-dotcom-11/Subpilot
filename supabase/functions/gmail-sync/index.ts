@@ -210,7 +210,7 @@ Deno.serve(async (req: Request) => {
     body = {}
   }
 
-  const pageToken = typeof body.pageToken === 'string' ? body.pageToken : ''
+  let currentPageToken = typeof body.pageToken === 'string' ? body.pageToken : ''
   const afterEpoch = account.last_synced_at
     ? Math.max(0, Math.floor(new Date(account.last_synced_at).getTime() / 1000) - 86_400)
     : Math.floor((Date.now() - 90 * 86_400_000) / 1000)
@@ -227,107 +227,134 @@ Deno.serve(async (req: Request) => {
     .select('id')
     .single()
 
-  const listParams = new URLSearchParams({
-    q: gmailQuery,
-    maxResults: '25',
-  })
-  if (pageToken) listParams.set('pageToken', pageToken)
-
-  const listRes = await gmailFetchWithRetry(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages?${listParams.toString()}`,
-    accessToken,
-  )
-
-  if (listRes.status === 429) {
-    if (jobRow?.id) {
-      await adminClient
-        .from('email_sync_jobs')
-        .update({ status: 'rate_limited', error_message: 'Gmail API rate limit reached.', completed_at: new Date().toISOString() })
-        .eq('id', jobRow.id)
-    }
-    return jsonResponse({ error: 'Gmail API rate limit reached. Try again shortly.' }, 429)
-  }
-
-  if (listRes.status === 401 || listRes.status === 403) {
-    await adminClient
-      .from('connected_email_accounts')
-      .update({ status: 'revoked', error_message: 'Gmail permission denied or revoked.' })
-      .eq('id', account.id)
-    if (jobRow?.id) {
-      await adminClient
-        .from('email_sync_jobs')
-        .update({ status: 'failed', error_message: 'Gmail permission denied or revoked.', completed_at: new Date().toISOString() })
-        .eq('id', jobRow.id)
-    }
-    return jsonResponse({ error: 'Gmail permission denied or token revoked.' }, listRes.status)
-  }
-
-  const listJson = (await listRes.json().catch(() => ({}))) as {
-    messages?: Array<{ id: string; threadId?: string }>
-    nextPageToken?: string
-  }
-
-  const messageRefs = listJson.messages ?? []
+  let totalScanned = 0
   let createdCount = 0
+  let pageCount = 0
+  let finalNextPageToken: string | null = null
 
-  for (const ref of messageRefs.slice(0, 20)) {
-    const msgRes = await gmailFetchWithRetry(
-      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+  while (pageCount < 3) {
+    const listParams = new URLSearchParams({
+      q: gmailQuery,
+      maxResults: '20',
+    })
+    if (currentPageToken) listParams.set('pageToken', currentPageToken)
+
+    const listRes = await gmailFetchWithRetry(
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages?${listParams.toString()}`,
       accessToken,
     )
-    if (!msgRes.ok) continue
 
-    const msgJson = (await msgRes.json().catch(() => ({}))) as {
-      id?: string
-      threadId?: string
-      snippet?: string
-      internalDate?: string
-      payload?: { headers?: Array<{ name?: string; value?: string }> }
+    if (listRes.status === 429) {
+      if (jobRow?.id) {
+        await adminClient
+          .from('email_sync_jobs')
+          .update({
+            status: 'rate_limited',
+            messages_scanned: totalScanned,
+            detections_created: createdCount,
+            error_message: 'Gmail API rate limit reached.',
+            completed_at: new Date().toISOString(),
+          })
+          .eq('id', jobRow.id)
+      }
+      return jsonResponse({ error: 'Gmail API rate limit reached. Try again shortly.' }, 429)
     }
 
-    const headers = msgJson.payload?.headers ?? []
-    const fromHeader = headers.find((h) => h.name?.toLowerCase() === 'from')?.value ?? ''
-    const subjectHeader = headers.find((h) => h.name?.toLowerCase() === 'subject')?.value ?? ''
-    const parsed = parseSubscriptionEmail({
-      senderEmail: fromHeader,
-      subject: subjectHeader,
-      snippet: msgJson.snippet ?? '',
-      internalDateMs: msgJson.internalDate ? Number.parseInt(msgJson.internalDate, 10) : undefined,
-    })
+    if (listRes.status === 401 || listRes.status === 403) {
+      await adminClient
+        .from('connected_email_accounts')
+        .update({ status: 'revoked', error_message: 'Gmail permission denied or revoked.' })
+        .eq('id', account.id)
+      if (jobRow?.id) {
+        await adminClient
+          .from('email_sync_jobs')
+          .update({
+            status: 'failed',
+            messages_scanned: totalScanned,
+            detections_created: createdCount,
+            error_message: 'Gmail permission denied or revoked.',
+            completed_at: new Date().toISOString(),
+          })
+          .eq('id', jobRow.id)
+      }
+      return jsonResponse({ error: 'Gmail permission denied or token revoked.' }, listRes.status)
+    }
 
-    if (!parsed) continue
+    const listJson = (await listRes.json().catch(() => ({}))) as {
+      messages?: Array<{ id: string; threadId?: string }>
+      nextPageToken?: string
+    }
 
-    const { error: upsertErr } = await adminClient
-      .from('detected_subscriptions')
-      .upsert(
-        {
-          user_id: user.id,
-          account_id: account.id,
-          source_message_id: ref.id,
-          source_thread_id: msgJson.threadId ?? ref.threadId ?? null,
-          sender_email: fromHeader.slice(0, 180) || 'unknown',
-          subject: subjectHeader.slice(0, 240) || '(No subject)',
-          service_name: parsed.serviceName,
-          logo_url: parsed.logoDomain
-            ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.logoDomain)}&sz=64`
-            : null,
-          plan_name: parsed.planName,
-          amount_cents: parsed.amountCents,
-          currency: parsed.currency,
-          billing_cycle: parsed.billingCycle,
-          next_billing_date: parsed.nextBillingDate,
-          last_payment_date: parsed.lastPaymentDate,
-          detected_status: parsed.detectedStatus,
-          payment_method: parsed.paymentMethod,
-          category: parsed.category,
-          email_category: parsed.emailCategory,
-          confidence: parsed.confidence,
-          raw_excerpt: parsed.rawExcerpt,
-        },
-        { onConflict: 'user_id,source_message_id', ignoreDuplicates: true },
+    const messageRefs = listJson.messages ?? []
+    totalScanned += messageRefs.length
+
+    for (const ref of messageRefs) {
+      const msgRes = await gmailFetchWithRetry(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+        accessToken,
       )
+      if (!msgRes.ok) continue
 
-    if (!upsertErr) createdCount += 1
+      const msgJson = (await msgRes.json().catch(() => ({}))) as {
+        id?: string
+        threadId?: string
+        snippet?: string
+        internalDate?: string
+        payload?: { headers?: Array<{ name?: string; value?: string }> }
+      }
+
+      const headers = msgJson.payload?.headers ?? []
+      const fromHeader = headers.find((h) => h.name?.toLowerCase() === 'from')?.value ?? ''
+      const subjectHeader = headers.find((h) => h.name?.toLowerCase() === 'subject')?.value ?? ''
+      const parsed = parseSubscriptionEmail({
+        senderEmail: fromHeader,
+        subject: subjectHeader,
+        snippet: msgJson.snippet ?? '',
+        internalDateMs: msgJson.internalDate ? Number.parseInt(msgJson.internalDate, 10) : undefined,
+      })
+
+      if (!parsed) continue
+
+      const { error: upsertErr } = await adminClient
+        .from('detected_subscriptions')
+        .upsert(
+          {
+            user_id: user.id,
+            account_id: account.id,
+            source_message_id: ref.id,
+            source_thread_id: msgJson.threadId ?? ref.threadId ?? null,
+            sender_email: fromHeader.slice(0, 180) || 'unknown',
+            subject: subjectHeader.slice(0, 240) || '(No subject)',
+            service_name: parsed.serviceName,
+            logo_url: parsed.logoDomain
+              ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.logoDomain)}&sz=64`
+              : null,
+            plan_name: parsed.planName,
+            amount_cents: parsed.amountCents,
+            currency: parsed.currency,
+            billing_cycle: parsed.billingCycle,
+            next_billing_date: parsed.nextBillingDate,
+            last_payment_date: parsed.lastPaymentDate,
+            detected_status: parsed.detectedStatus,
+            detection_category_status: parsed.detectionCategoryStatus,
+            payment_method: parsed.paymentMethod,
+            category: parsed.category,
+            email_category: parsed.emailCategory,
+            confidence: parsed.confidence,
+            confidence_score: parsed.confidenceScore,
+            evidence_date: parsed.evidenceDate,
+            raw_excerpt: parsed.rawExcerpt,
+          },
+          { onConflict: 'user_id,source_message_id', ignoreDuplicates: true },
+        )
+
+      if (!upsertErr) createdCount += 1
+    }
+
+    finalNextPageToken = listJson.nextPageToken ?? null
+    if (!finalNextPageToken) break
+    currentPageToken = finalNextPageToken
+    pageCount += 1
   }
 
   const nowIso = new Date().toISOString()
@@ -341,9 +368,9 @@ Deno.serve(async (req: Request) => {
       .from('email_sync_jobs')
       .update({
         status: 'completed',
-        messages_scanned: messageRefs.length,
+        messages_scanned: totalScanned,
         detections_created: createdCount,
-        next_page_token: listJson.nextPageToken ?? null,
+        next_page_token: finalNextPageToken,
         completed_at: nowIso,
       })
       .eq('id', jobRow.id)
@@ -351,9 +378,9 @@ Deno.serve(async (req: Request) => {
 
   return jsonResponse(
     {
-      messagesScanned: messageRefs.length,
+      messagesScanned: totalScanned,
       detectionsCreated: createdCount,
-      nextPageToken: listJson.nextPageToken ?? null,
+      nextPageToken: finalNextPageToken,
     },
     200,
   )

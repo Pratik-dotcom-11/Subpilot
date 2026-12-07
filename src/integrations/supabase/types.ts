@@ -171,11 +171,14 @@ export type Database = {
           billing_cycle: string | null
           category: string
           confidence: string
+          confidence_score: number
           created_at: string
           currency: string | null
           detected_at: string
           detected_status: string
+          detection_category_status: string
           email_category: string
+          evidence_date: string
           id: string
           last_payment_date: string | null
           logo_url: string | null
@@ -201,11 +204,14 @@ export type Database = {
           billing_cycle?: string | null
           category?: string
           confidence: string
+          confidence_score?: number
           created_at?: string
           currency?: string | null
           detected_at?: string
           detected_status?: string
+          detection_category_status?: string
           email_category: string
+          evidence_date?: string
           id?: string
           last_payment_date?: string | null
           logo_url?: string | null
@@ -230,11 +236,14 @@ export type Database = {
           billing_cycle?: string | null
           category?: string
           confidence?: string
+          confidence_score?: number
           created_at?: string
           currency?: string | null
           detected_at?: string
           detected_status?: string
+          detection_category_status?: string
           email_category?: string
+          evidence_date?: string
           id?: string
           last_payment_date?: string | null
           logo_url?: string | null

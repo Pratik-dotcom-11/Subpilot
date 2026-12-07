@@ -1,6 +1,7 @@
 import type {
   BillingCycle,
   DetectedSubscription,
+  DetectionCategoryStatus,
   DetectionConfidence,
   EmailCategory,
   Subscription,
@@ -18,10 +19,13 @@ export interface ParsedEmailCandidate {
   nextBillingDate: string | null
   lastPaymentDate: string | null
   detectedStatus: SubscriptionStatus
+  detectionCategoryStatus: DetectionCategoryStatus
   paymentMethod: string | null
   category: SubscriptionCategory
   emailCategory: EmailCategory
   confidence: DetectionConfidence
+  confidenceScore: number
+  evidenceDate: string
   rawExcerpt: string
 }
 
@@ -214,13 +218,44 @@ export function parseSubscriptionEmail(input: {
   const planName = planMatch?.[1]?.trim() ?? null
 
   let score = 0
-  if (matchedMerchant) score += 2
-  if (amountCents !== null) score += 2
-  if (billingCycle !== null) score += 1
-  if (signalCount >= 2) score += 1
+  if (matchedMerchant) score += 30
+  if (amountCents !== null) score += 30
+  if (billingCycle !== null) score += 15
+  if (signalCount >= 2) score += 15
+  if (nextBillingDate !== null || lastPaymentDate !== null) score += 10
+  const confidenceScore = Math.min(100, Math.max(15, score))
 
   const confidence: DetectionConfidence =
-    score >= 5 ? 'high' : score >= 3 ? 'medium' : 'low'
+    confidenceScore >= 75 ? 'high' : confidenceScore >= 45 ? 'medium' : 'low'
+
+  const evidenceDate = input.internalDateMs
+    ? new Date(input.internalDateMs).toISOString()
+    : new Date().toISOString()
+
+  const ageDays = input.internalDateMs
+    ? Math.max(0, Math.round((Date.now() - input.internalDateMs) / 86_400_000))
+    : 0
+  const todayIso = new Date().toISOString().slice(0, 10)
+
+  let detectionCategoryStatus: DetectionCategoryStatus = 'unknown'
+  if (emailCategory === 'cancellation') {
+    detectionCategoryStatus = 'cancelled'
+  } else if (
+    emailCategory === 'billing_failure' ||
+    (emailCategory === 'trial_ending' && nextBillingDate && nextBillingDate < todayIso) ||
+    (nextBillingDate && nextBillingDate < todayIso && ageDays > 45)
+  ) {
+    detectionCategoryStatus = 'possibly_expired'
+  } else if (
+    (emailCategory === 'receipt' || emailCategory === 'confirmation') &&
+    amountCents !== null &&
+    confidenceScore >= 70 &&
+    ageDays <= 45
+  ) {
+    detectionCategoryStatus = 'verified_active'
+  } else if (confidenceScore >= 40) {
+    detectionCategoryStatus = 'likely_active'
+  }
 
   return {
     serviceName: serviceInfo.serviceName,
@@ -232,10 +267,13 @@ export function parseSubscriptionEmail(input: {
     nextBillingDate,
     lastPaymentDate,
     detectedStatus,
+    detectionCategoryStatus,
     paymentMethod: extractPaymentMethodHint(lower),
     category: serviceInfo.category,
     emailCategory,
     confidence,
+    confidenceScore,
+    evidenceDate,
     rawExcerpt: input.snippet.slice(0, 260),
   }
 }

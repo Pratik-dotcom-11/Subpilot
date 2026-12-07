@@ -1,5 +1,6 @@
 import type {
   BillingCycle,
+  DetectionCategoryStatus,
   EmailCategory,
   ImportanceLevel,
   PaymentIntegrationStatus,
@@ -66,6 +67,14 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
   canceled: 'Cancelled',
   trial: 'Trial',
   payment_failed: 'Payment Failed',
+}
+
+export const DETECTION_STATUS_CATEGORY_LABELS: Record<DetectionCategoryStatus, string> = {
+  verified_active: 'Verified active',
+  likely_active: 'Likely active',
+  possibly_expired: 'Possibly expired',
+  cancelled: 'Cancelled',
+  unknown: 'Unknown',
 }
 
 export const EMAIL_CATEGORY_LABELS: Record<EmailCategory, string> = {

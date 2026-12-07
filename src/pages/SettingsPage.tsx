@@ -6,7 +6,9 @@ import {
   Download,
   KeyRound,
   Laptop,
+  Link2Off,
   LogOut,
+  MailCheck,
   Moon,
   Palette,
   Save,
@@ -43,9 +45,10 @@ import {
 } from '@/lib/constants'
 import { env } from '@/lib/env'
 import { cn } from '@/lib/utils'
-import { authService, intelligenceService } from '@/services'
+import { authService, gmailService, intelligenceService } from '@/services'
 import type {
   BillingDisplayOption,
+  ConnectedEmailAccount,
   DashboardViewOption,
   DateFormatOption,
   SelectOption,
@@ -142,6 +145,8 @@ export function SettingsPage() {
   const [budgetInput, setBudgetInput] = useState('')
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [storedNotifications, setStoredNotifications] = useState<UserNotificationRecord[]>([])
+  const [gmailAccount, setGmailAccount] = useState<ConnectedEmailAccount | null>(null)
+  const [isDisconnectingGmail, setIsDisconnectingGmail] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
   // Security & Password State
@@ -163,7 +168,8 @@ export function SettingsPage() {
     void Promise.all([
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
       intelligenceService.listNotifications(user?.id ?? null),
-    ]).then(([prefRes, notifRes]) => {
+      gmailService.getOAuthStatus(),
+    ]).then(([prefRes, notifRes, gmailRes]) => {
       if (!active) return
       if (!prefRes.error && prefRes.data) {
         setPrefs(prefRes.data)
@@ -179,6 +185,9 @@ export function SettingsPage() {
       }
       if (!notifRes.error && notifRes.data) {
         setStoredNotifications(notifRes.data)
+      }
+      if (!gmailRes.error && gmailRes.data) {
+        setGmailAccount(gmailRes.data.account)
       }
     })
     return () => {
@@ -829,6 +838,85 @@ export function SettingsPage() {
                     {user?.last_sign_in_at ? formatShortDate(user.last_sign_in_at) : 'Current session'}
                   </span>
                 </div>
+              </div>
+
+              {/* Connected Gmail Mailbox (Separate from Login) */}
+              <div className="space-y-2.5 rounded-xl border border-border bg-background/60 p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <MailCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span className="font-heading font-bold text-foreground">
+                      Connected Gmail Mailbox (Read-Only)
+                    </span>
+                  </div>
+                  <Badge variant={gmailAccount?.status === 'connected' ? 'success' : 'secondary'}>
+                    {gmailAccount?.status === 'connected' ? 'Connected' : 'Not Connected'}
+                  </Badge>
+                </div>
+                {gmailAccount?.status === 'connected' ? (
+                  <div className="space-y-2">
+                    <p className="text-muted-foreground">
+                      Inbox: <strong className="text-foreground">{gmailAccount.email}</strong>
+                      {' · '}Scope: <code className="text-foreground">gmail.readonly</code>
+                      {gmailAccount.lastSyncedAt
+                        ? ` · Last synced: ${formatShortDate(gmailAccount.lastSyncedAt)}`
+                        : ''}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`${ROUTES.import}?tab=gmail`)}
+                      >
+                        Open Gmail Discovery
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        isLoading={isDisconnectingGmail}
+                        onClick={() => {
+                          setIsDisconnectingGmail(true)
+                          void gmailService.disconnect().then((res) => {
+                            setIsDisconnectingGmail(false)
+                            if (res.error) {
+                              notify({
+                                title: 'Disconnect failed',
+                                description: res.error.message,
+                                variant: 'error',
+                              })
+                              return
+                            }
+                            setGmailAccount(null)
+                            notify({
+                              title: 'Gmail disconnected',
+                              description: 'Read-only OAuth access revoked with Google.',
+                              variant: 'success',
+                            })
+                          })
+                        }}
+                      >
+                        <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Disconnect &amp; Revoke</span>
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-muted-foreground">
+                      Separate from Google Sign-In. Authorize <code className="text-foreground">gmail.readonly</code> only if you want automated receipt discovery.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate(`${ROUTES.import}?tab=gmail`)}
+                    >
+                      Review &amp; Connect Gmail
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {/* Password Management */}

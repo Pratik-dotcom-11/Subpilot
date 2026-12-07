@@ -30,6 +30,13 @@ export type EmailCategory =
 
 export type DetectionConfidence = 'high' | 'medium' | 'low'
 
+export type DetectionCategoryStatus =
+  | 'verified_active'
+  | 'likely_active'
+  | 'possibly_expired'
+  | 'cancelled'
+  | 'unknown'
+
 export type DetectionReviewStatus = 'pending' | 'confirmed' | 'ignored' | 'not_subscription'
 
 export type EmailConnectionStatus = 'connected' | 'disconnected' | 'revoked' | 'expired'
@@ -292,6 +299,7 @@ export interface EmailSyncJob {
   status: 'queued' | 'running' | 'completed' | 'failed' | 'rate_limited'
   messagesScanned: number
   detectionsCreated: number
+  nextPageToken: string | null
   errorMessage: string | null
   startedAt: string
   completedAt: string | null
@@ -317,6 +325,9 @@ export interface DetectedSubscription {
   category: SubscriptionCategory
   emailCategory: EmailCategory
   confidence: DetectionConfidence
+  confidenceScore: number
+  evidenceDate: string
+  detectionCategoryStatus: DetectionCategoryStatus
   reviewStatus: DetectionReviewStatus
   matchedSubscriptionId: string | null
   rawExcerpt: string | null

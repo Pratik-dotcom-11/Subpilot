@@ -231,3 +231,54 @@ test('providerAdapters separate authorized checkout from merchant partnership re
   assert.equal(filterPlansByRegion(plans, 'IN')[0]?.currency, 'INR')
   assert.equal(filterPlansByRegion(plans, 'ALL').length, 2)
 })
+
+test('parseSubscriptionEmail computes confidenceScore, evidenceDate, and all 5 detectionCategoryStatus categories', () => {
+  const twoDaysAgoMs = Date.now() - 2 * 86_400_000
+  const verified = parseSubscriptionEmail({
+    senderEmail: 'info@netflix.com',
+    subject: 'Payment receipt for Netflix Premium',
+    snippet: 'Thank you for paying ₹649/month for your monthly plan.',
+    internalDateMs: twoDaysAgoMs,
+  })
+  assert.ok(verified)
+  assert.equal(verified.detectionCategoryStatus, 'verified_active')
+  assert.ok(verified.confidenceScore >= 70)
+  assert.equal(verified.evidenceDate, new Date(twoDaysAgoMs).toISOString())
+
+  const likely = parseSubscriptionEmail({
+    senderEmail: 'no-reply@google.com',
+    subject: 'Upcoming renewal reminder for Google One',
+    snippet: 'Your Google One storage plan renews monthly for ₹130/month.',
+    internalDateMs: twoDaysAgoMs,
+  })
+  assert.ok(likely)
+  assert.equal(likely.detectionCategoryStatus, 'likely_active')
+
+  const possiblyExpired = parseSubscriptionEmail({
+    senderEmail: 'billing@spotify.com',
+    subject: 'Payment failed for Spotify',
+    snippet: 'Your monthly subscription renewal failed for ₹149.',
+    internalDateMs: twoDaysAgoMs,
+  })
+  assert.ok(possiblyExpired)
+  assert.equal(possiblyExpired.detectionCategoryStatus, 'possibly_expired')
+
+  const cancelled = parseSubscriptionEmail({
+    senderEmail: 'no-reply@adobe.com',
+    subject: 'Subscription cancelled',
+    snippet: 'Your membership has been cancelled.',
+    internalDateMs: twoDaysAgoMs,
+  })
+  assert.ok(cancelled)
+  assert.equal(cancelled.detectionCategoryStatus, 'cancelled')
+
+  const unknown = parseSubscriptionEmail({
+    senderEmail: 'noreply@example-vendor.io',
+    subject: 'Billing update',
+    snippet: 'Please review your account.',
+    internalDateMs: twoDaysAgoMs,
+  })
+  assert.ok(unknown)
+  assert.equal(unknown.detectionCategoryStatus, 'unknown')
+  assert.ok(unknown.confidenceScore < 40)
+})

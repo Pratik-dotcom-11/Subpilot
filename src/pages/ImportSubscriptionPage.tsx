@@ -19,6 +19,7 @@ import {
   DropdownSelect,
   EmptyState,
   FormField,
+  Modal,
   SectionAmbientGlow,
   ServiceAvatar,
 } from '@/components/common'
@@ -36,6 +37,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
+  DETECTION_STATUS_CATEGORY_LABELS,
   EMAIL_CATEGORY_LABELS,
   PAYMENT_INTEGRATION_LABELS,
   PAYMENT_METHOD_SUGGESTIONS,
@@ -138,8 +140,10 @@ export function ImportSubscriptionPage() {
   const [detections, setDetections] = useState<DetectedSubscription[]>([])
   const [syncJobs, setSyncJobs] = useState<EmailSyncJob[]>([])
   const [gmailLoading, setGmailLoading] = useState(true)
+  const [consentModalOpen, setConsentModalOpen] = useState(false)
   const [isConnectingGmail, setIsConnectingGmail] = useState(false)
   const [isSyncingGmail, setIsSyncingGmail] = useState(false)
+  const [isLoadingMoreEmails, setIsLoadingMoreEmails] = useState(false)
   const [showReviewedDetections, setShowReviewedDetections] = useState(false)
   const [processingDetectionId, setProcessingDetectionId] = useState<string | null>(null)
 
@@ -257,6 +261,11 @@ export function ImportSubscriptionPage() {
   const reviewedDetections = useMemo(
     () => detections.filter((d) => d.reviewStatus !== 'pending'),
     [detections],
+  )
+
+  const latestNextPageToken = useMemo(
+    () => syncJobs.find((job) => job.status === 'completed' && job.nextPageToken)?.nextPageToken ?? null,
+    [syncJobs],
   )
 
   const prefillCustomFromDirectory = (svc: DirectoryService) => {
@@ -457,12 +466,17 @@ export function ImportSubscriptionPage() {
     })
   }
 
-  const handleConnectGmail = async () => {
+  const handleConnectGmail = () => {
+    setConsentModalOpen(true)
+  }
+
+  const confirmAndRedirectGmailOAuth = async () => {
     setIsConnectingGmail(true)
     const redirectUri = `${window.location.origin}${ROUTES.import}`
     const res = await gmailService.getAuthorizeUrl(redirectUri)
     setIsConnectingGmail(false)
     if (res.error || !res.data?.authorizeUrl) {
+      setConsentModalOpen(false)
       notify({
         title: 'Gmail OAuth not ready',
         description:
@@ -482,14 +496,19 @@ export function ImportSubscriptionPage() {
       return
     }
     setGmailAccount(null)
-    notify({ title: 'Gmail disconnected', description: 'Read-only access token revoked and removed.', variant: 'success' })
+    notify({ title: 'Gmail disconnected', description: 'Read-only access revoked with Google and tokens removed.', variant: 'success' })
     void loadDirectoryAndGmail()
   }
 
-  const handleSyncGmail = async () => {
-    setIsSyncingGmail(true)
-    const res = await gmailService.syncNow()
+  const handleSyncGmail = async (pageToken?: string) => {
+    if (pageToken) {
+      setIsLoadingMoreEmails(true)
+    } else {
+      setIsSyncingGmail(true)
+    }
+    const res = await gmailService.syncNow(pageToken)
     setIsSyncingGmail(false)
+    setIsLoadingMoreEmails(false)
     if (res.error || !res.data) {
       notify({
         title: 'Gmail sync issue',
@@ -499,7 +518,7 @@ export function ImportSubscriptionPage() {
       return
     }
     notify({
-      title: 'Gmail scan complete',
+      title: pageToken ? 'Loaded older Gmail batch' : 'Gmail scan complete',
       description: `Scanned ${res.data.messagesScanned} emails and queued ${res.data.detectionsCreated} possible detections for review.`,
       variant: 'success',
     })
@@ -1090,34 +1109,44 @@ export function ImportSubscriptionPage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-3">
-                  {gmailAccount?.status === 'connected' ? (
-                    <>
-                      <Button onClick={() => void handleSyncGmail()} isLoading={isSyncingGmail}>
-                        <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                        <span>Sync Gmail Inbox Now</span>
-                      </Button>
-                      <Button variant="outline" onClick={() => void handleDisconnectGmail()}>
-                        <Link2Off className="h-4 w-4" aria-hidden="true" />
-                        <span>Disconnect Gmail</span>
-                      </Button>
-                      {gmailAccount.lastSyncedAt && (
-                        <span className="text-xs text-muted-foreground">
-                          Last synced: {formatShortDate(gmailAccount.lastSyncedAt)}
-                        </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {gmailAccount?.status === 'connected' ? (
+                        <>
+                          <Button onClick={() => void handleSyncGmail()} isLoading={isSyncingGmail}>
+                            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                            <span>Sync Gmail Inbox Now</span>
+                          </Button>
+                          {latestNextPageToken && (
+                            <Button
+                              variant="outline"
+                              onClick={() => void handleSyncGmail(latestNextPageToken)}
+                              isLoading={isLoadingMoreEmails}
+                            >
+                              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                              <span>Scan Older Emails</span>
+                            </Button>
+                          )}
+                          <Button variant="outline" onClick={() => void handleDisconnectGmail()}>
+                            <Link2Off className="h-4 w-4" aria-hidden="true" />
+                            <span>Disconnect Gmail</span>
+                          </Button>
+                          {gmailAccount.lastSyncedAt && (
+                            <span className="text-xs text-muted-foreground">
+                              Last synced: {formatShortDate(gmailAccount.lastSyncedAt)}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <Button
+                          onClick={handleConnectGmail}
+                          isLoading={isConnectingGmail}
+                          disabled={gmailLoading}
+                        >
+                          <MailCheck className="h-4 w-4" aria-hidden="true" />
+                          <span>Connect Gmail (Read-Only)</span>
+                        </Button>
                       )}
-                    </>
-                  ) : (
-                    <Button
-                      onClick={() => void handleConnectGmail()}
-                      isLoading={isConnectingGmail}
-                      disabled={gmailLoading}
-                    >
-                      <MailCheck className="h-4 w-4" aria-hidden="true" />
-                      <span>Connect Gmail (Read-Only)</span>
-                    </Button>
-                  )}
-                </div>
+                    </div>
               </CardContent>
             </Card>
 
@@ -1176,8 +1205,23 @@ export function ImportSubscriptionPage() {
                             <div className="space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="text-[11px] font-medium uppercase tracking-wider text-primary">
-                                  We found a possible subscription.
+                                  Possible subscription detected
                                 </span>
+                                <Badge
+                                  variant={
+                                    det.detectionCategoryStatus === 'verified_active'
+                                      ? 'success'
+                                      : det.detectionCategoryStatus === 'likely_active'
+                                        ? 'default'
+                                        : det.detectionCategoryStatus === 'possibly_expired'
+                                          ? 'warning'
+                                          : det.detectionCategoryStatus === 'cancelled'
+                                            ? 'destructive'
+                                            : 'secondary'
+                                  }
+                                >
+                                  {DETECTION_STATUS_CATEGORY_LABELS[det.detectionCategoryStatus]}
+                                </Badge>
                                 <Badge
                                   variant={
                                     det.confidence === 'high'
@@ -1187,14 +1231,11 @@ export function ImportSubscriptionPage() {
                                         : 'secondary'
                                   }
                                 >
-                                  {det.confidence} confidence
+                                  {det.confidence} confidence ({det.confidenceScore}%)
                                 </Badge>
                                 <Badge variant="secondary">
                                   {EMAIL_CATEGORY_LABELS[det.emailCategory]}
                                 </Badge>
-                                {det.detectedStatus === 'payment_failed' && (
-                                  <Badge variant="destructive">Payment Failed</Badge>
-                                )}
                               </div>
                               <p className="text-sm font-semibold text-foreground">
                                 {det.serviceName}
@@ -1202,6 +1243,10 @@ export function ImportSubscriptionPage() {
                               </p>
                               <p className="text-xs text-muted-foreground">
                                 From {det.senderEmail} · Subject: {det.subject}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                Evidence: {formatShortDate(det.evidenceDate)}
+                                {det.lastPaymentDate ? ` · Last paid: ${formatShortDate(det.lastPaymentDate)}` : ''}
                               </p>
                             </div>
                           </div>
@@ -1274,7 +1319,7 @@ export function ImportSubscriptionPage() {
                             disabled={busy}
                           >
                             <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Not a subscription</span>
+                            <span>Mark as incorrect</span>
                           </Button>
                         </div>
                       </div>
@@ -1301,11 +1346,13 @@ export function ImportSubscriptionPage() {
 
                 {syncJobs.length > 0 && (
                   <div className="border-t border-border pt-3">
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">Recent Sync Jobs</p>
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Gmail Sync History</p>
                     <div className="flex flex-wrap gap-2">
-                      {syncJobs.slice(0, 4).map((job) => (
-                        <Badge key={job.id} variant="secondary">
-                          {job.status}: {job.messagesScanned} scanned, {job.detectionsCreated} queued
+                      {syncJobs.slice(0, 5).map((job) => (
+                        <Badge key={job.id} variant={job.status === 'failed' ? 'destructive' : 'secondary'}>
+                          {job.status} · {formatShortDate(job.startedAt)}: {job.messagesScanned} scanned,{' '}
+                          {job.detectionsCreated} queued
+                          {job.nextPageToken ? ' (more history)' : ''}
                         </Badge>
                       ))}
                     </div>
@@ -1548,6 +1595,54 @@ export function ImportSubscriptionPage() {
           </Card>
         )}
       </div>
+
+      <Modal
+        open={consentModalOpen}
+        onOpenChange={setConsentModalOpen}
+        title="Review Gmail Read-Only Permissions"
+        description="Google Sign-In and Gmail mailbox access are strictly separate permissions. Review what Subpilot requests before continuing to Google."
+      >
+        <div className="space-y-4 text-xs leading-relaxed text-muted-foreground">
+          <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2">
+            <p className="font-semibold text-foreground">
+              Requested Scope: <code className="text-primary">gmail.readonly</code>
+            </p>
+            <ul className="list-disc space-y-1.5 pl-4">
+              <li>
+                Read-only search filtered to subscription receipts, renewals, trial reminders, invoices, cancellations, and billing alerts.
+              </li>
+              <li>
+                <strong>Zero write privileges:</strong> Subpilot can never send, alter, delete, or archive emails in your inbox.
+              </li>
+              <li>
+                <strong>Minimal retention:</strong> Only structured billing metadata and short plain-text excerpts are stored — full HTML bodies are never retained.
+              </li>
+              <li>
+                <strong>Encrypted server-side storage:</strong> OAuth refresh tokens stay inside AES-256-GCM encrypted server storage and can be revoked anytime from Import or Settings.
+              </li>
+            </ul>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConsentModalOpen(false)}
+              disabled={isConnectingGmail}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void confirmAndRedirectGmailOAuth()}
+              isLoading={isConnectingGmail}
+            >
+              <MailCheck className="h-4 w-4" aria-hidden="true" />
+              <span>Continue to Google OAuth</span>
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </AppLayout>
   )
 }

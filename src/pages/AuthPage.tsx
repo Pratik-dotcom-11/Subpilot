@@ -372,6 +372,9 @@ export function AuthPage() {
                   </svg>
                   <span>Continue with Google</span>
                 </Button>
+                <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
+                  Google Sign-In authenticates your identity only — Gmail inbox scanning requires a separate read-only consent inside your workspace.
+                </p>
 
                 <div className="relative flex items-center py-0.5">
                   <div className="h-px flex-1 bg-border" />

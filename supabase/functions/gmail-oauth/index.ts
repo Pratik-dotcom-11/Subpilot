@@ -68,6 +68,16 @@ async function encryptToken(plaintext: string, secretSeed: string, ivBytes: Uint
   return toBase64Url(new Uint8Array(encrypted))
 }
 
+async function decryptToken(ciphertext: string, ivStr: string, secretSeed: string): Promise<string> {
+  const key = await getAesKey(secretSeed)
+  const plainBuf = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: fromBase64Url(ivStr) },
+    key,
+    fromBase64Url(ciphertext),
+  )
+  return new TextDecoder().decode(plainBuf)
+}
+
 async function signState(payload: { uid: string; exp: number; nonce: string }, secretSeed: string): Promise<string> {
   const encoded = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)))
   const key = await getHmacKey(secretSeed)
@@ -176,7 +186,31 @@ Deno.serve(async (req: Request) => {
       .eq('provider', 'gmail')
       .maybeSingle()
 
+    let revokedWithGoogle = false
+
     if (account?.id) {
+      const { data: secretRow } = await adminClient
+        .schema('private')
+        .from('connected_email_secrets')
+        .select('access_token_ciphertext, refresh_token_ciphertext, iv')
+        .eq('account_id', account.id)
+        .maybeSingle()
+
+      if (secretRow && encryptionSeed) {
+        const tokenToRevoke = secretRow.refresh_token_ciphertext
+          ? await decryptToken(secretRow.refresh_token_ciphertext, secretRow.iv, encryptionSeed).catch(() => null)
+          : await decryptToken(secretRow.access_token_ciphertext, secretRow.iv, encryptionSeed).catch(() => null)
+        if (tokenToRevoke) {
+          const revokeRes = await fetch('https://oauth2.googleapis.com/revoke', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ token: tokenToRevoke }),
+            signal: AbortSignal.timeout(6_000),
+          }).catch(() => null)
+          revokedWithGoogle = Boolean(revokeRes?.ok)
+        }
+      }
+
       await adminClient.schema('private').from('connected_email_secrets').delete().eq('account_id', account.id)
       await adminClient
         .from('connected_email_accounts')
@@ -185,7 +219,7 @@ Deno.serve(async (req: Request) => {
         .eq('user_id', user.id)
     }
 
-    return jsonResponse({ disconnected: true }, 200)
+    return jsonResponse({ disconnected: true, revokedWithGoogle }, 200)
   }
 
   if (!oauthConfigured) {
