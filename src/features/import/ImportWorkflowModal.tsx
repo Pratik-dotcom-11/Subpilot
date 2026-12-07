@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { DropdownSelect, FormField, Modal, ServiceAvatar } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { describeProviderAdapter } from '@/features/import/providerAdapters'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
@@ -301,41 +302,52 @@ export function ImportWorkflowModal({
     >
       <div className="space-y-4 text-xs">
         {/* Service Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/70 p-3.5">
-          <div className="flex items-center gap-3">
-            <ServiceAvatar
-              name={service.name}
-              category={service.category}
-              websiteUrl={service.websiteUrl ?? service.officialBillingUrl}
-              logoUrl={service.logoUrl}
-              size="lg"
-            />
-            <div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-sm font-semibold text-foreground">{service.name}</span>
-                <Badge variant="secondary">{getCategoryLabel(service.category)}</Badge>
-                <Badge variant={service.supportsDirectPayment ? 'success' : 'outline'}>
-                  {PURCHASE_AVAILABILITY_LABELS[service.purchaseAvailability]}
-                </Badge>
+        {(() => {
+          const adapterCap = describeProviderAdapter(service, gmailConnected)
+          return (
+            <div className="space-y-2.5 rounded-xl border border-border bg-surface-elevated/70 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <ServiceAvatar
+                    name={service.name}
+                    category={service.category}
+                    websiteUrl={service.websiteUrl ?? service.officialBillingUrl}
+                    logoUrl={service.logoUrl}
+                    size="lg"
+                  />
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-semibold text-foreground">{service.name}</span>
+                      <Badge variant="secondary">{getCategoryLabel(service.category)}</Badge>
+                      <Badge variant={service.supportsDirectPayment ? 'success' : 'outline'}>
+                        {PURCHASE_AVAILABILITY_LABELS[service.purchaseAvailability]}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      Pricing updated: {formatShortDate(service.lastPricingUpdatedAt)} · Regions:{' '}
+                      {service.supportedRegions.join(', ')}
+                    </p>
+                  </div>
+                </div>
+                {(service.websiteUrl || service.officialBillingUrl) && (
+                  <a
+                    href={service.websiteUrl ?? service.officialBillingUrl ?? '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-primary hover:underline"
+                  >
+                    <span>Official Site</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                )}
               </div>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Pricing updated: {formatShortDate(service.lastPricingUpdatedAt)} · Regions:{' '}
-                {service.supportedRegions.join(', ')}
-              </p>
+              <div className="border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                <span className="font-semibold text-foreground">{adapterCap.title}:</span>{' '}
+                {adapterCap.limitations[0]}
+              </div>
             </div>
-          </div>
-          {(service.websiteUrl || service.officialBillingUrl) && (
-            <a
-              href={service.websiteUrl ?? service.officialBillingUrl ?? '#'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-primary hover:underline"
-            >
-              <span>Official Site</span>
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </a>
-          )}
-        </div>
+          )
+        })()}
 
         {/* Step 1-5 Live Evidence & Provider Check Result */}
         <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2">

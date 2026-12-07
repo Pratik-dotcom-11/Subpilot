@@ -20,6 +20,8 @@ import type {
   SubscriptionImportRequest,
   SubscriptionStatus,
   SubscriptionStatusSource,
+  SubscriptionSyncJob,
+  VerificationErrorCode,
 } from '@/types'
 import { sanitizeExternalHttpUrl } from '@/utils/validation'
 import { executeService, type ServiceResult } from './base'
@@ -28,6 +30,7 @@ type ServiceRow = Database['public']['Tables']['subscription_services']['Row']
 type PlanRow = Database['public']['Tables']['service_plans']['Row']
 type EvidenceRow = Database['public']['Tables']['subscription_evidence']['Row']
 type ImportRequestRow = Database['public']['Tables']['subscription_import_requests']['Row']
+type SubSyncJobRow = Database['public']['Tables']['subscription_sync_jobs']['Row']
 type AccountRow = Database['public']['Tables']['connected_email_accounts']['Row']
 type SyncJobRow = Database['public']['Tables']['email_sync_jobs']['Row']
 type DetectionRow = Database['public']['Tables']['detected_subscriptions']['Row']
@@ -79,6 +82,23 @@ function mapImportRequest(row: ImportRequestRow): SubscriptionImportRequest {
     resultSubscriptionId: row.result_subscription_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+  }
+}
+
+function mapSubSyncJob(row: SubSyncJobRow): SubscriptionSyncJob {
+  return {
+    id: row.id,
+    triggerType: row.trigger_type as SubscriptionSyncJob['triggerType'],
+    status: row.status as SubscriptionSyncJob['status'],
+    servicesChecked: row.services_checked,
+    statusesUpdated: row.statuses_updated,
+    conflictsDetected: row.conflicts_detected,
+    failuresCount: row.failures_count,
+    errorCode: (row.error_code as VerificationErrorCode | null) ?? null,
+    errorSummary: row.error_summary,
+    rateLimitedUntil: row.rate_limited_until,
+    startedAt: row.started_at,
+    completedAt: row.completed_at,
   }
 }
 
@@ -630,6 +650,79 @@ export const gmailService = {
       if (error) throw error
       return (data ?? []).map(mapSyncJob)
     }, 'Failed to load Gmail sync history.')
+  },
+
+  async listSubscriptionSyncJobs(userId: string | null): Promise<ServiceResult<SubscriptionSyncJob[]>> {
+    if (!supabase || !userId) return { data: [], error: null }
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const { data, error } = await client
+        .from('subscription_sync_jobs')
+        .select('*')
+        .eq('user_id', userId)
+        .order('started_at', { ascending: false })
+        .limit(10)
+      if (error) throw error
+      return (data ?? []).map(mapSubSyncJob)
+    }, 'Failed to load intelligence sync jobs.')
+  },
+
+  async runIntelligenceSync(input?: {
+    subscriptionId?: string
+    force?: boolean
+    triggerType?: 'manual' | 'scheduled'
+  }): Promise<
+    ServiceResult<{
+      syncedAt: string
+      status: string
+      servicesChecked: number
+      statusesUpdated: number
+      conflictsDetected: number
+      failuresCount: number
+      tokenState: string
+    }>
+  > {
+    const token = await getAccessToken()
+    if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {
+      return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
+    }
+    return executeService(async () => {
+      const res = await fetch(`${env.supabaseUrl}/functions/v1/intelligence-sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: env.supabaseAnonKey,
+        },
+        body: JSON.stringify(input ?? {}),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        syncedAt?: string
+        status?: string
+        servicesChecked?: number
+        statusesUpdated?: number
+        conflictsDetected?: number
+        failuresCount?: number
+        tokenState?: string
+        code?: string
+        error?: string
+      }
+      if (!res.ok) {
+        throw {
+          code: json.code || 'INTELLIGENCE_SYNC_FAILED',
+          message: json.error || 'Intelligence sync failed.',
+        }
+      }
+      return {
+        syncedAt: json.syncedAt ?? new Date().toISOString(),
+        status: json.status ?? 'completed',
+        servicesChecked: json.servicesChecked ?? 0,
+        statusesUpdated: json.statusesUpdated ?? 0,
+        conflictsDetected: json.conflictsDetected ?? 0,
+        failuresCount: json.failuresCount ?? 0,
+        tokenState: json.tokenState ?? 'not_connected',
+      }
+    }, 'Failed to run Subscription Intelligence sync.')
   },
 
   async updateDetectionReview(

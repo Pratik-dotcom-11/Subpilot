@@ -28,11 +28,13 @@ import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
   getCategoryLabel,
+  INTEGRATION_STATE_LABELS,
   PAYMENT_INTEGRATION_LABELS,
   ROUTES,
   STATUS_SOURCE_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   USAGE_FREQUENCY_LABELS,
+  VERIFICATION_ERROR_LABELS,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { gmailService, paymentService, subscriptionService } from '@/services'
@@ -59,6 +61,7 @@ export function SubscriptionDetailPage() {
     priceHistory,
     monthlyBudgetCents,
     isLoading,
+    refresh,
     updateSubscription,
     deleteSubscription,
   } = useSubscriptions()
@@ -94,23 +97,33 @@ export function SubscriptionDetailPage() {
   const handleCheckEvidence = async () => {
     if (!subscription) return
     setIsCheckingEvidence(true)
-    const res = await gmailService.checkServiceEvidence({
+    const syncRes = await gmailService.runIntelligenceSync({
       subscriptionId: subscription.id,
-      serviceIds: subscription.serviceId ? [subscription.serviceId] : undefined,
-      runLiveGmailSearch: true,
+      force: true,
     })
     setIsCheckingEvidence(false)
-    if (res.error) {
-      notify({ title: 'Evidence check failed', description: res.error.message, variant: 'error' })
+    if (syncRes.error) {
+      notify({
+        title: 'Intelligence sync issue',
+        description: syncRes.error.message,
+        variant: 'error',
+      })
       return
     }
-    const evRes = await gmailService.listSubscriptionEvidence(user?.id ?? null, subscription.id)
+    const [actRes, evRes] = await Promise.all([
+      paymentService.listActivityLogs(user?.id ?? null, subscription.id),
+      gmailService.listSubscriptionEvidence(user?.id ?? null, subscription.id),
+    ])
+    setActivityLogs(actRes.data ?? [])
     setEvidenceLogs(evRes.data ?? [])
+    void refresh()
+    const summaryResult = syncRes.data?.statusesUpdated
+      ? 'Status updated from latest verified evidence.'
+      : 'Checked provider integration, payment history, and Gmail evidence cleanly.'
     notify({
-      title: 'Evidence refreshed',
-      description:
-        res.data?.results[0]?.summary || 'Checked Gmail and provider adapter records.',
-      variant: 'success',
+      title: 'Intelligence check complete',
+      description: summaryResult,
+      variant: syncRes.data?.conflictsDetected ? 'warning' : 'success',
     })
   }
 
@@ -404,10 +417,69 @@ export function SubscriptionDetailPage() {
               onClick={() => void handleCheckEvidence()}
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              <span>Re-check Evidence</span>
+              <span>Run Intelligence Check</span>
             </Button>
           </CardHeader>
-          <CardContent className="space-y-2 text-xs">
+          <CardContent className="space-y-3 text-xs">
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-lg border border-border bg-background/60 p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Integration State
+                </span>
+                <span className="mt-1 block font-semibold text-foreground">
+                  {subscription.integrationState
+                    ? INTEGRATION_STATE_LABELS[subscription.integrationState]
+                    : 'Manual tracking only'}
+                </span>
+              </div>
+              <div className="rounded-lg border border-border bg-background/60 p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Verification Source &amp; Confidence
+                </span>
+                <span className="mt-1 block font-semibold text-foreground">
+                  {subscription.statusSource
+                    ? STATUS_SOURCE_LABELS[subscription.statusSource]
+                    : 'Manually entered'}{' '}
+                  ({subscription.verificationConfidenceScore ?? 40}%)
+                </span>
+              </div>
+              <div className="rounded-lg border border-border bg-background/60 p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Last / Next Verification
+                </span>
+                <span className="font-numeric mt-1 block font-semibold text-foreground">
+                  {subscription.lastEvidenceCheckedAt
+                    ? formatShortDate(subscription.lastEvidenceCheckedAt)
+                    : 'Not checked'}{' '}
+                  ·{' '}
+                  {subscription.nextVerificationAt
+                    ? formatShortDate(subscription.nextVerificationAt)
+                    : 'Scheduled'}
+                </span>
+              </div>
+              <div className="rounded-lg border border-border bg-background/60 p-2.5">
+                <span className="block text-[10px] uppercase tracking-wider text-muted-foreground">
+                  Evidence Reference
+                </span>
+                <span className="font-mono mt-1 block truncate font-medium text-foreground">
+                  {subscription.verificationEvidenceRef || 'None recorded'}
+                </span>
+              </div>
+            </div>
+
+            {(subscription.verificationErrorCode || subscription.statusConflictSummary) && (
+              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-foreground">
+                <p className="font-semibold">
+                  {subscription.verificationErrorCode
+                    ? VERIFICATION_ERROR_LABELS[subscription.verificationErrorCode]
+                    : 'Status conflict notice'}
+                </p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {subscription.statusConflictSummary || subscription.verificationErrorMessage}
+                </p>
+              </div>
+            )}
+
             {evidenceLogs.length === 0 ? (
               <p className="text-muted-foreground">
                 No evidence checks recorded yet. Click Re-check Evidence to scan connected Gmail receipts or provider status.

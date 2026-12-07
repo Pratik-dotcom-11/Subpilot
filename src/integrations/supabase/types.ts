@@ -1170,6 +1170,55 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_sync_jobs: {
+        Row: {
+          completed_at: string | null
+          conflicts_detected: number
+          error_code: string | null
+          error_summary: string | null
+          failures_count: number
+          id: string
+          rate_limited_until: string | null
+          services_checked: number
+          started_at: string
+          status: string
+          statuses_updated: number
+          trigger_type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          conflicts_detected?: number
+          error_code?: string | null
+          error_summary?: string | null
+          failures_count?: number
+          id?: string
+          rate_limited_until?: string | null
+          services_checked?: number
+          started_at?: string
+          status?: string
+          statuses_updated?: number
+          trigger_type?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          conflicts_detected?: number
+          error_code?: string | null
+          error_summary?: string | null
+          failures_count?: number
+          id?: string
+          rate_limited_until?: string | null
+          services_checked?: number
+          started_at?: string
+          status?: string
+          statuses_updated?: number
+          trigger_type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subscription_usage: {
         Row: {
           affordability: string
@@ -1237,10 +1286,12 @@ export type Database = {
           currency: string
           evidence_status: string
           id: string
+          integration_state: string
           last_evidence_checked_at: string | null
           logo_url: string | null
           name: string
           next_billing_date: string
+          next_verification_at: string | null
           notes: string | null
           payment_integration_status: string
           payment_method: string | null
@@ -1252,12 +1303,18 @@ export type Database = {
           source: string
           started_at: string | null
           status: string
+          status_conflict_summary: string | null
           status_source: string
           trial_converts_to_paid: boolean
           trial_ends_at: string | null
           updated_at: string
           user_id: string
           vendor: string | null
+          verification_confidence: string
+          verification_confidence_score: number
+          verification_error_code: string | null
+          verification_error_message: string | null
+          verification_evidence_ref: string | null
           website_url: string | null
         }
         ComputedFields: never
@@ -1273,10 +1330,12 @@ export type Database = {
           currency?: string
           evidence_status?: string
           id?: string
+          integration_state?: string
           last_evidence_checked_at?: string | null
           logo_url?: string | null
           name: string
           next_billing_date: string
+          next_verification_at?: string | null
           notes?: string | null
           payment_integration_status?: string
           payment_method?: string | null
@@ -1288,12 +1347,18 @@ export type Database = {
           source?: string
           started_at?: string | null
           status?: string
+          status_conflict_summary?: string | null
           status_source?: string
           trial_converts_to_paid?: boolean
           trial_ends_at?: string | null
           updated_at?: string
           user_id: string
           vendor?: string | null
+          verification_confidence?: string
+          verification_confidence_score?: number
+          verification_error_code?: string | null
+          verification_error_message?: string | null
+          verification_evidence_ref?: string | null
           website_url?: string | null
         }
         Update: {
@@ -1308,10 +1373,12 @@ export type Database = {
           currency?: string
           evidence_status?: string
           id?: string
+          integration_state?: string
           last_evidence_checked_at?: string | null
           logo_url?: string | null
           name?: string
           next_billing_date?: string
+          next_verification_at?: string | null
           notes?: string | null
           payment_integration_status?: string
           payment_method?: string | null
@@ -1323,12 +1390,18 @@ export type Database = {
           source?: string
           started_at?: string | null
           status?: string
+          status_conflict_summary?: string | null
           status_source?: string
           trial_converts_to_paid?: boolean
           trial_ends_at?: string | null
           updated_at?: string
           user_id?: string
           vendor?: string | null
+          verification_confidence?: string
+          verification_confidence_score?: number
+          verification_error_code?: string | null
+          verification_error_message?: string | null
+          verification_evidence_ref?: string | null
           website_url?: string | null
         }
         Relationships: [
@@ -1406,6 +1479,10 @@ export type Database = {
     }
     Functions: {
       enqueue_daily_subscription_reminders: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      mark_outdated_verifications: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

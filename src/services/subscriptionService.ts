@@ -69,6 +69,17 @@ function mapRowToSubscription(
     planId: row.plan_id ?? null,
     evidenceStatus: (row.evidence_status as Subscription['evidenceStatus']) ?? 'unverified',
     statusSource: (row.status_source as Subscription['statusSource']) ?? 'manually_entered',
+    integrationState:
+      (row.integration_state as Subscription['integrationState']) ?? 'manual_tracking_only',
+    verificationConfidence:
+      (row.verification_confidence as Subscription['verificationConfidence']) ?? 'low',
+    verificationConfidenceScore: row.verification_confidence_score ?? 35,
+    verificationEvidenceRef: row.verification_evidence_ref ?? null,
+    nextVerificationAt: row.next_verification_at ?? null,
+    verificationErrorCode:
+      (row.verification_error_code as Subscription['verificationErrorCode']) ?? null,
+    verificationErrorMessage: row.verification_error_message ?? null,
+    statusConflictSummary: row.status_conflict_summary ?? null,
     logoUrl: row.logo_url ?? null,
     lastEvidenceCheckedAt: row.last_evidence_checked_at ?? null,
     notes: row.notes,
@@ -626,6 +637,30 @@ export const subscriptionService = {
             ? { evidence_status: input.evidenceStatus }
             : {}),
           ...(input.statusSource !== undefined ? { status_source: input.statusSource } : {}),
+          ...(input.integrationState !== undefined
+            ? { integration_state: input.integrationState }
+            : {}),
+          ...(input.verificationConfidence !== undefined
+            ? { verification_confidence: input.verificationConfidence }
+            : {}),
+          ...(input.verificationConfidenceScore !== undefined
+            ? { verification_confidence_score: input.verificationConfidenceScore }
+            : {}),
+          ...(input.verificationEvidenceRef !== undefined
+            ? { verification_evidence_ref: input.verificationEvidenceRef }
+            : {}),
+          ...(input.nextVerificationAt !== undefined
+            ? { next_verification_at: input.nextVerificationAt }
+            : {}),
+          ...(input.verificationErrorCode !== undefined
+            ? { verification_error_code: input.verificationErrorCode }
+            : {}),
+          ...(input.verificationErrorMessage !== undefined
+            ? { verification_error_message: input.verificationErrorMessage }
+            : {}),
+          ...(input.statusConflictSummary !== undefined
+            ? { status_conflict_summary: input.statusConflictSummary }
+            : {}),
           ...(input.logoUrl !== undefined
             ? { logo_url: sanitizeExternalHttpUrl(input.logoUrl) }
             : {}),

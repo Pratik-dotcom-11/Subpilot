@@ -34,7 +34,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { findDuplicateSubscription } from '@/features/import/gmailParser'
 import { ImportWorkflowModal } from '@/features/import/ImportWorkflowModal'
 import { PlanCatalogueModal } from '@/features/import/PlanCatalogueModal'
-import { getEvidenceStatusBadge } from '@/features/import/providerAdapters'
+import {
+  describeProviderAdapter,
+  getEvidenceStatusBadge,
+} from '@/features/import/providerAdapters'
 import { TRIAL_REMINDER_OPTIONS } from '@/features/calendar/schedule'
 import { SubscriptionFormModal, useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
@@ -45,6 +48,7 @@ import {
   DEFAULT_CURRENCY,
   DETECTION_STATUS_CATEGORY_LABELS,
   EMAIL_CATEGORY_LABELS,
+  INTEGRATION_STATE_LABELS,
   PAYMENT_INTEGRATION_LABELS,
   PAYMENT_METHOD_SUGGESTIONS,
   PURCHASE_AVAILABILITY_LABELS,
@@ -53,6 +57,7 @@ import {
   SUBSCRIPTION_CATEGORY_LABELS,
   SUBSCRIPTION_STATUS_LABELS,
   SUPPORTED_CURRENCIES,
+  VERIFICATION_ERROR_LABELS,
   getCategoryLabel,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -78,6 +83,7 @@ import type {
   SubscriptionImportRequest,
   SubscriptionSource,
   SubscriptionStatus,
+  SubscriptionSyncJob,
 } from '@/types'
 import { formatCurrencyFromCents } from '@/utils/currency'
 import { formatShortDate } from '@/utils/date'
@@ -148,6 +154,8 @@ export function ImportSubscriptionPage() {
   const [directoryServices, setDirectoryServices] = useState<DirectoryService[]>([])
   const [servicePlans, setServicePlans] = useState<ServicePlanRecord[]>([])
   const [importRequests, setImportRequests] = useState<SubscriptionImportRequest[]>([])
+  const [subSyncJobs, setSubSyncJobs] = useState<SubscriptionSyncJob[]>([])
+  const [isRunningIntelligenceSync, setIsRunningIntelligenceSync] = useState(false)
   const [directoryLoading, setDirectoryLoading] = useState(true)
   const [directoryQuery, setDirectoryQuery] = useState('')
   const [directoryCategory, setDirectoryCategory] = useState<string>('all')
@@ -207,10 +215,11 @@ export function ImportSubscriptionPage() {
   const [customError, setCustomError] = useState<string | null>(null)
 
   const loadDirectoryAndGmail = useCallback(async () => {
-    const [dirRes, plansRes, reqsRes, oauthRes, detRes, jobsRes, prefRes] = await Promise.all([
+    const [dirRes, plansRes, reqsRes, subSyncRes, oauthRes, detRes, jobsRes, prefRes] = await Promise.all([
       gmailService.listDirectoryServices(),
       gmailService.listServicePlans(),
       gmailService.listImportRequests(user?.id ?? null),
+      gmailService.listSubscriptionSyncJobs(user?.id ?? null),
       gmailService.getOAuthStatus(),
       gmailService.listDetections(user?.id ?? null),
       gmailService.listSyncJobs(user?.id ?? null),
@@ -219,6 +228,7 @@ export function ImportSubscriptionPage() {
     setDirectoryServices(dirRes.data ?? [])
     setServicePlans(plansRes.data ?? [])
     setImportRequests(reqsRes.data ?? [])
+    setSubSyncJobs(subSyncRes.data ?? [])
     setDirectoryLoading(false)
     if (oauthRes.data) {
       setOauthConfigured(oauthRes.data.oauthConfigured)
@@ -413,6 +423,30 @@ export function ImportSubscriptionPage() {
     }
     notify({ title: `${input.name} updated`, variant: 'success' })
     setEditingWorkspaceSub(null)
+  }
+
+  const handleRunIntelligenceSync = async () => {
+    setIsRunningIntelligenceSync(true)
+    const res = await gmailService.runIntelligenceSync()
+    setIsRunningIntelligenceSync(false)
+    if (res.error || !res.data) {
+      notify({
+        title:
+          res.error?.code === 'RATE_LIMITED'
+            ? 'Sync cooldown active'
+            : 'Intelligence sync notice',
+        description: res.error?.message || 'Unable to synchronize subscription status right now.',
+        variant: res.error?.code === 'RATE_LIMITED' ? 'warning' : 'error',
+      })
+      void loadDirectoryAndGmail()
+      return
+    }
+    notify({
+      title: 'Intelligence Engine Sync Complete',
+      description: `Checked ${res.data.servicesChecked} service(s), updated ${res.data.statusesUpdated} status(es), flagged ${res.data.conflictsDetected} conflict(s).`,
+      variant: res.data.conflictsDetected > 0 || res.data.failuresCount > 0 ? 'warning' : 'success',
+    })
+    void loadDirectoryAndGmail()
   }
 
   const toggleServiceSelection = (serviceId: string) => {
@@ -1157,8 +1191,16 @@ export function ImportSubscriptionPage() {
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <div className="flex flex-wrap items-center gap-1">
-                              <Badge variant={svc.supportsDirectPayment ? 'success' : 'secondary'}>
-                                {svc.supportsDirectPayment ? 'Authorized Sandbox' : 'External Site'}
+                              <Badge
+                                variant={
+                                  svc.supportsDirectPayment
+                                    ? 'success'
+                                    : gmailAccount?.status === 'connected'
+                                      ? 'default'
+                                      : 'secondary'
+                                }
+                              >
+                                {describeProviderAdapter(svc, gmailAccount?.status === 'connected').title}
                               </Badge>
                               <Badge variant="outline" className="text-[10px]">
                                 {PURCHASE_AVAILABILITY_LABELS[svc.purchaseAvailability]}
@@ -1234,6 +1276,15 @@ export function ImportSubscriptionPage() {
                     </CardDescription>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      isLoading={isRunningIntelligenceSync}
+                      onClick={() => void handleRunIntelligenceSync()}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Run Intelligence Sync</span>
+                    </Button>
                     <Button
                       size="sm"
                       variant={showArchivedWorkspace ? 'default' : 'outline'}
@@ -1350,10 +1401,32 @@ export function ImportSubscriptionPage() {
                             </Badge>
                             {sub.statusSource && (
                               <Badge variant="outline">
-                                Source: {STATUS_SOURCE_LABELS[sub.statusSource]}
+                                {STATUS_SOURCE_LABELS[sub.statusSource]}
+                                {sub.verificationConfidenceScore !== undefined
+                                  ? ` · ${sub.verificationConfidenceScore}%`
+                                  : ''}
+                              </Badge>
+                            )}
+                            {sub.integrationState && (
+                              <Badge variant="secondary" className="text-[10px]">
+                                {INTEGRATION_STATE_LABELS[sub.integrationState]}
                               </Badge>
                             )}
                           </div>
+
+                          {(sub.verificationErrorCode || sub.statusConflictSummary) && (
+                            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-foreground">
+                              <span className="font-semibold">
+                                {sub.verificationErrorCode
+                                  ? VERIFICATION_ERROR_LABELS[sub.verificationErrorCode]
+                                  : 'Conflict'}
+                                :
+                              </span>{' '}
+                              <span className="text-muted-foreground">
+                                {sub.statusConflictSummary || sub.verificationErrorMessage}
+                              </span>
+                            </div>
+                          )}
 
                           <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
                             <Button
@@ -1395,6 +1468,32 @@ export function ImportSubscriptionPage() {
                         </div>
                       )
                     })}
+                  </div>
+                )}
+
+                {subSyncJobs.length > 0 && (
+                  <div className="border-t border-border pt-4">
+                    <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                      Intelligence Sync Background Jobs ({subSyncJobs.length})
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {subSyncJobs.slice(0, 5).map((job) => (
+                        <Badge
+                          key={job.id}
+                          variant={
+                            job.status === 'failed'
+                              ? 'destructive'
+                              : job.status === 'partial' || job.status === 'rate_limited'
+                                ? 'warning'
+                                : 'secondary'
+                          }
+                        >
+                          {job.status} · {formatShortDate(job.startedAt)}: {job.servicesChecked} checked,{' '}
+                          {job.statusesUpdated} updated
+                          {job.conflictsDetected > 0 ? `, ${job.conflictsDetected} conflicts` : ''}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
                 )}
 

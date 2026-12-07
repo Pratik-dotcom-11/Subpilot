@@ -4,12 +4,14 @@ import type {
   EmailCategory,
   ImportanceLevel,
   PaymentIntegrationStatus,
+  ProviderIntegrationState,
   PurchaseAvailability,
   SatisfactionLevel,
   SubscriptionCategory,
   SubscriptionStatus,
   SubscriptionStatusSource,
   UsageFrequency,
+  VerificationErrorCode,
 } from '@/types'
 
 export const PRODUCT_IDENTITY = {
@@ -84,6 +86,22 @@ export const PURCHASE_AVAILABILITY_LABELS: Record<PurchaseAvailability, string> 
   direct_sandbox: 'Direct Sandbox Checkout',
   external_only: 'External Merchant Site',
   unavailable: 'Unavailable in-app',
+}
+
+export const INTEGRATION_STATE_LABELS: Record<ProviderIntegrationState, string> = {
+  direct_provider_available: 'Direct provider integration available',
+  gmail_discovery_available: 'Gmail-based discovery available',
+  manual_tracking_only: 'Manual tracking only',
+}
+
+export const VERIFICATION_ERROR_LABELS: Record<VerificationErrorCode, string> = {
+  EXPIRED_TOKEN: 'Expired OAuth token',
+  REVOKED_PERMISSION: 'Permission revoked',
+  PROVIDER_UNAVAILABLE: 'Provider unavailable',
+  INVALID_RESPONSE: 'Invalid provider response',
+  MISSING_SUBSCRIPTION_INFO: 'Missing billing info',
+  OUTDATED_INFORMATION: 'Outdated verification',
+  CONFLICTING_STATUS: 'Conflicting status sources',
 }
 
 export const DETECTION_STATUS_CATEGORY_LABELS: Record<DetectionCategoryStatus, string> = {

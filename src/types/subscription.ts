@@ -21,6 +21,20 @@ export type SubscriptionStatusSource =
   | 'user_confirmed'
   | 'manually_entered'
 
+export type ProviderIntegrationState =
+  | 'direct_provider_available'
+  | 'gmail_discovery_available'
+  | 'manual_tracking_only'
+
+export type VerificationErrorCode =
+  | 'EXPIRED_TOKEN'
+  | 'REVOKED_PERMISSION'
+  | 'PROVIDER_UNAVAILABLE'
+  | 'INVALID_RESPONSE'
+  | 'MISSING_SUBSCRIPTION_INFO'
+  | 'OUTDATED_INFORMATION'
+  | 'CONFLICTING_STATUS'
+
 export type PurchaseAvailability = 'direct_sandbox' | 'external_only' | 'unavailable'
 
 export type SubscriptionSource = 'manual' | 'directory' | 'gmail_discovery'
@@ -166,6 +180,14 @@ export interface Subscription {
   planId?: string | null
   evidenceStatus?: EvidenceStatus
   statusSource?: SubscriptionStatusSource
+  integrationState?: ProviderIntegrationState
+  verificationConfidence?: DetectionConfidence
+  verificationConfidenceScore?: number
+  verificationEvidenceRef?: string | null
+  nextVerificationAt?: string | null
+  verificationErrorCode?: VerificationErrorCode | null
+  verificationErrorMessage?: string | null
+  statusConflictSummary?: string | null
   logoUrl?: string | null
   lastEvidenceCheckedAt?: string | null
   notes: string | null
@@ -210,6 +232,14 @@ export interface CreateSubscriptionInput {
   planId?: string | null
   evidenceStatus?: EvidenceStatus
   statusSource?: SubscriptionStatusSource
+  integrationState?: ProviderIntegrationState
+  verificationConfidence?: DetectionConfidence
+  verificationConfidenceScore?: number
+  verificationEvidenceRef?: string | null
+  nextVerificationAt?: string | null
+  verificationErrorCode?: VerificationErrorCode | null
+  verificationErrorMessage?: string | null
+  statusConflictSummary?: string | null
   logoUrl?: string | null
   notes?: string | null
   websiteUrl?: string | null
@@ -340,6 +370,21 @@ export interface ConnectedEmailAccount {
   errorMessage: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface SubscriptionSyncJob {
+  id: string
+  triggerType: 'scheduled' | 'manual' | 'webhook'
+  status: 'running' | 'completed' | 'partial' | 'failed' | 'rate_limited'
+  servicesChecked: number
+  statusesUpdated: number
+  conflictsDetected: number
+  failuresCount: number
+  errorCode: VerificationErrorCode | null
+  errorSummary: string | null
+  rateLimitedUntil: string | null
+  startedAt: string
+  completedAt: string | null
 }
 
 export interface EmailSyncJob {

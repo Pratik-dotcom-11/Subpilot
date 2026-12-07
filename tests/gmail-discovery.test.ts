@@ -14,7 +14,10 @@ import {
   describeProviderAdapter,
   filterPlansByRegion,
   getEvidenceStatusBadge,
+  getProviderAdapterForService,
+  registerProviderAdapter,
 } from '../src/features/import/providerAdapters.ts'
+import { resolveUnifiedSubscriptionStatus } from '../src/features/intelligence/statusEngine.ts'
 import type { ServicePlanRecord, Subscription } from '../src/types/subscription.ts'
 
 test('parseSubscriptionEmail extracts all 9 email categories cleanly without fabricating missing fields', () => {
@@ -182,14 +185,55 @@ test('findDuplicateSubscription matches active subscriptions and ignores archive
   assert.equal(archivedIgnored, null)
 })
 
-test('providerAdapters separate authorized checkout from merchant partnership requirements and filter regional plans', () => {
-  const extCap = describeProviderAdapter({ name: 'Netflix', supportsDirectPayment: false })
-  assert.equal(extCap.integrationState, 'merchant_partnership_required')
-  assert.equal(extCap.supportsDirectCheckout, false)
+test('providerAdapters separate direct provider, gmail discovery, and manual tracking without faking access', () => {
+  const manualCap = describeProviderAdapter({ name: 'Netflix', supportsDirectPayment: false }, false)
+  assert.equal(manualCap.integrationState, 'manual_tracking_only')
+  assert.equal(manualCap.legacyState, 'merchant_partnership_required')
+  assert.equal(manualCap.supportsDirectCheckout, false)
 
-  const sandboxCap = describeProviderAdapter({ name: 'Subpilot Pro', supportsDirectPayment: true })
-  assert.equal(sandboxCap.integrationState, 'authorized_sandbox')
+  const gmailCap = describeProviderAdapter({ name: 'Netflix', supportsDirectPayment: false }, true)
+  assert.equal(gmailCap.integrationState, 'gmail_discovery_available')
+  assert.equal(gmailCap.supportsDirectCheckout, false)
+
+  const sandboxCap = describeProviderAdapter({ name: 'Subpilot Pro', supportsDirectPayment: true }, false)
+  assert.equal(sandboxCap.integrationState, 'direct_provider_available')
+  assert.equal(sandboxCap.legacyState, 'authorized_sandbox')
   assert.equal(sandboxCap.supportsDirectCheckout, true)
+
+  registerProviderAdapter({
+    id: 'custom-stripe-test',
+    identification: {
+      id: 'custom-stripe-test',
+      name: 'Stripe Test Adapter',
+      integrationMode: 'direct_provider_available',
+      supportedSlugs: ['acme-cloud'],
+    },
+    connectionRequirements: ['OAuth token'],
+    authenticationRequirements: 'merchant_api_token',
+    checkoutCapabilities: { supportsDirectCheckout: false, providerName: 'Stripe', description: 'API sync' },
+    supportedRegions: ['US'],
+    integrationLimitations: ['Read only'],
+    getIntegrationState: () => 'direct_provider_available',
+    retrieveStatus: () => ({
+      source: 'provider_api',
+      status: 'active',
+      observedAt: '2026-12-07T00:00:00Z',
+      evidenceRef: 'stripe-sub-1',
+      confidence: 'high',
+      confidenceScore: 95,
+      summary: 'Active via Stripe API',
+    }),
+    retrievePlans: () => [],
+    retrievePricing: () => ({
+      amountCents: 1000,
+      currency: 'USD',
+      billingCycle: 'monthly',
+      lastUpdated: '2026-12-07',
+      plansCount: 0,
+    }),
+  })
+  const customResolved = getProviderAdapterForService({ slug: 'acme-cloud', supportsDirectPayment: false }, false)
+  assert.equal(customResolved.id, 'custom-stripe-test')
 
   assert.deepEqual(getEvidenceStatusBadge('gmail_verified'), {
     label: 'Gmail Verified',
@@ -320,4 +364,63 @@ test('Universal Import System supports all required statuses, status sources, pu
   ]) {
     assert.ok(getCategoryLabel(cat).length > 0)
   }
+})
+
+test('resolveUnifiedSubscriptionStatus prioritizes authoritative provider data over older email and classifies diagnostics', () => {
+  const now = new Date('2026-12-07T12:00:00Z')
+  const resolution = resolveUnifiedSubscriptionStatus({
+    now,
+    providerSignal: {
+      source: 'provider_api',
+      status: 'active',
+      observedAt: '2026-12-06T12:00:00Z',
+      evidenceRef: 'pay_rzp_123',
+      confidence: 'high',
+      confidenceScore: 98,
+      summary: 'Verified Razorpay payment',
+    },
+    gmailSignal: {
+      source: 'gmail_evidence',
+      status: 'canceled',
+      observedAt: '2026-11-20T12:00:00Z',
+      evidenceRef: 'msg_old_cancel',
+      confidence: 'medium',
+      confidenceScore: 70,
+      summary: 'Older cancellation notice',
+    },
+  })
+  assert.equal(resolution.status, 'active')
+  assert.equal(resolution.statusSource, 'provider_verified')
+  assert.equal(resolution.errorCode, 'CONFLICTING_STATUS')
+  assert.ok(resolution.conflictSummary?.includes('Overriding') || resolution.conflictSummary?.includes('overriding'))
+
+  const expiredRes = resolveUnifiedSubscriptionStatus({
+    now,
+    tokenState: 'expired',
+    userSignal: {
+      source: 'manually_entered',
+      status: 'active',
+      observedAt: '2026-12-07T10:00:00Z',
+      evidenceRef: null,
+      confidence: 'low',
+      confidenceScore: 40,
+      summary: 'Manual record',
+    },
+  })
+  assert.equal(expiredRes.errorCode, 'EXPIRED_TOKEN')
+
+  const staleRes = resolveUnifiedSubscriptionStatus({
+    now,
+    gmailSignal: {
+      source: 'gmail_evidence',
+      status: 'active',
+      observedAt: '2026-10-01T10:00:00Z',
+      evidenceRef: 'msg_stale',
+      confidence: 'medium',
+      confidenceScore: 65,
+      summary: 'Old receipt',
+    },
+  })
+  assert.equal(staleRes.isOutdated, true)
+  assert.equal(staleRes.errorCode, 'OUTDATED_INFORMATION')
 })
