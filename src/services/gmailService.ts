@@ -170,6 +170,79 @@ async function getAccessToken(): Promise<string | null> {
   return data.session?.access_token ?? null
 }
 
+type GmailBackendKind = 'vercel' | 'supabase'
+let preferredGmailBackend: GmailBackendKind | null = null
+
+async function requestJsonEndpoint<T>(
+  url: string,
+  init: RequestInit,
+): Promise<{ status: number; json: T } | null> {
+  try {
+    const res = await fetch(url, init)
+    const contentType = res.headers.get('content-type') ?? ''
+    if (!contentType.includes('application/json')) {
+      return null
+    }
+    const json = (await res.json()) as T
+    return { status: res.status, json }
+  } catch {
+    return null
+  }
+}
+
+async function callGmailEndpoint<
+  T extends { code?: string; error?: string; oauthConfigured?: boolean },
+>(
+  path: 'gmail-oauth' | 'gmail-sync',
+  method: 'GET' | 'POST',
+  token: string,
+  body?: unknown,
+): Promise<{ status: number; json: T; backend: GmailBackendKind } | null> {
+  const jsonBody = body !== undefined ? JSON.stringify(body) : undefined
+  const order: GmailBackendKind[] =
+    preferredGmailBackend === 'supabase' ? ['supabase', 'vercel'] : ['vercel', 'supabase']
+
+  let lastResult: { status: number; json: T; backend: GmailBackendKind } | null = null
+  for (const backend of order) {
+    const url =
+      backend === 'vercel'
+        ? `/api/${path}`
+        : env.supabaseUrl
+          ? `${env.supabaseUrl}/functions/v1/${path}`
+          : ''
+    if (!url) continue
+
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+      ...(jsonBody !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(backend === 'supabase' && env.supabaseAnonKey ? { apikey: env.supabaseAnonKey } : {}),
+    }
+
+    const res = await requestJsonEndpoint<T>(url, {
+      method,
+      headers,
+      ...(jsonBody !== undefined ? { body: jsonBody } : {}),
+    })
+    if (!res) continue
+
+    const isUnconfigured =
+      res.status === 503 ||
+      res.json.code === 'GMAIL_OAUTH_NOT_CONFIGURED' ||
+      res.json.code === 'OAUTH_REFRESH_FAILED' ||
+      (path === 'gmail-oauth' && method === 'GET' && res.json.oauthConfigured === false)
+
+    if (!isUnconfigured && res.status >= 200 && res.status < 300) {
+      preferredGmailBackend = backend
+      return { ...res, backend }
+    }
+    lastResult = { ...res, backend }
+    if (!isUnconfigured) {
+      break
+    }
+  }
+  return lastResult
+}
+
 export interface GmailStatusResult {
   oauthConfigured: boolean
   missingSecrets: string[]
@@ -626,28 +699,25 @@ export const gmailService = {
       return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in first.' } }
     }
     return executeService(async () => {
-      const res = await fetch(`${env.supabaseUrl}/functions/v1/gmail-oauth`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          apikey: env.supabaseAnonKey,
-        },
-      })
-      const json = (await res.json().catch(() => ({}))) as {
+      const res = await callGmailEndpoint<{
         oauthConfigured?: boolean
         missingSecrets?: string[]
         minimumScopes?: string[]
         account?: AccountRow | null
+        code?: string
         error?: string
-      }
-      if (!res.ok) {
-        throw { code: 'GMAIL_STATUS_ERROR', message: json.error || 'Failed to check Gmail status.' }
+      }>('gmail-oauth', 'GET', token)
+      if (!res || res.status < 200 || res.status >= 300) {
+        throw {
+          code: 'GMAIL_STATUS_ERROR',
+          message: res?.json.error || 'Failed to check Gmail status.',
+        }
       }
       return {
-        oauthConfigured: Boolean(json.oauthConfigured),
-        missingSecrets: Array.isArray(json.missingSecrets) ? json.missingSecrets : [],
-        minimumScopes: json.minimumScopes ?? ['https://www.googleapis.com/auth/gmail.readonly'],
-        account: json.account ? mapConnectedAccount(json.account) : null,
+        oauthConfigured: Boolean(res.json.oauthConfigured),
+        missingSecrets: Array.isArray(res.json.missingSecrets) ? res.json.missingSecrets : [],
+        minimumScopes: res.json.minimumScopes ?? ['https://www.googleapis.com/auth/gmail.readonly'],
+        account: res.json.account ? mapConnectedAccount(res.json.account) : null,
       }
     }, 'Failed to inspect Gmail connection status.')
   },
@@ -658,27 +728,18 @@ export const gmailService = {
       return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in to connect Gmail.' } }
     }
     return executeService(async () => {
-      const res = await fetch(`${env.supabaseUrl}/functions/v1/gmail-oauth`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          apikey: env.supabaseAnonKey,
-        },
-        body: JSON.stringify({ action: 'authorize_url', redirectUri }),
-      })
-      const json = (await res.json().catch(() => ({}))) as {
+      const res = await callGmailEndpoint<{
         authorizeUrl?: string
         code?: string
         error?: string
-      }
-      if (!res.ok || !json.authorizeUrl) {
+      }>('gmail-oauth', 'POST', token, { action: 'authorize_url', redirectUri })
+      if (!res || res.status < 200 || res.status >= 300 || !res.json.authorizeUrl) {
         throw {
-          code: json.code || 'GMAIL_OAUTH_ERROR',
-          message: json.error || 'Unable to start Gmail authorization.',
+          code: res?.json.code || 'GMAIL_OAUTH_ERROR',
+          message: res?.json.error || 'Unable to start Gmail authorization.',
         }
       }
-      return { authorizeUrl: json.authorizeUrl }
+      return { authorizeUrl: res.json.authorizeUrl }
     }, 'Failed to initiate Gmail authorization.')
   },
 
@@ -692,23 +753,18 @@ export const gmailService = {
       return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
     }
     return executeService(async () => {
-      const res = await fetch(`${env.supabaseUrl}/functions/v1/gmail-oauth`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          apikey: env.supabaseAnonKey,
-        },
-        body: JSON.stringify({ action: 'exchange', code, state, redirectUri }),
-      })
-      const json = (await res.json().catch(() => ({}))) as {
+      const res = await callGmailEndpoint<{
         account?: AccountRow
+        code?: string
         error?: string
+      }>('gmail-oauth', 'POST', token, { action: 'exchange', code, state, redirectUri })
+      if (!res || res.status < 200 || res.status >= 300 || !res.json.account) {
+        throw {
+          code: 'GMAIL_EXCHANGE_FAILED',
+          message: res?.json.error || 'OAuth code exchange failed.',
+        }
       }
-      if (!res.ok || !json.account) {
-        throw { code: 'GMAIL_EXCHANGE_FAILED', message: json.error || 'OAuth code exchange failed.' }
-      }
-      return mapConnectedAccount(json.account)
+      return mapConnectedAccount(res.json.account)
     }, 'Failed to complete Gmail connection.')
   },
 
@@ -721,30 +777,22 @@ export const gmailService = {
       return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
     }
     return executeService(async () => {
-      const res = await fetch(`${env.supabaseUrl}/functions/v1/gmail-oauth`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          apikey: env.supabaseAnonKey,
-        },
-        body: JSON.stringify({
-          action: 'store_provider_tokens',
-          providerToken: input.providerToken,
-          providerRefreshToken: input.providerRefreshToken ?? null,
-        }),
-      })
-      const json = (await res.json().catch(() => ({}))) as {
+      const res = await callGmailEndpoint<{
         account?: AccountRow
+        code?: string
         error?: string
-      }
-      if (!res.ok || !json.account) {
+      }>('gmail-oauth', 'POST', token, {
+        action: 'store_provider_tokens',
+        providerToken: input.providerToken,
+        providerRefreshToken: input.providerRefreshToken ?? null,
+      })
+      if (!res || res.status < 200 || res.status >= 300 || !res.json.account) {
         throw {
           code: 'GMAIL_STORE_TOKENS_FAILED',
-          message: json.error || 'Failed to verify and store Gmail read-only permission.',
+          message: res?.json.error || 'Failed to verify and store Gmail read-only permission.',
         }
       }
-      return mapConnectedAccount(json.account)
+      return mapConnectedAccount(res.json.account)
     }, 'Failed to connect Gmail account.')
   },
 
@@ -754,18 +802,14 @@ export const gmailService = {
       return { data: undefined, error: null }
     }
     return executeService(async () => {
-      const res = await fetch(`${env.supabaseUrl}/functions/v1/gmail-oauth`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          apikey: env.supabaseAnonKey,
-        },
-        body: JSON.stringify({ action: 'disconnect' }),
+      const res = await callGmailEndpoint<{ error?: string }>('gmail-oauth', 'POST', token, {
+        action: 'disconnect',
       })
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string }
-        throw { code: 'GMAIL_DISCONNECT_FAILED', message: json.error || 'Disconnect failed.' }
+      if (!res || res.status < 200 || res.status >= 300) {
+        throw {
+          code: 'GMAIL_DISCONNECT_FAILED',
+          message: res?.json.error || 'Disconnect failed.',
+        }
       }
     }, 'Failed to disconnect Gmail.')
   },
@@ -778,29 +822,23 @@ export const gmailService = {
       return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
     }
     return executeService(async () => {
-      const res = await fetch(`${env.supabaseUrl}/functions/v1/gmail-sync`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          apikey: env.supabaseAnonKey,
-        },
-        body: JSON.stringify({ pageToken: pageToken ?? null }),
-      })
-      const json = (await res.json().catch(() => ({}))) as {
+      const res = await callGmailEndpoint<{
         messagesScanned?: number
         detectionsCreated?: number
         nextPageToken?: string | null
         code?: string
         error?: string
-      }
-      if (!res.ok) {
-        throw { code: json.code || 'GMAIL_SYNC_FAILED', message: json.error || 'Gmail sync failed.' }
+      }>('gmail-sync', 'POST', token, { pageToken: pageToken ?? null })
+      if (!res || res.status < 200 || res.status >= 300) {
+        throw {
+          code: res?.json.code || 'GMAIL_SYNC_FAILED',
+          message: res?.json.error || 'Gmail sync failed.',
+        }
       }
       return {
-        messagesScanned: json.messagesScanned ?? 0,
-        detectionsCreated: json.detectionsCreated ?? 0,
-        nextPageToken: json.nextPageToken ?? null,
+        messagesScanned: res.json.messagesScanned ?? 0,
+        detectionsCreated: res.json.detectionsCreated ?? 0,
+        nextPageToken: res.json.nextPageToken ?? null,
       }
     }, 'Failed to sync Gmail inbox.')
   },

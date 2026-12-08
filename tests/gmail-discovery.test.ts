@@ -527,3 +527,42 @@ test('planComparison prioritizes India/INR, identifies matching plans, and compu
   assert.ok(upgradeDiff.addedFeatures.includes('4K Ultra HD'))
   assert.ok(upgradeDiff.removedFeatures.includes('480p SD'))
 })
+
+test('Vercel Gmail OAuth server module encrypts tokens, signs state, and guards missing auth', async () => {
+  const core = await import('../api/_shared/gmailOAuthCore.ts')
+  const oauthHandler = await import('../api/gmail-oauth.ts')
+  const syncHandler = await import('../api/gmail-sync.ts')
+
+  const iv = core.createRandomBytes(12)
+  const ciphertext = await core.encryptToken('ya29.test-token', 'unit-test-seed', iv)
+  const plaintext = await core.decryptToken(ciphertext, core.toBase64Url(iv), 'unit-test-seed')
+  assert.equal(plaintext, 'ya29.test-token')
+
+  const signed = await core.signOAuthState(
+    { uid: 'user-123', exp: Date.now() + 60_000, nonce: 'n1' },
+    'unit-test-seed',
+  )
+  assert.equal(await core.verifyOAuthState(signed, 'user-123', 'unit-test-seed'), true)
+  assert.equal(await core.verifyOAuthState(signed, 'other-user', 'unit-test-seed'), false)
+
+  const optRes = await oauthHandler.OPTIONS()
+  assert.equal(optRes.status, 200)
+
+  const syncOptRes = await syncHandler.OPTIONS()
+  assert.equal(syncOptRes.status, 200)
+
+  const origUrl = process.env.SUPABASE_URL
+  const origAnon = process.env.SUPABASE_ANON_KEY
+  const origSvc = process.env.SUPABASE_SERVICE_ROLE_KEY
+  process.env.SUPABASE_URL = 'https://example.supabase.co'
+  process.env.SUPABASE_ANON_KEY = 'anon-key'
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-key'
+  try {
+    const unauthRes = await oauthHandler.GET(new Request('https://subpilot.test/api/gmail-oauth'))
+    assert.equal(unauthRes.status, 401)
+  } finally {
+    process.env.SUPABASE_URL = origUrl
+    process.env.SUPABASE_ANON_KEY = origAnon
+    process.env.SUPABASE_SERVICE_ROLE_KEY = origSvc
+  }
+})
