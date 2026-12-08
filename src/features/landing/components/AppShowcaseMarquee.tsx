@@ -3,10 +3,10 @@ import {
   BellRing,
   CalendarClock,
   CreditCard,
-  HeartPulse,
+  Globe2,
+  MailCheck,
   Sparkles,
-  TrendingDown,
-  TrendingUp,
+  Wallet,
 } from 'lucide-react'
 import { MarqueeTrack } from '@/animations'
 
@@ -58,26 +58,26 @@ export function AppShowcaseMarquee() {
           </div>
         </div>
 
-        {/* 2. Subscription Health Score Graphical Card */}
+        {/* 2. Gmail Discovery & Verification Card */}
         <div className="flex w-[310px] shrink-0 flex-col justify-between rounded-2xl border border-[#8B5CF6]/30 bg-gradient-to-br from-[#1C1631] to-[#121218] p-4 text-white shadow-[0_12px_30px_rgba(124,58,237,0.18)] sm:w-[340px]">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-              <HeartPulse className="h-3.5 w-3.5 text-[#4ADE80]" />
-              Subscription Value Engine
+              <MailCheck className="h-3.5 w-3.5 text-[#4ADE80]" />
+              Gmail Discovery
             </span>
             <span className="rounded-full bg-[#22C55E]/20 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
-              High Value
+              gmail.readonly
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <div>
-              <p className="font-heading text-sm font-bold text-white">Spotify Premium</p>
-              <p className="text-[11px] text-zinc-400">Daily usage · High importance</p>
+              <p className="font-heading text-sm font-bold text-white">Spotify Premium Duo</p>
+              <p className="text-[11px] text-zinc-400">Receipt matched · Pending review</p>
             </div>
-            <span className="font-numeric text-2xl font-bold text-[#4ADE80]">85/100</span>
+            <span className="font-numeric text-base font-bold text-[#4ADE80]">88% match</span>
           </div>
           <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">
-            <div className="h-full w-[85%] rounded-full bg-[#22C55E]" />
+            <div className="h-full w-[88%] rounded-full bg-[#22C55E]" />
           </div>
         </div>
 
@@ -104,60 +104,54 @@ export function AppShowcaseMarquee() {
           <p className="mt-2 text-[11px] text-zinc-400">Reminder armed 2 days prior to first charge</p>
         </div>
 
-        {/* 4. Savings Simulator Graphical Card */}
+        {/* 4. Regional Plan Comparison Card */}
         <div className="flex w-[310px] shrink-0 flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-4 shadow-[0_10px_28px_rgba(0,0,0,0.45)] sm:w-[340px]">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
-              <TrendingDown className="h-3.5 w-3.5 text-[#22C55E]" />
-              Savings Simulator
+              <Globe2 className="h-3.5 w-3.5 text-[#22C55E]" />
+              Regional Plan Comparison
             </span>
             <span className="rounded-md bg-[#22C55E]/15 px-2 py-0.5 font-numeric text-[10px] font-bold text-[#4ADE80]">
-              +₹9,576/yr saved
+              India · INR
             </span>
           </div>
           <div className="mt-3 flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#17171F] px-3.5 py-3">
             <div>
-              <span className="block text-[9px] uppercase text-zinc-500">Before</span>
-              <span className="font-numeric text-sm font-semibold text-zinc-500 line-through">
-                ₹1,846/mo
+              <span className="block text-[9px] uppercase text-zinc-500">Current</span>
+              <span className="font-numeric text-sm font-semibold text-zinc-400">
+                ₹649/mo
               </span>
             </div>
             <ArrowRight className="h-4 w-4 text-[#A78BFA]" />
             <div className="text-right">
-              <span className="block text-[9px] uppercase text-[#4ADE80]">Simulated</span>
-              <span className="font-numeric text-sm font-bold text-[#4ADE80]">₹1,048/mo</span>
+              <span className="block text-[9px] uppercase text-[#4ADE80]">Downgrade Tier</span>
+              <span className="font-numeric text-sm font-bold text-[#4ADE80]">₹199/mo</span>
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-zinc-400">2 low-value plans toggled off in scenario</p>
+          <p className="mt-2 text-[11px] text-zinc-400">Official regional source &amp; date cited</p>
         </div>
 
-        {/* 5. Price Intelligence Graphical Card */}
+        {/* 5. Payment Center Card */}
         <div className="flex w-[310px] shrink-0 flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-4 shadow-[0_10px_28px_rgba(0,0,0,0.45)] sm:w-[340px]">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-white">Price Intelligence</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#EF4444]/15 px-2 py-0.5 font-numeric text-[10px] font-bold text-[#F87171]">
-              <TrendingUp className="h-3 w-3" /> +30%
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
+              <Wallet className="h-3.5 w-3.5 text-[#A78BFA]" />
+              Payment Center
+            </span>
+            <span className="rounded-full bg-[#22C55E]/15 px-2 py-0.5 font-numeric text-[10px] font-bold text-[#4ADE80]">
+              HMAC Verified
             </span>
           </div>
-          <div className="mt-3 flex items-end justify-between rounded-xl border border-white/[0.07] bg-[#17171F] p-3">
-            <div>
-              <p className="text-xs font-semibold text-white">Streaming Plus</p>
-              <p className="mt-0.5 font-numeric text-xs text-zinc-400">
-                <span className="line-through">₹499</span> →{' '}
-                <strong className="text-white">₹649/mo</strong>
-              </p>
+          <div className="mt-3 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between rounded-lg border border-white/[0.07] bg-[#17171F] px-3 py-2">
+              <span className="font-semibold text-white">Razorpay Sandbox</span>
+              <span className="text-[10px] text-[#4ADE80]">Successful</span>
             </div>
-            <svg width="72" height="28" viewBox="0 0 72 28" fill="none" aria-hidden="true">
-              <path
-                d="M2 22H26L34 10H70"
-                stroke="#F87171"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <div className="flex items-center justify-between rounded-lg border border-white/[0.07] bg-[#17171F] px-3 py-2">
+              <span className="font-semibold text-white">Merchant Portal</span>
+              <span className="text-[10px] text-zinc-400">External Checkout</span>
+            </div>
           </div>
-          <p className="mt-2 text-[11px] text-zinc-400">Historical price increase recorded</p>
         </div>
 
         {/* 6. Renewal Calendar Graphical Card */}
@@ -200,7 +194,7 @@ export function AppShowcaseMarquee() {
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
               <Sparkles className="h-3.5 w-3.5 text-[#A78BFA]" />
-              AI Subscription Advisor
+              Subpilot AI Advisor
             </span>
             <CreditCard className="h-3.5 w-3.5 text-zinc-500" />
           </div>
@@ -213,7 +207,7 @@ export function AppShowcaseMarquee() {
             </div>
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-[10px] font-medium text-zinc-500">
-            <span>Spotify</span>·<span>Netflix</span>·<span>Figma</span>·<span>ChatGPT</span>·<span>AWS</span>
+            <span>Spotify</span>·<span>Netflix</span>·<span>Figma</span>·<span>ChatGPT</span>·<span>Notion</span>
           </div>
         </div>
       </MarqueeTrack>

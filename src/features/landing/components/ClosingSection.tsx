@@ -5,6 +5,7 @@ import { MotionReveal } from '@/animations'
 import logoUrl from '@/assets/subpilot-logo.svg'
 import { Modal } from '@/components/common'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/hooks/useAuth'
 import { PRODUCT_IDENTITY, ROUTES } from '@/lib/constants'
 import { scrollToSection } from '../utils/scroll'
 import { MotionSection } from './MotionSection'
@@ -14,6 +15,7 @@ type LegalTopic = 'privacy' | 'terms' | null
 const CURRENT_YEAR = new Date().getFullYear()
 
 export function ClosingSection() {
+  const { user } = useAuth()
   const [legalTopic, setLegalTopic] = useState<LegalTopic>(null)
 
   return (
@@ -45,20 +47,46 @@ export function ClosingSection() {
           </div>
 
           <div className="relative z-10 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to={`${ROUTES.auth}?mode=signup`}
-              className="inline-flex h-12 items-center justify-center rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-7 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_rgba(124,58,237,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_38px_rgba(139,92,246,0.65)] active:scale-[0.98]"
-            >
-              Get Started with Subpilot
-            </Link>
-
-            <Link
-              to={ROUTES.dashboard}
-              className="inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-white/[0.14] bg-white/[0.04] px-6 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
-            >
-              <span>Open App</span>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  to={ROUTES.dashboard}
+                  className="inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-7 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_rgba(124,58,237,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_38px_rgba(139,92,246,0.65)] active:scale-[0.98]"
+                >
+                  <span>Open Dashboard</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('features')}
+                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-white/[0.14] bg-white/[0.04] px-6 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
+                >
+                  Explore Features
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to={`${ROUTES.auth}?mode=signup`}
+                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] px-7 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_28px_rgba(124,58,237,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] hover:brightness-110 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_0_38px_rgba(139,92,246,0.65)] active:scale-[0.98]"
+                >
+                  Get Started
+                </Link>
+                <Link
+                  to={ROUTES.auth}
+                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-white/[0.14] bg-white/[0.04] px-6 text-sm font-semibold text-zinc-100 transition-colors hover:border-white/25 hover:bg-white/[0.08] active:scale-[0.98]"
+                >
+                  Sign In
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('features')}
+                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-white/[0.1] bg-transparent px-5 text-sm font-semibold text-zinc-300 transition-colors hover:border-white/25 hover:text-white active:scale-[0.98]"
+                >
+                  Explore Features
+                </button>
+              </>
+            )}
           </div>
         </MotionReveal>
       </MotionSection>
@@ -121,8 +149,8 @@ export function ClosingSection() {
             >
               Terms of Service
             </button>
-            <Link to={ROUTES.auth} className="font-semibold text-[#A78BFA] hover:underline">
-              Login
+            <Link to={user ? ROUTES.dashboard : ROUTES.auth} className="font-semibold text-[#A78BFA] hover:underline">
+              {user ? 'Open Dashboard' : 'Sign In'}
             </Link>
           </nav>
         </div>
@@ -147,15 +175,18 @@ export function ClosingSection() {
       >
         {legalTopic === 'privacy' ? (
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Subpilot stores only the subscription records, preferences, and feedback you explicitly
-            provide. Authenticated user tables in Supabase PostgreSQL are protected by Row Level
-            Security (RLS), and Subpilot never accesses external bank accounts.
+            Subpilot stores only the subscription records, masked payment labels, and preferences
+            you explicitly confirm. Connecting Gmail uses strictly opt-in read-only OAuth (
+            <code>gmail.readonly</code>) encrypted server-side and revocable anytime. Authenticated
+            tables in Supabase PostgreSQL are protected by Row Level Security (RLS), and full data
+            export or permanent deletion is available in Settings.
           </p>
         ) : (
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Subpilot provides subscription organization, user-evaluated health scores, reminder
-            tracking, and savings simulations for planning purposes. You remain responsible for
-            managing or canceling subscriptions directly with each provider.
+            Subpilot provides subscription discovery, regional plan comparisons, status intelligence,
+            renewal reminders, and authorized Razorpay Sandbox / External Checkout workflows.
+            External merchants without an official partnership must be paid or cancelled directly on
+            the merchant&apos;s billing portal.
           </p>
         )}
       </Modal>

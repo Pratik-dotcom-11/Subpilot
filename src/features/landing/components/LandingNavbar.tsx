@@ -10,7 +10,7 @@ import { scrollToSection } from '../utils/scroll'
 const NAV_LINKS = [
   { label: 'Overview', sectionId: 'problem-solution' },
   { label: 'Features', sectionId: 'features' },
-  { label: 'Value Engine', sectionId: 'differentiator' },
+  { label: 'Intelligence & Security', sectionId: 'differentiator' },
   { label: 'How It Works', sectionId: 'how-it-works' },
   { label: 'FAQ', sectionId: 'faq' },
 ] as const
@@ -72,15 +72,32 @@ export function LandingNavbar() {
           ))}
         </nav>
 
-        {/* Right: Log In / Dashboard Pill + Mobile Toggle */}
+        {/* Right: Sign In / Open Dashboard + Get Started */}
         <div className="flex items-center gap-2">
-          <Link
-            to={user ? ROUTES.dashboard : ROUTES.auth}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/[0.14] bg-white/[0.05] px-4 text-xs font-medium text-zinc-100 backdrop-blur-sm transition-all hover:border-white/25 hover:bg-white/[0.1] active:scale-[0.98]"
-          >
-            <span>{user ? 'Dashboard' : 'Log In'}</span>
-            {user && <ArrowUpRight className="h-3.5 w-3.5 text-[#A78BFA]" aria-hidden="true" />}
-          </Link>
+          {user ? (
+            <Link
+              to={ROUTES.dashboard}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] px-4 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(124,58,237,0.4)] transition-all hover:brightness-110 active:scale-[0.98]"
+            >
+              <span>Open Dashboard</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-white" aria-hidden="true" />
+            </Link>
+          ) : (
+            <>
+              <Link
+                to={ROUTES.auth}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/[0.14] bg-white/[0.05] px-4 text-xs font-medium text-zinc-100 backdrop-blur-sm transition-all hover:border-white/25 hover:bg-white/[0.1] active:scale-[0.98]"
+              >
+                <span>Sign In</span>
+              </Link>
+              <Link
+                to={`${ROUTES.auth}?mode=signup`}
+                className="hidden h-9 items-center justify-center rounded-xl border border-[#A78BFA]/45 bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] px-4 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(124,58,237,0.38)] transition-all hover:brightness-110 active:scale-[0.98] sm:inline-flex"
+              >
+                Get Started
+              </Link>
+            </>
+          )}
 
           <button
             type="button"
@@ -110,20 +127,32 @@ export function LandingNavbar() {
             ))}
 
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-white/[0.08] pt-3">
-              <Link
-                to={ROUTES.dashboard}
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-semibold text-zinc-100"
-              >
-                Open App <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-              <Link
-                to={user ? ROUTES.dashboard : `${ROUTES.auth}?mode=signup`}
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex h-9 items-center justify-center rounded-xl bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] text-xs font-semibold text-white shadow-[0_6px_18px_rgba(124,58,237,0.4)]"
-              >
-                {user ? 'Dashboard' : 'Get Started'}
-              </Link>
+              {user ? (
+                <Link
+                  to={ROUTES.dashboard}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] text-xs font-semibold text-white shadow-[0_6px_18px_rgba(124,58,237,0.4)]"
+                >
+                  Open Dashboard <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to={ROUTES.auth}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.04] text-xs font-semibold text-zinc-100"
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    to={`${ROUTES.auth}?mode=signup`}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="inline-flex h-9 items-center justify-center rounded-xl bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] text-xs font-semibold text-white shadow-[0_6px_18px_rgba(124,58,237,0.4)]"
+                  >
+                    Get Started
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>

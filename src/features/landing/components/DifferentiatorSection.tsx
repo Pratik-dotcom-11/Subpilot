@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Check, Info, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Check, Info, KeyRound, Lock, MailCheck, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ANIMATION_EASING, ANIMATION_TIMING, MotionReveal } from '@/animations'
@@ -81,20 +81,20 @@ export function DifferentiatorSection() {
         <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center rounded-full border border-[#22C55E]/30 bg-[#22C55E]/12 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#4ADE80]">
-              What Makes Subpilot Different
+              Intelligence · Plans · Security
             </span>
             <span className="font-script text-[1.45rem] leading-none text-[#A78BFA]">
-              intentional spending
+              verified clarity
             </span>
           </div>
           <h2 className="type-h2 mt-3 text-white">
-            Know what you pay.{' '}
-            <span className="font-editorial font-semibold italic text-[#A78BFA]">Understand</span>{' '}
-            what you get.
+            Honest intelligence.{' '}
+            <span className="font-editorial font-semibold italic text-[#A78BFA]">Private</span>{' '}
+            by design.
           </h2>
           <p className="type-body-lg mt-3 text-[#9A9AA8]">
-            Subpilot doesn&apos;t just show you what you spend. It helps you understand whether your
-            subscriptions are worth keeping.
+            Combine provider adapters, read-only Gmail evidence, regional plan comparison, and
+            value scoring — without compromising account security.
           </p>
         </div>
 
@@ -108,10 +108,10 @@ export function DifferentiatorSection() {
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
                   <ShieldCheck className="h-4 w-4 text-[#22C55E]" />
-                  Subscription Value Engine
+                  Subscription Intelligence &amp; Value Engine
                 </span>
                 <span className="text-[11px] font-medium text-zinc-400">
-                  Illustrative Examples
+                  Source-Prioritized
                 </span>
               </div>
 
@@ -193,8 +193,8 @@ export function DifferentiatorSection() {
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-white/[0.07] bg-[#17171F] p-3 text-[11px] leading-relaxed text-zinc-400">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A78BFA]" aria-hidden="true" />
               <p>
-                Scores are calculated from the information you provide—Subpilot does not
-                automatically track your service usage.
+                Status priority resolves authoritative providers ahead of Gmail receipts and manual
+                updates — and Health Scores reflect only the details you record.
               </p>
             </div>
           </MotionReveal>
@@ -288,19 +288,61 @@ export function DifferentiatorSection() {
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
                 <span className="text-[10px] text-zinc-400">
                   {monthlySavings > 0
-                    ? `Saves ₹${monthlySavings}/mo · Does not cancel external plans`
+                    ? `Saves ₹${monthlySavings}/mo · Never auto-cancels externally`
                     : 'Select a plan above to model savings'}
                 </span>
                 <Link
-                  to={user ? ROUTES.simulator : `${ROUTES.auth}?mode=signup`}
+                  to={user ? ROUTES.plans : `${ROUTES.auth}?mode=signup`}
                   className="inline-flex items-center gap-1 rounded-lg bg-[#7C3AED] px-3 py-1.5 text-[11px] font-semibold text-white shadow-[0_4px_14px_rgba(124,58,237,0.4)] hover:bg-[#8B5CF6]"
                 >
-                  <span>Try Simulator</span>
+                  <span>Explore Plans</span>
                   <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             </div>
           </MotionReveal>
+        </div>
+
+        {/* Security & Privacy Assurance Strip */}
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              icon: MailCheck,
+              title: 'Read-Only Gmail OAuth',
+              desc: 'Separate from login via gmail.readonly, encrypted token storage, and instant revoke.',
+              tone: 'text-[#4ADE80]',
+            },
+            {
+              icon: Lock,
+              title: 'Supabase PostgreSQL RLS',
+              desc: 'Every user subscription, payment record, and evidence log stays strictly user-scoped.',
+              tone: 'text-[#A78BFA]',
+            },
+            {
+              icon: KeyRound,
+              title: 'HMAC-SHA256 Payments',
+              desc: 'Razorpay Sandbox verification and idempotent webhooks never trust client-only status.',
+              tone: 'text-[#38BDF8]',
+            },
+            {
+              icon: ShieldCheck,
+              title: 'Zero Raw Card Storage',
+              desc: 'Only masked last-4 or UPI labels are saved; full CSV/JSON export & deletion in Settings.',
+              tone: 'text-[#FB923C]',
+            },
+          ].map((item) => {
+            const Icon = item.icon
+            return (
+              <div
+                key={item.title}
+                className="rounded-2xl border border-white/[0.08] bg-[#121218] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.28)]"
+              >
+                <Icon className={cn('h-4 w-4', item.tone)} aria-hidden="true" />
+                <h3 className="mt-2.5 text-xs font-bold text-white">{item.title}</h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-[#9A9AA8]">{item.desc}</p>
+              </div>
+            )
+          })}
         </div>
       </div>
     </MotionSection>

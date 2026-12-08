@@ -12,6 +12,7 @@ import {
 import { Link } from 'react-router-dom'
 import { MotionReveal } from '@/animations'
 import logoUrl from '@/assets/subpilot-logo.svg'
+import { useAuth } from '@/hooks/useAuth'
 import { ROUTES } from '@/lib/constants'
 import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSection'
 
@@ -43,6 +44,7 @@ const PROBLEMS = [
 ] as const
 
 export function ProblemSolutionSection() {
+  const { user } = useAuth()
   return (
     <MotionSection
       id="problem-solution"
@@ -97,13 +99,14 @@ export function ProblemSolutionSection() {
               <span className="font-editorial font-semibold italic text-[#4ADE80]">control.</span>
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-[#9A9AA8]">
-              Subpilot brings your subscriptions together with read-only Gmail discovery, directory
-              import, payment tracking, renewal calendars, and AI spend analysis.
+              Subpilot connects read-only Gmail discovery, a searchable application directory,
+              regional plan comparison, status intelligence, and verified payment tracking in one
+              platform.
             </p>
           </div>
         </div>
 
-        {/* RIGHT: Clean Subpilot Dashboard Preview */}
+        {/* RIGHT: Accurate Subpilot Dashboard Preview */}
         <MotionReveal
           variant="fadeRight"
           className="rounded-2xl border border-white/[0.1] bg-[#121218] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.55)] transition-shadow duration-200 hover:border-white/[0.16] sm:p-6 lg:col-span-6"
@@ -111,10 +114,10 @@ export function ProblemSolutionSection() {
           <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
             <div className="flex items-center gap-2">
               <img src={logoUrl} alt="" className="h-5 w-5 rounded-md" aria-hidden="true" />
-              <span className="text-xs font-bold text-white">Subpilot Workspace</span>
+              <span className="text-xs font-bold text-white">Overview · Subpilot Workspace</span>
             </div>
             <span className="rounded-md border border-white/[0.08] bg-[#1B1B24] px-2.5 py-0.5 text-[10px] font-semibold text-zinc-400">
-              Illustrative Preview
+              Live Product View
             </span>
           </div>
 
@@ -124,13 +127,13 @@ export function ProblemSolutionSection() {
                 <span>Monthly Spending</span>
                 <DollarSign className="h-3.5 w-3.5 text-[#A78BFA]" />
               </div>
-              <p className="font-numeric mt-1.5 text-xl font-bold text-white">₹1,846</p>
-              <p className="text-[10px] text-zinc-500">₹22,152 annualized</p>
+              <p className="font-numeric mt-1.5 text-xl font-bold text-white">₹2,647</p>
+              <p className="text-[10px] text-zinc-500">₹31,764 annualized</p>
             </div>
 
             <div className="rounded-xl border border-white/[0.07] bg-[#17171F] p-3.5">
               <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                <span>Active Subscriptions</span>
+                <span>Imported Applications</span>
                 <CreditCard className="h-3.5 w-3.5 text-[#38BDF8]" />
               </div>
               <p className="font-numeric mt-1.5 text-xl font-bold text-white">5</p>
@@ -139,20 +142,20 @@ export function ProblemSolutionSection() {
 
             <div className="rounded-xl border border-white/[0.07] bg-[#17171F] p-3.5">
               <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                <span>Upcoming Renewals</span>
+                <span>Requires Attention</span>
                 <CalendarClock className="h-3.5 w-3.5 text-[#F97316]" />
               </div>
               <p className="font-numeric mt-1.5 text-xl font-bold text-white">2</p>
-              <p className="text-[10px] text-[#FB923C]">Trial expires in 2d</p>
+              <p className="text-[10px] text-[#FB923C]">1 trial due · 1 conflict</p>
             </div>
 
             <div className="rounded-xl border border-white/[0.07] bg-[#17171F] p-3.5">
               <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                <span>Potential Savings</span>
+                <span>Savings Potential</span>
                 <TrendingDown className="h-3.5 w-3.5 text-[#22C55E]" />
               </div>
-              <p className="font-numeric mt-1.5 text-xl font-bold text-[#4ADE80]">₹9,576/yr</p>
-              <p className="text-[10px] text-zinc-500">2 low-value candidates</p>
+              <p className="font-numeric mt-1.5 text-xl font-bold text-[#4ADE80]">₹16,176/yr</p>
+              <p className="text-[10px] text-zinc-500">Plan switch &amp; review signals</p>
             </div>
           </div>
 
@@ -160,46 +163,46 @@ export function ProblemSolutionSection() {
             <div className="flex items-center justify-between text-xs font-semibold text-white">
               <span className="inline-flex items-center gap-1.5">
                 <HeartPulse className="h-3.5 w-3.5 text-[#22C55E]" />
-                Tracked Ledger Snapshot
+                My Applications · Verification Source
               </span>
               <Link
-                to={ROUTES.dashboard}
+                to={user ? ROUTES.dashboard : ROUTES.auth}
                 className="text-[11px] font-semibold text-[#A78BFA] hover:text-[#C4B5FD] hover:underline"
               >
-                Open App →
+                {user ? 'Open Dashboard →' : 'Sign In →'}
               </Link>
             </div>
             <div className="mt-3 divide-y divide-white/[0.06] text-xs">
               {[
                 {
-                  name: 'Spotify Premium',
-                  meta: 'Monthly · Dec 15',
-                  price: '₹119',
-                  score: '85/100',
+                  name: 'Figma Pro',
+                  meta: 'Professional · Next renewal Dec 18 · Gmail evidence',
+                  price: '₹1,200',
+                  badge: 'Active',
                   tone: 'text-[#4ADE80]',
                 },
                 {
-                  name: 'Productivity Suite',
-                  meta: 'Monthly · Dec 18',
-                  price: '₹799',
-                  score: '78/100',
-                  tone: 'text-zinc-200',
+                  name: 'Spotify Premium',
+                  meta: 'Duo INR · Razorpay Sandbox · Provider verified',
+                  price: '₹149',
+                  badge: 'Verified',
+                  tone: 'text-[#4ADE80]',
                 },
                 {
-                  name: 'Secondary Streaming',
-                  meta: 'Monthly · Dec 21',
-                  price: '₹499',
-                  score: '32/100',
-                  tone: 'text-[#F87171]',
+                  name: 'Cloud Workspace',
+                  meta: 'Trial · External Checkout · Ends in 2d',
+                  price: '₹799',
+                  badge: 'Trial 2d',
+                  tone: 'text-[#FB923C]',
                 },
               ].map((row) => (
-                <div key={row.name} className="flex items-center justify-between py-2.5">
-                  <div>
-                    <p className="font-semibold text-white">{row.name}</p>
-                    <p className="text-[10px] text-zinc-500">{row.meta}</p>
+                <div key={row.name} className="flex items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-white">{row.name}</p>
+                    <p className="truncate text-[10px] text-zinc-500">{row.meta}</p>
                   </div>
-                  <div className="font-numeric flex items-center gap-3">
-                    <span className={`text-[11px] font-semibold ${row.tone}`}>{row.score}</span>
+                  <div className="font-numeric flex shrink-0 items-center gap-2.5">
+                    <span className={`text-[11px] font-semibold ${row.tone}`}>{row.badge}</span>
                     <span className="font-semibold text-zinc-200">{row.price}</span>
                   </div>
                 </div>
