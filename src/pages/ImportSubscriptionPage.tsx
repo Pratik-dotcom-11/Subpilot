@@ -63,6 +63,7 @@ import {
   getCategoryLabel,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
+import { env } from '@/lib/env'
 import {
   gmailService,
   intelligenceService,
@@ -180,6 +181,7 @@ export function ImportSubscriptionPage() {
   const [workspaceBusyId, setWorkspaceBusyId] = useState<string | null>(null)
 
   const [oauthConfigured, setOauthConfigured] = useState(false)
+  const [supabaseGoogleEnabled, setSupabaseGoogleEnabled] = useState(false)
   const [missingOauthSecrets, setMissingOauthSecrets] = useState<string[]>([])
   const [oauthSetupError, setOauthSetupError] = useState<string | null>(null)
   const [copiedRedirectUri, setCopiedRedirectUri] = useState(false)
@@ -222,12 +224,13 @@ export function ImportSubscriptionPage() {
   const [customError, setCustomError] = useState<string | null>(null)
 
   const loadDirectoryAndGmail = useCallback(async () => {
-    const [dirRes, plansRes, reqsRes, subSyncRes, oauthRes, detRes, jobsRes, prefRes] = await Promise.all([
+    const [dirRes, plansRes, reqsRes, subSyncRes, oauthRes, googleEnabled, detRes, jobsRes, prefRes] = await Promise.all([
       gmailService.listDirectoryServices(),
       gmailService.listServicePlans(),
       gmailService.listImportRequests(user?.id ?? null),
       gmailService.listSubscriptionSyncJobs(user?.id ?? null),
       gmailService.getOAuthStatus(),
+      authService.isGoogleProviderEnabled(),
       gmailService.listDetections(user?.id ?? null),
       gmailService.listSyncJobs(user?.id ?? null),
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
@@ -238,10 +241,11 @@ export function ImportSubscriptionPage() {
     setImportRequests(reqsRes.data ?? [])
     setSubSyncJobs(subSyncRes.data ?? [])
     setDirectoryLoading(false)
+    setSupabaseGoogleEnabled(googleEnabled)
     if (oauthRes.data) {
       setOauthConfigured(oauthRes.data.oauthConfigured)
       setMissingOauthSecrets(oauthRes.data.missingSecrets ?? [])
-      if (oauthRes.data.oauthConfigured) {
+      if (oauthRes.data.oauthConfigured || googleEnabled) {
         setOauthSetupError(null)
       }
       setGmailAccount(oauthRes.data.account)
@@ -2248,16 +2252,19 @@ export function ImportSubscriptionPage() {
             </ul>
           </div>
 
-          {oauthSetupError ? (
+          {(oauthSetupError || (!oauthConfigured && !supabaseGoogleEnabled && !gmailLoading)) ? (
             <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-foreground">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-semibold text-amber-300">
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Google OAuth Configuration Check</span>
+                  <span>Google Cloud OAuth Credentials Required</span>
                 </p>
-                <Badge variant="warning">Action Needed</Badge>
+                <Badge variant="warning">One-Time Setup Needed</Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">{oauthSetupError}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {oauthSetupError ||
+                  'Google OAuth credentials are not configured in Supabase Edge Function Secrets or Supabase Auth Providers yet. Add your Google Cloud Web Client credentials in Supabase to connect Gmail:'}
+              </p>
               <div className="space-y-1.5 rounded-lg border border-border bg-background/75 p-2.5 font-mono text-[11px]">
                 <p>
                   Edge Secrets:{' '}
@@ -2292,6 +2299,12 @@ export function ImportSubscriptionPage() {
                     )}
                   </Button>
                 </div>
+                {env.supabaseUrl && (
+                  <p className="truncate text-[10px] text-muted-foreground">
+                    Supabase Auth Callback:{' '}
+                    <strong className="text-foreground">{env.supabaseUrl}/auth/v1/callback</strong>
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <Button asChild type="button" size="sm" variant="outline">
@@ -2300,7 +2313,17 @@ export function ImportSubscriptionPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <span>Open Supabase Secrets</span>
+                    <span>Supabase Edge Secrets</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </Button>
+                <Button asChild type="button" size="sm" variant="outline">
+                  <a
+                    href="https://supabase.com/dashboard/project/lytuedqkvzfaeqqaqnch/auth/providers"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Supabase Auth Providers</span>
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </a>
                 </Button>
@@ -2310,7 +2333,7 @@ export function ImportSubscriptionPage() {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <span>Google Cloud Credentials</span>
+                    <span>Google Cloud Console</span>
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </a>
                 </Button>
@@ -2325,7 +2348,7 @@ export function ImportSubscriptionPage() {
                 </Button>
               </div>
             </div>
-          ) : !oauthConfigured ? (
+          ) : !oauthConfigured && supabaseGoogleEnabled ? (
             <p className="rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-[11px] text-muted-foreground">
               Continuing opens Google&apos;s explicit <code className="text-foreground">gmail.readonly</code>{' '}
               consent screen via your active Supabase Google OAuth integration. Adding{' '}
@@ -2348,9 +2371,14 @@ export function ImportSubscriptionPage() {
               type="button"
               onClick={() => void confirmAndRedirectGmailOAuth()}
               isLoading={isConnectingGmail}
+              disabled={isConnectingGmail || (!oauthConfigured && !supabaseGoogleEnabled && !gmailLoading)}
             >
               <MailCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Continue to Google OAuth</span>
+              <span>
+                {!oauthConfigured && !supabaseGoogleEnabled && !gmailLoading
+                  ? 'Google OAuth Setup Required'
+                  : 'Continue to Google OAuth'}
+              </span>
             </Button>
           </div>
         </div>

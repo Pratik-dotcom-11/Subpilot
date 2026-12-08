@@ -39,9 +39,31 @@ export const authService = {
     }, 'Unable to retrieve current session.')
   },
 
+  async isGoogleProviderEnabled(): Promise<boolean> {
+    if (!env.supabaseUrl || !env.supabaseAnonKey) return false
+    try {
+      const res = await fetch(`${env.supabaseUrl}/auth/v1/settings`, {
+        headers: { apikey: env.supabaseAnonKey },
+      })
+      if (!res.ok) return false
+      const json = (await res.json()) as { external?: { google?: boolean } }
+      return Boolean(json.external?.google)
+    } catch {
+      return false
+    }
+  },
+
   async signInWithGoogle(nextPath = '/overview'): Promise<ServiceResult<void>> {
     return executeService(async () => {
       const client = requireSupabaseClient()
+      const googleEnabled = await authService.isGoogleProviderEnabled()
+      if (!googleEnabled) {
+        throw {
+          code: 'GOOGLE_PROVIDER_DISABLED',
+          message:
+            'Google Sign-In is not enabled in Supabase Authentication yet. Use Email & Password or Gmail OTP below, or enable Google under Supabase Auth -> Providers.',
+        }
+      }
       const safeNext = sanitizeInternalRedirect(nextPath, '/overview')
       const redirectTo = `${getAppOrigin()}/auth/callback?next=${encodeURIComponent(safeNext)}`
       const { error } = await client.auth.signInWithOAuth({
@@ -64,6 +86,14 @@ export const authService = {
   ): Promise<ServiceResult<void>> {
     return executeService(async () => {
       const client = requireSupabaseClient()
+      const googleEnabled = await authService.isGoogleProviderEnabled()
+      if (!googleEnabled) {
+        throw {
+          code: 'GOOGLE_PROVIDER_DISABLED',
+          message:
+            'Neither Supabase Edge Function Secrets (GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET) nor Supabase Auth Google Provider are configured yet.',
+        }
+      }
       const safeNext = sanitizeInternalRedirect(nextPath, '/import?tab=gmail')
       const redirectTo = `${getAppOrigin()}/auth/callback?gmail_consent=1&next=${encodeURIComponent(safeNext)}`
       const oauthOptions = {
