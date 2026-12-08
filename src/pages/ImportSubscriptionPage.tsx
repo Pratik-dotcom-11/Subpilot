@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   ExternalLink,
   Eye,
   FileUp,
@@ -177,6 +179,9 @@ export function ImportSubscriptionPage() {
   const [workspaceBusyId, setWorkspaceBusyId] = useState<string | null>(null)
 
   const [oauthConfigured, setOauthConfigured] = useState(false)
+  const [missingOauthSecrets, setMissingOauthSecrets] = useState<string[]>([])
+  const [oauthSetupError, setOauthSetupError] = useState<string | null>(null)
+  const [copiedRedirectUri, setCopiedRedirectUri] = useState(false)
   const [gmailAccount, setGmailAccount] = useState<ConnectedEmailAccount | null>(null)
   const [detections, setDetections] = useState<DetectedSubscription[]>([])
   const [syncJobs, setSyncJobs] = useState<EmailSyncJob[]>([])
@@ -234,6 +239,10 @@ export function ImportSubscriptionPage() {
     setDirectoryLoading(false)
     if (oauthRes.data) {
       setOauthConfigured(oauthRes.data.oauthConfigured)
+      setMissingOauthSecrets(oauthRes.data.missingSecrets ?? [])
+      if (oauthRes.data.oauthConfigured) {
+        setOauthSetupError(null)
+      }
       setGmailAccount(oauthRes.data.account)
     }
     if (prefRes.data?.defaultCurrency) {
@@ -580,15 +589,25 @@ export function ImportSubscriptionPage() {
   }
 
   const handleConnectGmail = () => {
+    setOauthSetupError(null)
     setConsentModalOpen(true)
   }
 
   const confirmAndRedirectGmailOAuth = async () => {
     setIsConnectingGmail(true)
+    setOauthSetupError(null)
     const redirectUri = `${window.location.origin}${ROUTES.import}`
     const res = await gmailService.getAuthorizeUrl(redirectUri)
     setIsConnectingGmail(false)
     if (res.error || !res.data?.authorizeUrl) {
+      if (res.error?.code === 'GMAIL_OAUTH_NOT_CONFIGURED') {
+        setOauthConfigured(false)
+        setOauthSetupError(
+          res.error.message ||
+            'Google OAuth credentials are not configured in Supabase Edge Function Secrets.',
+        )
+        return
+      }
       setConsentModalOpen(false)
       notify({
         title: 'Gmail OAuth not ready',
@@ -600,6 +619,16 @@ export function ImportSubscriptionPage() {
       return
     }
     window.location.href = res.data.authorizeUrl
+  }
+
+  const expectedRedirectUri =
+    typeof window !== 'undefined' ? `${window.location.origin}${ROUTES.import}` : `${ROUTES.import}`
+
+  const handleCopyRedirectUri = async () => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) return
+    await navigator.clipboard.writeText(expectedRedirectUri)
+    setCopiedRedirectUri(true)
+    setTimeout(() => setCopiedRedirectUri(false), 2000)
   }
 
   const handleDisconnectGmail = async () => {
@@ -2204,6 +2233,88 @@ export function ImportSubscriptionPage() {
               </li>
             </ul>
           </div>
+
+          {(!oauthConfigured || oauthSetupError) && (
+            <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 font-semibold text-amber-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Supabase Edge Function Secrets Required</span>
+                </p>
+                <Badge variant="warning">Server Setup Needed</Badge>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                {oauthSetupError ||
+                  'Google Sign-In inside Supabase Auth does not share client secrets with Edge Functions. Add these secrets in Supabase Edge Functions before authorizing Gmail:'}
+              </p>
+              <div className="space-y-1.5 rounded-lg border border-border bg-background/75 p-2.5 font-mono text-[11px]">
+                <p>
+                  Missing:{' '}
+                  <span className="text-amber-300">
+                    {(missingOauthSecrets.length > 0
+                      ? missingOauthSecrets
+                      : ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET']
+                    ).join(', ')}
+                  </span>
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="truncate text-muted-foreground">
+                    Redirect URI: <strong className="text-foreground">{expectedRedirectUri}</strong>
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => void handleCopyRedirectUri()}
+                  >
+                    {copiedRedirectUri ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>Copy URI</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <Button asChild type="button" size="sm" variant="outline">
+                  <a
+                    href="https://supabase.com/dashboard/project/lytuedqkvzfaeqqaqnch/settings/functions"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Open Supabase Secrets</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </Button>
+                <Button asChild type="button" size="sm" variant="outline">
+                  <a
+                    href="https://console.cloud.google.com/apis/credentials"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>Google Cloud Credentials</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void loadDirectoryAndGmail()}
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                  <span>Recheck Setup</span>
+                </Button>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <Button

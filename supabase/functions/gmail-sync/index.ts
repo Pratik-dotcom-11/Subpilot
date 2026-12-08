@@ -90,8 +90,14 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const googleClientId = Deno.env.get('GOOGLE_OAUTH_CLIENT_ID')?.trim() ?? ''
-  const googleClientSecret = Deno.env.get('GOOGLE_OAUTH_CLIENT_SECRET')?.trim() ?? ''
+  const googleClientId =
+    Deno.env.get('GOOGLE_OAUTH_CLIENT_ID')?.trim() ||
+    Deno.env.get('GOOGLE_CLIENT_ID')?.trim() ||
+    ''
+  const googleClientSecret =
+    Deno.env.get('GOOGLE_OAUTH_CLIENT_SECRET')?.trim() ||
+    Deno.env.get('GOOGLE_CLIENT_SECRET')?.trim() ||
+    ''
   const encryptionSeed =
     Deno.env.get('OAUTH_TOKEN_ENCRYPTION_KEY')?.trim() || serviceRoleKey || ''
 

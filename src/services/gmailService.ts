@@ -172,6 +172,7 @@ async function getAccessToken(): Promise<string | null> {
 
 export interface GmailStatusResult {
   oauthConfigured: boolean
+  missingSecrets: string[]
   minimumScopes: string[]
   account: ConnectedEmailAccount | null
 }
@@ -611,7 +612,12 @@ export const gmailService = {
   async getOAuthStatus(): Promise<ServiceResult<GmailStatusResult>> {
     if (!supabase || !env.supabaseUrl || !env.supabaseAnonKey) {
       return {
-        data: { oauthConfigured: false, minimumScopes: ['gmail.readonly'], account: null },
+        data: {
+          oauthConfigured: false,
+          missingSecrets: ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET'],
+          minimumScopes: ['gmail.readonly'],
+          account: null,
+        },
         error: null,
       }
     }
@@ -629,6 +635,7 @@ export const gmailService = {
       })
       const json = (await res.json().catch(() => ({}))) as {
         oauthConfigured?: boolean
+        missingSecrets?: string[]
         minimumScopes?: string[]
         account?: AccountRow | null
         error?: string
@@ -638,6 +645,7 @@ export const gmailService = {
       }
       return {
         oauthConfigured: Boolean(json.oauthConfigured),
+        missingSecrets: Array.isArray(json.missingSecrets) ? json.missingSecrets : [],
         minimumScopes: json.minimumScopes ?? ['https://www.googleapis.com/auth/gmail.readonly'],
         account: json.account ? mapConnectedAccount(json.account) : null,
       }
