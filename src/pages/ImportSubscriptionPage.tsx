@@ -69,6 +69,7 @@ import {
   paymentService,
   subscriptionService,
 } from '@/services'
+import { authService } from '@/services/authService'
 import type {
   BillingCycle,
   ConnectedEmailAccount,
@@ -596,29 +597,42 @@ export function ImportSubscriptionPage() {
   const confirmAndRedirectGmailOAuth = async () => {
     setIsConnectingGmail(true)
     setOauthSetupError(null)
-    const redirectUri = `${window.location.origin}${ROUTES.import}`
-    const res = await gmailService.getAuthorizeUrl(redirectUri)
-    setIsConnectingGmail(false)
-    if (res.error || !res.data?.authorizeUrl) {
-      if (res.error?.code === 'GMAIL_OAUTH_NOT_CONFIGURED') {
-        setOauthConfigured(false)
+    if (oauthConfigured) {
+      const redirectUri = `${window.location.origin}${ROUTES.import}`
+      const res = await gmailService.getAuthorizeUrl(redirectUri)
+      if (!res.error && res.data?.authorizeUrl) {
+        window.location.href = res.data.authorizeUrl
+        return
+      }
+      if (res.error?.code !== 'GMAIL_OAUTH_NOT_CONFIGURED') {
+        setIsConnectingGmail(false)
         setOauthSetupError(
-          res.error.message ||
-            'Google OAuth credentials are not configured in Supabase Edge Function Secrets.',
+          res.error?.message || 'Unable to start direct Google OAuth flow.',
         )
         return
       }
-      setConsentModalOpen(false)
+      setOauthConfigured(false)
+    }
+
+    const providers = Array.isArray(user?.app_metadata?.providers)
+      ? user.app_metadata.providers.map(String)
+      : []
+    const hasGoogleIdentity =
+      providers.includes('google') || user?.app_metadata?.provider === 'google'
+
+    const sbOAuthRes = await authService.connectGmailWithSupabaseOAuth(
+      `${ROUTES.import}?tab=gmail`,
+      !hasGoogleIdentity,
+    )
+    setIsConnectingGmail(false)
+    if (sbOAuthRes.error) {
+      setOauthSetupError(sbOAuthRes.error.message)
       notify({
-        title: 'Gmail OAuth not ready',
-        description:
-          res.error?.message ||
-          'Google OAuth credentials are required in Supabase Edge Function Secrets.',
+        title: 'Gmail OAuth issue',
+        description: sbOAuthRes.error.message,
         variant: 'warning',
       })
-      return
     }
-    window.location.href = res.data.authorizeUrl
   }
 
   const expectedRedirectUri =
@@ -2234,22 +2248,19 @@ export function ImportSubscriptionPage() {
             </ul>
           </div>
 
-          {(!oauthConfigured || oauthSetupError) && (
+          {oauthSetupError ? (
             <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-foreground">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 font-semibold text-amber-300">
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Supabase Edge Function Secrets Required</span>
+                  <span>Google OAuth Configuration Check</span>
                 </p>
-                <Badge variant="warning">Server Setup Needed</Badge>
+                <Badge variant="warning">Action Needed</Badge>
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                {oauthSetupError ||
-                  'Google Sign-In inside Supabase Auth does not share client secrets with Edge Functions. Add these secrets in Supabase Edge Functions before authorizing Gmail:'}
-              </p>
+              <p className="text-[11px] text-muted-foreground">{oauthSetupError}</p>
               <div className="space-y-1.5 rounded-lg border border-border bg-background/75 p-2.5 font-mono text-[11px]">
                 <p>
-                  Missing:{' '}
+                  Edge Secrets:{' '}
                   <span className="text-amber-300">
                     {(missingOauthSecrets.length > 0
                       ? missingOauthSecrets
@@ -2314,7 +2325,15 @@ export function ImportSubscriptionPage() {
                 </Button>
               </div>
             </div>
-          )}
+          ) : !oauthConfigured ? (
+            <p className="rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-[11px] text-muted-foreground">
+              Continuing opens Google&apos;s explicit <code className="text-foreground">gmail.readonly</code>{' '}
+              consent screen via your active Supabase Google OAuth integration. Adding{' '}
+              <code className="text-foreground">GOOGLE_OAUTH_CLIENT_ID</code> &amp;{' '}
+              <code className="text-foreground">GOOGLE_OAUTH_CLIENT_SECRET</code> in Supabase Edge
+              Secrets additionally enables unattended background refresh.
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <Button

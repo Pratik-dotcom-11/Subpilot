@@ -234,6 +234,102 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ disconnected: true, revokedWithGoogle }, 200)
   }
 
+  if (action === 'store_provider_tokens') {
+    const providerToken = typeof body.providerToken === 'string' ? body.providerToken.trim() : ''
+    const providerRefreshToken =
+      typeof body.providerRefreshToken === 'string' && body.providerRefreshToken.trim()
+        ? body.providerRefreshToken.trim()
+        : null
+
+    if (!providerToken) {
+      return jsonResponse({ error: 'Google provider access token is required.' }, 400)
+    }
+
+    const tokenInfoRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(providerToken)}`,
+      { signal: AbortSignal.timeout(8_000) },
+    ).catch(() => null)
+
+    if (!tokenInfoRes?.ok) {
+      return jsonResponse({ error: 'Unable to verify Google OAuth token.' }, 401)
+    }
+
+    const tokenInfo = (await tokenInfoRes.json().catch(() => ({}))) as {
+      scope?: string
+      expires_in?: string | number
+      email?: string
+    }
+    const grantedScopes = (tokenInfo.scope ?? '').split(/\s+/).filter(Boolean)
+    if (!grantedScopes.some((s) => s.includes('gmail.readonly'))) {
+      return jsonResponse(
+        {
+          code: 'MISSING_GMAIL_READONLY_SCOPE',
+          error: 'Read-only Gmail permission (gmail.readonly) was not granted.',
+        },
+        403,
+      )
+    }
+
+    const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+      headers: { Authorization: `Bearer ${providerToken}` },
+      signal: AbortSignal.timeout(8_000),
+    }).catch(() => null)
+    const userInfo = (userInfoRes?.ok ? await userInfoRes.json().catch(() => ({})) : {}) as {
+      email?: string
+    }
+    const connectedEmail =
+      userInfo.email?.trim() || tokenInfo.email?.trim() || user.email || 'gmail-connected'
+    const expiresSec = Number(tokenInfo.expires_in) || 3600
+    const expiresAt = new Date(Date.now() + expiresSec * 1000).toISOString()
+
+    const { data: upsertedAccount, error: acctError } = await adminClient
+      .from('connected_email_accounts')
+      .upsert(
+        {
+          user_id: user.id,
+          provider: 'gmail',
+          email: connectedEmail,
+          scopes: grantedScopes,
+          status: 'connected',
+          token_expires_at: expiresAt,
+          error_message: null,
+        },
+        { onConflict: 'user_id,provider,email' },
+      )
+      .select('id, provider, email, scopes, status, token_expires_at, last_synced_at')
+      .single()
+
+    if (acctError || !upsertedAccount) {
+      return jsonResponse({ error: 'Failed to store Gmail connection metadata.' }, 500)
+    }
+
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const accessCiphertext = await encryptToken(providerToken, encryptionSeed, iv)
+    const refreshCiphertext = providerRefreshToken
+      ? await encryptToken(providerRefreshToken, encryptionSeed, iv)
+      : null
+
+    const { error: secretError } = await adminClient
+      .schema('private')
+      .from('connected_email_secrets')
+      .upsert(
+        {
+          account_id: upsertedAccount.id,
+          user_id: user.id,
+          access_token_ciphertext: accessCiphertext,
+          refresh_token_ciphertext: refreshCiphertext,
+          iv: toBase64Url(iv),
+        },
+        { onConflict: 'account_id' },
+      )
+
+    if (secretError) {
+      return jsonResponse({ error: 'Failed to encrypt OAuth credentials.' }, 500)
+    }
+
+    return jsonResponse({ account: upsertedAccount }, 200)
+  }
+
   if (!oauthConfigured) {
     return jsonResponse(
       {

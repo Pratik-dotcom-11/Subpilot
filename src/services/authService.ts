@@ -58,6 +58,40 @@ export const authService = {
     }, 'Unable to start Google sign-in. Ensure Google OAuth is enabled in Supabase Auth.')
   },
 
+  async connectGmailWithSupabaseOAuth(
+    nextPath = '/import?tab=gmail',
+    preferLinkIdentity = false,
+  ): Promise<ServiceResult<void>> {
+    return executeService(async () => {
+      const client = requireSupabaseClient()
+      const safeNext = sanitizeInternalRedirect(nextPath, '/import?tab=gmail')
+      const redirectTo = `${getAppOrigin()}/auth/callback?gmail_consent=1&next=${encodeURIComponent(safeNext)}`
+      const oauthOptions = {
+        scopes: 'https://www.googleapis.com/auth/gmail.readonly',
+        redirectTo,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+          include_granted_scopes: 'true',
+        },
+      }
+
+      if (preferLinkIdentity && typeof client.auth.linkIdentity === 'function') {
+        const linkRes = await client.auth.linkIdentity({
+          provider: 'google',
+          options: oauthOptions,
+        })
+        if (!linkRes.error) return
+      }
+
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: oauthOptions,
+      })
+      if (error) throw error
+    }, 'Unable to open Google OAuth consent screen. Ensure Google Sign-In is enabled in Supabase Auth.')
+  },
+
   async signInWithPassword(
     credentials: SignInCredentials,
   ): Promise<ServiceResult<{ user: User | null; session: Session | null }>> {

@@ -712,6 +712,42 @@ export const gmailService = {
     }, 'Failed to complete Gmail connection.')
   },
 
+  async storeProviderTokens(input: {
+    providerToken: string
+    providerRefreshToken?: string | null
+  }): Promise<ServiceResult<ConnectedEmailAccount>> {
+    const token = await getAccessToken()
+    if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {
+      return { data: null, error: { code: 'AUTH_REQUIRED', message: 'Sign in required.' } }
+    }
+    return executeService(async () => {
+      const res = await fetch(`${env.supabaseUrl}/functions/v1/gmail-oauth`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: env.supabaseAnonKey,
+        },
+        body: JSON.stringify({
+          action: 'store_provider_tokens',
+          providerToken: input.providerToken,
+          providerRefreshToken: input.providerRefreshToken ?? null,
+        }),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        account?: AccountRow
+        error?: string
+      }
+      if (!res.ok || !json.account) {
+        throw {
+          code: 'GMAIL_STORE_TOKENS_FAILED',
+          message: json.error || 'Failed to verify and store Gmail read-only permission.',
+        }
+      }
+      return mapConnectedAccount(json.account)
+    }, 'Failed to connect Gmail account.')
+  },
+
   async disconnect(): Promise<ServiceResult<void>> {
     const token = await getAccessToken()
     if (!token || !env.supabaseUrl || !env.supabaseAnonKey) {
