@@ -4,7 +4,9 @@ import {
   CreditCard,
   ExternalLink,
   History,
+  Layers,
   Plus,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -38,6 +40,7 @@ import {
   DEFAULT_CURRENCY,
   PAYMENT_STATUS_LABELS,
   ROUTES,
+  SUBSCRIPTION_STATUS_LABELS,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { intelligenceService, paymentService } from '@/services'
@@ -113,7 +116,7 @@ function loadRazorpayCheckoutScript(): Promise<boolean> {
 export function PaymentsPage() {
   const { user } = useAuth()
   const { notify } = useNotifications()
-  const { subscriptions, updateSubscription } = useSubscriptions()
+  const { subscriptions, allSubscriptions, updateSubscription } = useSubscriptions()
   const [defaultCurrency, setDefaultCurrency] = useState<string>(DEFAULT_CURRENCY)
   const [userTimezone, setUserTimezone] = useState<string>('UTC')
 
@@ -134,6 +137,12 @@ export function PaymentsPage() {
   const [checkoutConfirmSub, setCheckoutConfirmSub] = useState<Subscription | null>(null)
   const [checkoutMandateChecked, setCheckoutMandateChecked] = useState(false)
   const [checkoutSelectedMethodId, setCheckoutSelectedMethodId] = useState<string>('')
+
+  // Import from already-imported workspace apps modal
+  const [workspaceImportOpen, setWorkspaceImportOpen] = useState(false)
+  const [workspaceImportQuery, setWorkspaceImportQuery] = useState('')
+  const [workspaceImportBusyId, setWorkspaceImportBusyId] = useState<string | null>(null)
+  const [highlightedSubId, setHighlightedSubId] = useState<string | null>(null)
 
   // Manual payment confirmation modal
   const [manualModalSub, setManualModalSub] = useState<Subscription | null>(null)
@@ -184,9 +193,69 @@ export function PaymentsPage() {
   }, [loadData])
 
   const subNameMap = useMemo(
-    () => new Map(subscriptions.map((s) => [s.id, s.name])),
-    [subscriptions],
+    () => new Map(allSubscriptions.map((s) => [s.id, s.name])),
+    [allSubscriptions],
   )
+
+  const workspaceImportOptions = useMemo(() => {
+    const q = workspaceImportQuery.trim().toLowerCase()
+    return allSubscriptions
+      .filter((sub) => {
+        if (!q) return true
+        return `${sub.name} ${sub.vendor ?? ''} ${sub.planName ?? ''} ${sub.category}`
+          .toLowerCase()
+          .includes(q)
+      })
+      .map((sub) => {
+        const inQueue =
+          !sub.archivedAt &&
+          (sub.status === 'active' || sub.status === 'trial' || sub.status === 'payment_failed')
+        return {
+          sub,
+          inQueue,
+          adapter: getPaymentAdapter(sub.paymentIntegrationStatus).describe(sub),
+        }
+      })
+      .sort((a, b) => Number(a.inQueue) - Number(b.inQueue) || a.sub.name.localeCompare(b.sub.name))
+  }, [allSubscriptions, workspaceImportQuery])
+
+  const openWorkspaceImportModal = () => {
+    setWorkspaceImportQuery('')
+    setWorkspaceImportOpen(true)
+  }
+
+  const handleImportWorkspaceAppToPayments = async (sub: Subscription, inQueue: boolean) => {
+    if (!inQueue) {
+      setWorkspaceImportBusyId(sub.id)
+      const res = await updateSubscription(sub.id, {
+        status: 'active',
+        archivedAt: null,
+      })
+      setWorkspaceImportBusyId(null)
+      if (res.error) {
+        notify({
+          title: 'Could not import to Payments',
+          description: res.error.message,
+          variant: 'error',
+        })
+        return
+      }
+      notify({
+        title: `${sub.name} imported to Payments`,
+        description: 'Added from your workspace into the active billing queue.',
+        variant: 'success',
+      })
+    } else {
+      notify({
+        title: `${sub.name} selected`,
+        description: 'Ready for checkout or manual payment recording below.',
+        variant: 'info',
+      })
+    }
+    setHighlightedSubId(sub.id)
+    setActiveTab('queue')
+    setWorkspaceImportOpen(false)
+  }
 
   const actionableSubscriptions = useMemo(() => {
     return subscriptions
@@ -491,40 +560,47 @@ export function PaymentsPage() {
           </div>
         )}
 
-        {/* Tabs */}
-        <div
-          role="tablist"
-          aria-label="Payment Center sections"
-          className="inline-flex flex-wrap gap-2 rounded-xl border border-border bg-surface-elevated/70 p-1.5"
-        >
-          {[
-            { id: 'queue' as const, label: `Upcoming & Due (${actionableSubscriptions.length})`, icon: Wallet },
-            { id: 'completed' as const, label: `Successful (${completedTxCount})`, icon: CheckCircle2 },
-            { id: 'failed' as const, label: `Failed (${failedSubscriptions.length})`, icon: AlertTriangle },
-            { id: 'history' as const, label: `History (${transactions.length})`, icon: History },
-            { id: 'methods' as const, label: `Payment Methods (${methods.length})`, icon: CreditCard },
-          ].map((tab) => {
-            const Icon = tab.icon
-            const active = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors',
-                  active
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
-                )}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{tab.label}</span>
-              </button>
-            )
-          })}
+        {/* Tabs + Workspace Import CTA */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Payment Center sections"
+            className="inline-flex flex-wrap gap-2 rounded-xl border border-border bg-surface-elevated/70 p-1.5"
+          >
+            {[
+              { id: 'queue' as const, label: `Upcoming & Due (${actionableSubscriptions.length})`, icon: Wallet },
+              { id: 'completed' as const, label: `Successful (${completedTxCount})`, icon: CheckCircle2 },
+              { id: 'failed' as const, label: `Failed (${failedSubscriptions.length})`, icon: AlertTriangle },
+              { id: 'history' as const, label: `History (${transactions.length})`, icon: History },
+              { id: 'methods' as const, label: `Payment Methods (${methods.length})`, icon: CreditCard },
+            ].map((tab) => {
+              const Icon = tab.icon
+              const active = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors',
+                    active
+                      ? 'bg-primary text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{tab.label}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <Button size="sm" onClick={openWorkspaceImportModal}>
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Import Subscriptions</span>
+          </Button>
         </div>
 
         {/* TAB 1 & 2: UPCOMING / DUE / FAILED */}
@@ -555,11 +631,11 @@ export function PaymentsPage() {
                   description={
                     activeTab === 'failed'
                       ? 'All your tracked subscriptions are in healthy billing standing.'
-                      : 'Import or add subscriptions first to manage renewals and payments here.'
+                      : 'Select an application from your workspace or add a new subscription first.'
                   }
                   action={
-                    <Button asChild size="sm">
-                      <Link to={ROUTES.import}>Import Subscriptions</Link>
+                    <Button size="sm" onClick={openWorkspaceImportModal}>
+                      Import Subscriptions
                     </Button>
                   }
                 />
@@ -571,7 +647,12 @@ export function PaymentsPage() {
                     return (
                       <div
                         key={sub.id}
-                        className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-surface-elevated/60 p-4"
+                        className={cn(
+                          'flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-surface-elevated/60 p-4 transition-colors',
+                          highlightedSubId === sub.id
+                            ? 'border-primary ring-1 ring-primary/40'
+                            : 'border-border',
+                        )}
                       >
                         <div className="flex items-start gap-3">
                           <ServiceAvatar
@@ -1173,6 +1254,143 @@ export function PaymentsPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+
+        {/* Import From Already-Imported Workspace Applications Modal */}
+        <Modal
+          open={workspaceImportOpen}
+          onOpenChange={setWorkspaceImportOpen}
+          title="Import from Your Workspace Applications"
+          description="Select any application already imported in your Subpilot workspace to bring into Payments, initiate checkout, or record billing."
+          size="lg"
+        >
+          <div className="space-y-4 text-xs">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={workspaceImportQuery}
+                onChange={(e) => setWorkspaceImportQuery(e.target.value)}
+                placeholder="Search your imported workspace apps..."
+                aria-label="Search imported workspace applications"
+                className="h-9 w-full rounded-lg border border-border bg-background/80 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              />
+            </div>
+
+            {workspaceImportOptions.length === 0 ? (
+              <EmptyState
+                icon={Layers}
+                title={
+                  allSubscriptions.length === 0
+                    ? 'No applications imported in your workspace yet'
+                    : 'No matching workspace applications'
+                }
+                description={
+                  allSubscriptions.length === 0
+                    ? 'Add or import applications in Discover Applications first — they will appear here as selectable payment options.'
+                    : 'Try clearing your search query to view all imported workspace applications.'
+                }
+                action={
+                  allSubscriptions.length === 0 ? (
+                    <Button asChild size="sm">
+                      <Link to={ROUTES.import}>Open Discover Applications</Link>
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                {workspaceImportOptions.map(({ sub, inQueue, adapter }) => {
+                  const busy = workspaceImportBusyId === sub.id
+                  return (
+                    <div
+                      key={sub.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 p-3.5"
+                    >
+                      <div className="flex items-start gap-3">
+                        <ServiceAvatar
+                          name={sub.name}
+                          category={sub.category}
+                          websiteUrl={sub.websiteUrl}
+                          logoUrl={sub.logoUrl}
+                        />
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-semibold text-foreground">{sub.name}</span>
+                            <Badge variant={inQueue ? 'success' : 'secondary'}>
+                              {sub.archivedAt
+                                ? 'Archived'
+                                : SUBSCRIPTION_STATUS_LABELS[sub.status] ?? sub.status}
+                            </Badge>
+                            <Badge variant={adapter.supportsInAppCheckout ? 'success' : 'outline'}>
+                              {adapter.label}
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">
+                            {sub.planName ? `${sub.planName} · ` : ''}
+                            {formatCurrencyFromCents(sub.amountCents, sub.currency)} /{' '}
+                            {BILLING_CYCLE_LABELS[sub.billingCycle]} · Next:{' '}
+                            {formatShortDate(sub.nextBillingDate)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {inQueue && adapter.supportsInAppCheckout && (
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setWorkspaceImportOpen(false)
+                              openCheckoutAuthorization(sub)
+                            }}
+                          >
+                            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Pay Now</span>
+                          </Button>
+                        )}
+                        {inQueue && !adapter.supportsInAppCheckout && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setWorkspaceImportOpen(false)
+                              openManualModal(sub, 'successful')
+                            }}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Record Payment</span>
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant={inQueue ? 'ghost' : 'default'}
+                          isLoading={busy}
+                          onClick={() => void handleImportWorkspaceAppToPayments(sub, inQueue)}
+                        >
+                          <span>{inQueue ? 'Select' : 'Import to Payments'}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+              <Link
+                to={ROUTES.import}
+                className="text-[11px] font-medium text-primary hover:underline"
+              >
+                Need a new service? Add in Discover Applications →
+              </Link>
+              <Button type="button" size="sm" variant="outline" onClick={() => setWorkspaceImportOpen(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
         </Modal>
       </div>
     </AppLayout>

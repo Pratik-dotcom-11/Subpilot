@@ -6,7 +6,7 @@ import {
   type ThemeMode,
 } from './context-instances'
 
-const STORAGE_KEY = 'subpilot.theme'
+const STORAGE_KEY = 'subpilot.theme.v2'
 
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === 'undefined') return 'dark'

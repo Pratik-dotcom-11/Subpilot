@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, BellRing, CheckCircle2, Globe2, MailCheck, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, BellRing, CheckCircle2, Globe2, Sparkles } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ANIMATION_EASING, ANIMATION_TIMING } from '@/animations'
@@ -243,37 +243,13 @@ export function OnboardingPage() {
                 </label>
               </div>
 
-              <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-3.5">
-                <p className="font-heading flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                  <MailCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  Recommended: Automatic Gmail Discovery (Read-Only)
-                </p>
-                <p className="font-ui text-xs leading-relaxed text-muted-foreground">
-                  Connect your Gmail inbox in read-only mode (<code className="text-foreground">gmail.readonly</code>) so Subpilot can detect billing receipts, free trials, and renewals automatically. Never modifies or deletes email; you confirm every detected plan.
-                </p>
-                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <ShieldCheck className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                  <span>You can also skip and import manually or from the service directory.</span>
-                </p>
-              </div>
-
               {formError && <p className="text-xs font-medium text-destructive">{formError}</p>}
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <Button
-                  type="button"
-                  isLoading={isSubmitting}
-                  onClick={() => void saveOnboardingAndGo(`${ROUTES.import}?tab=gmail`)}
-                >
-                  <MailCheck className="h-4 w-4" aria-hidden="true" />
-                  <span>Connect Gmail Next</span>
-                </Button>
-                <Button type="submit" variant="outline" isLoading={isSubmitting}>
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Skip to Overview</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
+              <Button type="submit" className="w-full" isLoading={isSubmitting}>
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>Continue to Dashboard</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
             </form>
           </CardContent>
         </Card>

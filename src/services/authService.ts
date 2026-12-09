@@ -160,39 +160,6 @@ export const authService = {
     }, 'Unable to create your account.')
   },
 
-  async sendGmailOtp(email: string, nextPath = '/overview'): Promise<ServiceResult<void>> {
-    return executeService(async () => {
-      const client = requireSupabaseClient()
-      const safeNext = sanitizeInternalRedirect(nextPath, '/overview')
-      const redirectTo = `${getAppOrigin()}/auth/callback?next=${encodeURIComponent(safeNext)}`
-      const { error } = await client.auth.signInWithOtp({
-        email: email.trim(),
-        options: {
-          shouldCreateUser: true,
-          emailRedirectTo: redirectTo,
-        },
-      })
-      if (error) throw error
-    }, 'Unable to send Gmail verification code.')
-  },
-
-  async verifyGmailOtp(params: {
-    email: string
-    token: string
-    type?: 'email' | 'signup'
-  }): Promise<ServiceResult<{ user: User | null; session: Session | null }>> {
-    return executeService(async () => {
-      const client = requireSupabaseClient()
-      const { data, error } = await client.auth.verifyOtp({
-        email: params.email.trim(),
-        token: params.token.trim(),
-        type: params.type ?? 'email',
-      })
-      if (error) throw error
-      return { user: data.user, session: data.session }
-    }, 'Invalid or expired verification code.')
-  },
-
   async exchangeCodeForSession(code: string): Promise<ServiceResult<Session | null>> {
     return executeService(async () => {
       const client = requireSupabaseClient()

@@ -45,12 +45,6 @@ export interface AuthContextValue {
   error: AppErrorShape | null
   signIn: (credentials: SignInCredentials) => Promise<boolean>
   signUp: (credentials: SignUpCredentials) => Promise<SignUpOutcome | null>
-  sendGmailOtp: (email: string, nextPath?: string) => Promise<boolean>
-  verifyGmailOtp: (params: {
-    email: string
-    token: string
-    type?: 'email' | 'signup'
-  }) => Promise<boolean>
   resendVerificationEmail: (email: string) => Promise<boolean>
   requestPasswordReset: (email: string) => Promise<boolean>
   updatePassword: (newPassword: string) => Promise<boolean>

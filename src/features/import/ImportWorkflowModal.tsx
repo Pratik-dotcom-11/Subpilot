@@ -322,7 +322,7 @@ export function ImportWorkflowModal({
       open={open}
       onOpenChange={onOpenChange}
       title={`Import ${service.name}`}
-      description="Inspect Gmail & provider evidence, verify status provenance, and confirm before saving to your workspace."
+      description="Inspect provider integration details, verify status provenance, and confirm before saving to your workspace."
       size="lg"
     >
       <div className="space-y-4 text-xs">
@@ -384,8 +384,8 @@ export function ImportWorkflowModal({
                 <MailCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
               )}
               {isChecking
-                ? 'Creating import request & checking Gmail / provider evidence...'
-                : 'Evidence & Provider Check Result'}
+                ? 'Creating import request & verifying provider integration...'
+                : 'Provider & Evidence Check Result'}
             </p>
             {importRequest && (
               <Badge variant="outline" className="text-[10px]">

@@ -7,9 +7,7 @@ import {
   Download,
   KeyRound,
   Laptop,
-  Link2Off,
   LogOut,
-  MailCheck,
   Moon,
   Palette,
   Save,
@@ -46,10 +44,9 @@ import {
 } from '@/lib/constants'
 import { env } from '@/lib/env'
 import { cn } from '@/lib/utils'
-import { authService, gmailService, intelligenceService, paymentService } from '@/services'
+import { authService, intelligenceService, paymentService } from '@/services'
 import type {
   BillingDisplayOption,
-  ConnectedEmailAccount,
   DashboardViewOption,
   DateFormatOption,
   PaymentMethodRecord,
@@ -147,9 +144,6 @@ export function SettingsPage() {
   const [budgetInput, setBudgetInput] = useState('')
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [storedNotifications, setStoredNotifications] = useState<UserNotificationRecord[]>([])
-  const [gmailAccount, setGmailAccount] = useState<ConnectedEmailAccount | null>(null)
-  const [disconnectGmailOpen, setDisconnectGmailOpen] = useState(false)
-  const [isDisconnectingGmail, setIsDisconnectingGmail] = useState(false)
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRecord[]>([])
   const [razorpayStatus, setRazorpayStatus] = useState<{ configured: boolean; sandboxMode: boolean }>({
     configured: false,
@@ -178,10 +172,9 @@ export function SettingsPage() {
   const loadSettingsData = useCallback(async () => {
     setIsLoadingSettings(true)
     setSettingsLoadError(null)
-    const [prefRes, notifRes, gmailRes, methodsRes, rzpRes] = await Promise.all([
+    const [prefRes, notifRes, methodsRes, rzpRes] = await Promise.all([
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
       intelligenceService.listNotifications(user?.id ?? null),
-      gmailService.getOAuthStatus(),
       paymentService.listPaymentMethods(user?.id ?? null),
       paymentService.checkRazorpayAvailability(),
     ])
@@ -199,9 +192,6 @@ export function SettingsPage() {
     }
     if (!notifRes.error && notifRes.data) {
       setStoredNotifications(notifRes.data)
-    }
-    if (!gmailRes.error && gmailRes.data) {
-      setGmailAccount(gmailRes.data.account)
     }
     if (!methodsRes.error && methodsRes.data) {
       setPaymentMethods(methodsRes.data)
@@ -881,66 +871,6 @@ export function SettingsPage() {
                 </div>
               </div>
 
-              {/* Connected Gmail Mailbox (Separate from Login) */}
-              <div className="space-y-2.5 rounded-xl border border-border bg-background/60 p-3.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <MailCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-                    <span className="font-heading font-bold text-foreground">
-                      Connected Gmail Mailbox (Read-Only)
-                    </span>
-                  </div>
-                  <Badge variant={gmailAccount?.status === 'connected' ? 'success' : 'secondary'}>
-                    {gmailAccount?.status === 'connected' ? 'Connected' : 'Not Connected'}
-                  </Badge>
-                </div>
-                {gmailAccount?.status === 'connected' ? (
-                  <div className="space-y-2">
-                    <p className="text-muted-foreground">
-                      Inbox: <strong className="text-foreground">{gmailAccount.email}</strong>
-                      {' · '}Scope: <code className="text-foreground">gmail.readonly</code>
-                      {gmailAccount.lastSyncedAt
-                        ? ` · Last synced: ${formatShortDate(gmailAccount.lastSyncedAt)}`
-                        : ''}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => navigate(`${ROUTES.import}?tab=gmail`)}
-                      >
-                        Open Gmail Discovery
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        isLoading={isDisconnectingGmail}
-                        onClick={() => setDisconnectGmailOpen(true)}
-                      >
-                        <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Disconnect &amp; Revoke</span>
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-muted-foreground">
-                      Separate from Google Sign-In. Authorize <code className="text-foreground">gmail.readonly</code> only if you want automated receipt discovery.
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => navigate(`${ROUTES.import}?tab=gmail`)}
-                    >
-                      Review &amp; Connect Gmail
-                    </Button>
-                  </div>
-                )}
-              </div>
-
               {/* Password Management */}
               {supportsPasswordChange ? (
                 <div className="space-y-2.5 rounded-xl border border-border bg-background/60 p-3.5">
@@ -1252,60 +1182,6 @@ export function SettingsPage() {
           </Button>
         </div>
       </form>
-
-      {/* Confirm Disconnect Gmail Modal */}
-      <Modal
-        open={disconnectGmailOpen}
-        onOpenChange={setDisconnectGmailOpen}
-        title="Disconnect & revoke Gmail access?"
-        description="Revokes your read-only OAuth grant with Google. Existing imported subscriptions remain in your workspace."
-        size="sm"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDisconnectGmailOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              isLoading={isDisconnectingGmail}
-              onClick={() => {
-                setIsDisconnectingGmail(true)
-                void gmailService.disconnect().then((res) => {
-                  setIsDisconnectingGmail(false)
-                  setDisconnectGmailOpen(false)
-                  if (res.error) {
-                    notify({
-                      title: 'Disconnect failed',
-                      description: res.error.message,
-                      variant: 'error',
-                    })
-                    return
-                  }
-                  setGmailAccount(null)
-                  notify({
-                    title: 'Gmail disconnected',
-                    description: 'Read-only OAuth access revoked with Google.',
-                    variant: 'success',
-                  })
-                })
-              }}
-            >
-              Disconnect Gmail
-            </Button>
-          </div>
-        }
-      >
-        <p className="font-ui text-xs text-muted-foreground">
-          You can reconnect Gmail with read-only consent anytime from Settings or Discover Applications.
-        </p>
-      </Modal>
 
       {/* Confirm Remove Saved Payment Method Modal */}
       <Modal

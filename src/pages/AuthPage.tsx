@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, KeyRound, Mail, MailCheck, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, KeyRound, MailCheck } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { ANIMATION_EASING, ANIMATION_TIMING, popIn } from '@/animations'
@@ -11,7 +11,6 @@ import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { ROUTES } from '@/lib/constants'
-import { cn } from '@/lib/utils'
 import { isValidEmail, sanitizeInternalRedirect } from '@/utils/validation'
 
 export function AuthPage() {
@@ -29,8 +28,6 @@ export function AuthPage() {
     signIn,
     signInWithGoogle,
     signUp,
-    sendGmailOtp,
-    verifyGmailOtp,
     resendVerificationEmail,
     requestPasswordReset,
     updatePassword,
@@ -47,19 +44,15 @@ export function AuthPage() {
       ? 'update-password'
       : queryMode === 'signup'
         ? 'signup'
-        : queryMode === 'gmail-otp'
-          ? 'gmail-otp'
-          : queryMode === 'forgot-password'
-            ? 'forgot-password'
-            : 'signin'
+        : queryMode === 'forgot-password'
+          ? 'forgot-password'
+          : 'signin'
 
   const [mode, setMode] = useState<AuthMode>(resolvedInitialMode)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  const [otpCode, setOtpCode] = useState('')
-  const [otpSent, setOtpSent] = useState(false)
   const [resendCooldownSec, setResendCooldownSec] = useState(0)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [resetEmailSent, setResetEmailSent] = useState(false)
@@ -91,10 +84,6 @@ export function AuthPage() {
     clearError()
     setValidationError(null)
     setResetEmailSent(false)
-    setOtpCode('')
-    if (nextMode !== 'gmail-otp') {
-      setOtpSent(false)
-    }
     setMode(nextMode)
   }
 
@@ -103,43 +92,9 @@ export function AuthPage() {
     clearError()
     setValidationError(null)
 
-    if (mode === 'gmail-otp') {
-      if (!isValidEmail(email)) {
-        setValidationError('Enter a valid Gmail address.')
-        return
-      }
-      if (!otpSent) {
-        const ok = await sendGmailOtp(email, safeRedirect)
-        if (ok) {
-          setOtpSent(true)
-          setResendCooldownSec(60)
-          notify({
-            title: 'Gmail verification code sent',
-            description: `Check ${email} for your 6-digit code or sign-in link.`,
-            variant: 'info',
-          })
-        }
-        return
-      }
-      const cleanToken = otpCode.trim()
-      if (!/^\d{6,8}$/.test(cleanToken)) {
-        setValidationError('Enter the verification code sent to your Gmail.')
-        return
-      }
-      const verified = await verifyGmailOtp({ email, token: cleanToken, type: 'email' })
-      if (verified) {
-        notify({
-          title: 'Signed in with Gmail',
-          description: 'Welcome to your Subpilot workspace.',
-          variant: 'success',
-        })
-      }
-      return
-    }
-
     if (mode === 'forgot-password') {
       if (!isValidEmail(email)) {
-        setValidationError('Enter a valid Gmail address.')
+        setValidationError('Enter a valid email address.')
         return
       }
       const ok = await requestPasswordReset(email)
@@ -147,7 +102,7 @@ export function AuthPage() {
         setResetEmailSent(true)
         notify({
           title: 'Reset email sent',
-          description: 'Check your Gmail inbox for your Subpilot password recovery link.',
+          description: 'Check your inbox for your Subpilot password recovery link.',
           variant: 'info',
         })
       }
@@ -176,7 +131,7 @@ export function AuthPage() {
     }
 
     if (!isValidEmail(email)) {
-      setValidationError('Enter a valid Gmail address.')
+      setValidationError('Enter a valid email address.')
       return
     }
     if (password.length < 8) {
@@ -196,8 +151,8 @@ export function AuthPage() {
         setResendCooldownSec(60)
         switchMode('verify-email')
         notify({
-          title: 'Verification sent to your Gmail',
-          description: `Confirm ${email} using the verification code or link sent to your inbox.`,
+          title: 'Confirmation link sent',
+          description: `Open the confirmation link sent to ${email} to finish activating your account.`,
           variant: 'info',
         })
       } else {
@@ -221,28 +176,9 @@ export function AuthPage() {
     }
   }
 
-  const handleVerifySignupCode = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    clearError()
-    setValidationError(null)
-    const cleanToken = otpCode.trim()
-    if (!/^\d{6,8}$/.test(cleanToken)) {
-      setValidationError('Enter the verification code sent to your Gmail.')
-      return
-    }
-    const verified = await verifyGmailOtp({ email, token: cleanToken, type: 'signup' })
-    if (verified) {
-      notify({
-        title: 'Gmail verified',
-        description: 'Your Subpilot account is now active.',
-        variant: 'success',
-      })
-    }
-  }
-
   const handleResendVerification = async () => {
     if (!isValidEmail(email)) {
-      setValidationError('Enter your Gmail address first so we can resend verification.')
+      setValidationError('Enter your email address first so we can resend the confirmation link.')
       return
     }
     if (resendCooldownSec > 0) return
@@ -252,29 +188,9 @@ export function AuthPage() {
     if (ok) {
       setResendCooldownSec(60)
       notify({
-        title: 'Verification email resent',
-        description: `A fresh confirmation link & code was sent to ${email}.`,
+        title: 'Confirmation email resent',
+        description: `A fresh confirmation link was sent to ${email}.`,
         variant: 'success',
-      })
-    }
-  }
-
-  const handleSwitchToGmailOtpFromError = async () => {
-    if (!isValidEmail(email)) {
-      switchMode('gmail-otp')
-      return
-    }
-    clearError()
-    setValidationError(null)
-    setMode('gmail-otp')
-    const ok = await sendGmailOtp(email, safeRedirect)
-    if (ok) {
-      setOtpSent(true)
-      setResendCooldownSec(60)
-      notify({
-        title: 'Gmail verification code sent',
-        description: `Enter the code sent to ${email} to sign in immediately.`,
-        variant: 'info',
       })
     }
   }
@@ -283,24 +199,22 @@ export function AuthPage() {
     error?.message.toLowerCase().includes('confirm') ||
     error?.code === 'email_not_confirmed'
 
-  const showMethodSwitcher = mode === 'signin' || mode === 'signup' || mode === 'gmail-otp'
+  const showMethodSwitcher = mode === 'signin' || mode === 'signup'
 
   const headerTitle: Record<AuthMode, string> = {
-    signin: 'Sign in with Gmail',
+    signin: 'Sign in to Subpilot',
     signup: 'Create your Subpilot account',
-    'gmail-otp': 'Continue with Gmail code',
     'forgot-password': 'Reset your password',
     'update-password': 'Set a new password',
-    'verify-email': 'Verify your Gmail',
+    'verify-email': 'Confirm your email',
   }
 
   const headerDesc: Record<AuthMode, string> = {
-    signin: 'Sign in using your Gmail address and password.',
-    signup: 'Any user can sign up with their own Gmail address in seconds.',
-    'gmail-otp': 'Sign up or sign in with a verification link or code sent to your Gmail.',
-    'forgot-password': 'Enter your Gmail address and we will send a recovery link.',
+    signin: 'Sign in using your email and password or Google.',
+    signup: 'Create your Subpilot workspace account in seconds.',
+    'forgot-password': 'Enter your email address and we will send a recovery link.',
     'update-password': 'Choose a strong password of at least 8 characters.',
-    'verify-email': 'Click the link or enter the verification code sent to your Gmail inbox.',
+    'verify-email': 'Open the confirmation link sent to your inbox, then continue into Subpilot.',
   }
 
   return (
@@ -373,53 +287,16 @@ export function AuthPage() {
                   <span>Continue with Google</span>
                 </Button>
                 <p className="text-center text-[11px] leading-relaxed text-muted-foreground">
-                  Google Sign-In authenticates your identity only — Gmail inbox scanning requires a separate read-only consent inside your workspace.
+                  Sign in quickly with Google, or use your email and password below.
                 </p>
 
                 <div className="relative flex items-center py-0.5">
                   <div className="h-px flex-1 bg-border" />
                   <span className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Or use Gmail directly
+                    Or continue with email
                   </span>
                   <div className="h-px flex-1 bg-border" />
                 </div>
-
-                <div
-                  role="tablist"
-                  aria-label="Gmail authentication method"
-                  className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background/60 p-1"
-                >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signin' || mode === 'signup'}
-                  onClick={() => switchMode(mode === 'signup' ? 'signup' : 'signin')}
-                  className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
-                    mode === 'signin' || mode === 'signup'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Gmail &amp; Password</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'gmail-otp'}
-                  onClick={() => switchMode('gmail-otp')}
-                  className={cn(
-                    'flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all',
-                    mode === 'gmail-otp'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Gmail One-Time Code</span>
-                </button>
-              </div>
               </>
             )}
 
@@ -438,30 +315,19 @@ export function AuthPage() {
                     code={error.code}
                   />
                   {isEmailNotConfirmedError && (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="w-full"
-                        isLoading={resendingEmail}
-                        disabled={resendCooldownSec > 0}
-                        onClick={() => void handleResendVerification()}
-                      >
-                        {resendCooldownSec > 0
-                          ? `Resend in ${resendCooldownSec}s`
-                          : 'Resend verification email'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="w-full"
-                        onClick={() => void handleSwitchToGmailOtpFromError()}
-                      >
-                        Sign in via Gmail code
-                      </Button>
-                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      isLoading={resendingEmail}
+                      disabled={resendCooldownSec > 0}
+                      onClick={() => void handleResendVerification()}
+                    >
+                      {resendCooldownSec > 0
+                        ? `Resend confirmation in ${resendCooldownSec}s`
+                        : 'Resend confirmation email'}
+                    </Button>
                   )}
                 </motion.div>
               )}
@@ -474,13 +340,12 @@ export function AuthPage() {
                 </div>
                 <div className="space-y-1">
                   <p className="font-heading text-sm font-semibold text-foreground">
-                    Check your Gmail inbox
+                    Check your inbox
                   </p>
                   <p className="font-ui text-xs text-muted-foreground">
-                    Open the email sent to{' '}
-                    <span className="font-semibold text-foreground">{email}</span> and click{' '}
-                    <strong className="text-foreground">Confirm email address</strong>—or enter the
-                    6-digit code below if included in your email.
+                    Open the confirmation link sent to{' '}
+                    <span className="font-semibold text-foreground">{email}</span>, then sign in
+                    directly below.
                   </p>
                 </div>
 
@@ -494,30 +359,16 @@ export function AuthPage() {
                       const ok = await signIn({ email, password })
                       if (ok) {
                         notify({
-                          title: 'Gmail confirmed',
+                          title: 'Email confirmed',
                           description: 'Signed in to your Subpilot workspace.',
                           variant: 'success',
                         })
                       }
                     }}
                   >
-                    I clicked the link in Gmail — Sign in
+                    I clicked the confirmation link — Sign in
                   </Button>
                 )}
-
-                <form onSubmit={(event) => void handleVerifySignupCode(event)} className="space-y-3 text-left">
-                  <FormField
-                    label="Verification Code (if shown in email)"
-                    inputMode="numeric"
-                    placeholder="Enter 6-digit code from Gmail"
-                    value={otpCode}
-                    onChange={(event) => setOtpCode(event.target.value)}
-                    error={validationError ?? undefined}
-                  />
-                  <Button type="submit" variant={password.length >= 8 ? 'secondary' : 'default'} className="w-full" isLoading={isLoading}>
-                    Verify Code &amp; Continue
-                  </Button>
-                </form>
 
                 <div className="flex flex-col gap-2">
                   <Button
@@ -530,7 +381,7 @@ export function AuthPage() {
                   >
                     {resendCooldownSec > 0
                       ? `Resend available in ${resendCooldownSec}s`
-                      : 'Resend verification email'}
+                      : 'Resend confirmation email'}
                   </Button>
                   <Button
                     type="button"
@@ -548,7 +399,7 @@ export function AuthPage() {
                   <div className="space-y-3 rounded-xl border border-success/30 bg-success/[0.06] p-4 text-center">
                     <CheckCircle2 className="mx-auto h-6 w-6 text-success" aria-hidden="true" />
                     <p className="font-heading text-sm font-semibold text-foreground">
-                      Check your Gmail inbox
+                      Check your inbox
                     </p>
                     <p className="font-ui text-xs text-muted-foreground">
                       If an account exists for <span className="font-medium text-foreground">{email}</span>,
@@ -594,56 +445,14 @@ export function AuthPage() {
 
                     {mode !== 'update-password' && (
                       <FormField
-                        label="Gmail / Email"
+                        label="Email"
                         type="email"
                         required
-                        placeholder="you@gmail.com"
+                        placeholder="you@example.com"
                         value={email}
                         onChange={(event) => setEmail(event.target.value)}
                         autoComplete="email"
-                        disabled={mode === 'gmail-otp' && otpSent}
                       />
-                    )}
-
-                    {mode === 'gmail-otp' && otpSent && (
-                      <div className="space-y-2">
-                        <FormField
-                          label="Gmail Verification Code"
-                          inputMode="numeric"
-                          required
-                          placeholder="6-digit code from Gmail"
-                          value={otpCode}
-                          onChange={(event) => setOtpCode(event.target.value)}
-                          error={validationError ?? undefined}
-                        />
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setOtpSent(false)
-                              setOtpCode('')
-                              setValidationError(null)
-                            }}
-                            className="hover:text-foreground hover:underline"
-                          >
-                            Use a different Gmail
-                          </button>
-                          <button
-                            type="button"
-                            disabled={resendCooldownSec > 0 || isLoading}
-                            onClick={() => {
-                              void sendGmailOtp(email, safeRedirect).then((ok) => {
-                                if (ok) setResendCooldownSec(60)
-                              })
-                            }}
-                            className="text-primary hover:underline disabled:opacity-50"
-                          >
-                            {resendCooldownSec > 0
-                              ? `Resend code in ${resendCooldownSec}s`
-                              : 'Resend code'}
-                          </button>
-                        </div>
-                      </div>
                     )}
 
                     {(mode === 'signin' || mode === 'signup' || mode === 'update-password') && (
@@ -688,10 +497,9 @@ export function AuthPage() {
                       />
                     )}
 
-                    {(mode === 'forgot-password' || (mode === 'gmail-otp' && !otpSent)) &&
-                      validationError && (
-                        <p className="text-xs font-medium text-destructive">{validationError}</p>
-                      )}
+                    {mode === 'forgot-password' && validationError && (
+                      <p className="text-xs font-medium text-destructive">{validationError}</p>
+                    )}
 
                     <Button
                       type="submit"
@@ -703,13 +511,9 @@ export function AuthPage() {
                         ? 'Sign in'
                         : mode === 'signup'
                           ? 'Create account'
-                          : mode === 'gmail-otp'
-                            ? otpSent
-                              ? 'Verify & Sign in'
-                              : 'Send Gmail code'
-                            : mode === 'forgot-password'
-                              ? 'Send reset link'
-                              : 'Update password'}
+                          : mode === 'forgot-password'
+                            ? 'Send reset link'
+                            : 'Update password'}
                     </Button>
                   </form>
                 )}
@@ -730,16 +534,6 @@ export function AuthPage() {
                       className="font-medium text-primary hover:underline"
                     >
                       Back to sign in
-                    </button>
-                  )}
-
-                  {mode === 'signin' && (
-                    <button
-                      type="button"
-                      onClick={() => switchMode('gmail-otp')}
-                      className="hover:text-foreground hover:underline"
-                    >
-                      Sign in without password →
                     </button>
                   )}
                 </div>

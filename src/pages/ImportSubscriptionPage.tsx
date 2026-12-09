@@ -1,15 +1,9 @@
 import {
-  AlertTriangle,
-  Check,
   CheckCircle2,
-  Copy,
   ExternalLink,
   Eye,
   FileUp,
-  Inbox,
   Layers,
-  Link2Off,
-  MailCheck,
   Pencil,
   Plus,
   RefreshCw,
@@ -18,7 +12,6 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
-  XCircle,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -26,14 +19,12 @@ import {
   DropdownSelect,
   EmptyState,
   FormField,
-  Modal,
   SectionAmbientGlow,
   ServiceAvatar,
 } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { findDuplicateSubscription } from '@/features/import/gmailParser'
 import { ImportWorkflowModal } from '@/features/import/ImportWorkflowModal'
 import { PlanCatalogueModal } from '@/features/import/PlanCatalogueModal'
 import {
@@ -48,8 +39,6 @@ import { AppLayout } from '@/layouts/AppLayout'
 import {
   BILLING_CYCLE_LABELS,
   DEFAULT_CURRENCY,
-  DETECTION_STATUS_CATEGORY_LABELS,
-  EMAIL_CATEGORY_LABELS,
   INTEGRATION_STATE_LABELS,
   PAYMENT_INTEGRATION_LABELS,
   PAYMENT_METHOD_SUGGESTIONS,
@@ -63,21 +52,16 @@ import {
   getCategoryLabel,
 } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import { env } from '@/lib/env'
 import {
   gmailService,
   intelligenceService,
   paymentService,
   subscriptionService,
 } from '@/services'
-import { authService } from '@/services/authService'
 import type {
   BillingCycle,
-  ConnectedEmailAccount,
   CreateSubscriptionInput,
-  DetectedSubscription,
   DirectoryService,
-  EmailSyncJob,
   PaymentIntegrationStatus,
   SelectOption,
   ServiceEvidenceCheckResult,
@@ -93,7 +77,7 @@ import { formatCurrencyFromCents } from '@/utils/currency'
 import { formatShortDate } from '@/utils/date'
 import { isValidOptionalUrl, normalizeWebsiteUrl } from '@/utils/validation'
 
-type ImportTab = 'directory' | 'workspace' | 'gmail' | 'custom'
+type ImportTab = 'directory' | 'workspace' | 'custom'
 
 const CATEGORY_OPTIONS: readonly SelectOption<SubscriptionCategory>[] = (
   Object.entries(SUBSCRIPTION_CATEGORY_LABELS) as [SubscriptionCategory, string][]
@@ -147,10 +131,9 @@ export function ImportSubscriptionPage() {
   const initialTab = useMemo<ImportTab>(() => {
     const params = new URLSearchParams(location.search)
     const tab = params.get('tab')
-    if (tab === 'gmail' || tab === 'custom' || tab === 'directory' || tab === 'workspace') {
+    if (tab === 'custom' || tab === 'directory' || tab === 'workspace') {
       return tab
     }
-    if (params.get('code') && params.get('state')) return 'gmail'
     return 'directory'
   }, [location.search])
 
@@ -180,25 +163,8 @@ export function ImportSubscriptionPage() {
   const [editingWorkspaceSub, setEditingWorkspaceSub] = useState<Subscription | null>(null)
   const [workspaceBusyId, setWorkspaceBusyId] = useState<string | null>(null)
 
-  const [oauthConfigured, setOauthConfigured] = useState(false)
-  const [supabaseGoogleEnabled, setSupabaseGoogleEnabled] = useState(false)
-  const [missingOauthSecrets, setMissingOauthSecrets] = useState<string[]>([])
-  const [oauthSetupError, setOauthSetupError] = useState<string | null>(null)
-  const [copiedRedirectUri, setCopiedRedirectUri] = useState(false)
-  const [gmailAccount, setGmailAccount] = useState<ConnectedEmailAccount | null>(null)
-  const [detections, setDetections] = useState<DetectedSubscription[]>([])
-  const [syncJobs, setSyncJobs] = useState<EmailSyncJob[]>([])
-  const [gmailLoading, setGmailLoading] = useState(true)
-  const [consentModalOpen, setConsentModalOpen] = useState(false)
-  const [isConnectingGmail, setIsConnectingGmail] = useState(false)
-  const [isSyncingGmail, setIsSyncingGmail] = useState(false)
-  const [isLoadingMoreEmails, setIsLoadingMoreEmails] = useState(false)
-  const [showReviewedDetections, setShowReviewedDetections] = useState(false)
-  const [processingDetectionId, setProcessingDetectionId] = useState<string | null>(null)
-
   // Custom / Prefilled form state
   const [sourceTag, setSourceTag] = useState<SubscriptionSource>('manual')
-  const [pendingDetectionId, setPendingDetectionId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [vendor, setVendor] = useState('')
   const [planName, setPlanName] = useState('')
@@ -223,16 +189,12 @@ export function ImportSubscriptionPage() {
   const [isSubmittingCustom, setIsSubmittingCustom] = useState(false)
   const [customError, setCustomError] = useState<string | null>(null)
 
-  const loadDirectoryAndGmail = useCallback(async () => {
-    const [dirRes, plansRes, reqsRes, subSyncRes, oauthRes, googleEnabled, detRes, jobsRes, prefRes] = await Promise.all([
+  const loadDirectory = useCallback(async () => {
+    const [dirRes, plansRes, reqsRes, subSyncRes, prefRes] = await Promise.all([
       gmailService.listDirectoryServices(),
       gmailService.listServicePlans(),
       gmailService.listImportRequests(user?.id ?? null),
       gmailService.listSubscriptionSyncJobs(user?.id ?? null),
-      gmailService.getOAuthStatus(),
-      authService.isGoogleProviderEnabled(),
-      gmailService.listDetections(user?.id ?? null),
-      gmailService.listSyncJobs(user?.id ?? null),
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
     ])
     setDirectoryServices(dirRes.data ?? [])
@@ -241,15 +203,6 @@ export function ImportSubscriptionPage() {
     setImportRequests(reqsRes.data ?? [])
     setSubSyncJobs(subSyncRes.data ?? [])
     setDirectoryLoading(false)
-    setSupabaseGoogleEnabled(googleEnabled)
-    if (oauthRes.data) {
-      setOauthConfigured(oauthRes.data.oauthConfigured)
-      setMissingOauthSecrets(oauthRes.data.missingSecrets ?? [])
-      if (oauthRes.data.oauthConfigured || googleEnabled) {
-        setOauthSetupError(null)
-      }
-      setGmailAccount(oauthRes.data.account)
-    }
     if (prefRes.data?.defaultCurrency) {
       setDefaultCurrencyPref(prefRes.data.defaultCurrency)
       setCurrency((prev) => prev || prefRes.data!.defaultCurrency)
@@ -258,54 +211,17 @@ export function ImportSubscriptionPage() {
       setDefaultReminderPref(prefRes.data.defaultReminderDays)
       setReminderDays(String(prefRes.data.defaultReminderDays))
     }
-    setDetections(detRes.data ?? [])
-    setSyncJobs(jobsRes.data ?? [])
-    setGmailLoading(false)
   }, [user?.email, user?.id])
 
   useEffect(() => {
     let active = true
     void Promise.resolve().then(() => {
-      if (active) return loadDirectoryAndGmail()
+      if (active) return loadDirectory()
     })
     return () => {
       active = false
     }
-  }, [loadDirectoryAndGmail])
-
-  // Complete Google OAuth code exchange when redirected back to /import
-  useEffect(() => {
-    const params = new URLSearchParams(location.search)
-    const code = params.get('code')
-    const state = params.get('state')
-    if (!code || !state || !user?.id) return
-
-    let active = true
-    const redirectUri = `${window.location.origin}${ROUTES.import}`
-    void gmailService.exchangeOAuthCode(code, state, redirectUri).then((res) => {
-      if (!active) return
-      window.history.replaceState({}, document.title, `${ROUTES.import}?tab=gmail`)
-      setActiveTab('gmail')
-      if (res.error || !res.data) {
-        notify({
-          title: 'Gmail connection failed',
-          description: res.error?.message || 'Unable to verify Google OAuth response.',
-          variant: 'error',
-        })
-        return
-      }
-      setGmailAccount(res.data)
-      notify({
-        title: 'Gmail connected (Read-Only)',
-        description: `Connected ${res.data.email}. Run Sync Inbox to discover subscriptions.`,
-        variant: 'success',
-      })
-      void loadDirectoryAndGmail()
-    })
-    return () => {
-      active = false
-    }
-  }, [loadDirectoryAndGmail, location.search, notify, user?.id])
+  }, [loadDirectory])
 
   const filteredDirectory = useMemo(() => {
     const q = directoryQuery.trim().toLowerCase()
@@ -335,24 +251,8 @@ export function ImportSubscriptionPage() {
     })
   }, [allSubscriptions, showArchivedWorkspace, subscriptions, workspaceCategory, workspaceQuery, workspaceStatus])
 
-  const pendingDetections = useMemo(
-    () => detections.filter((d) => d.reviewStatus === 'pending'),
-    [detections],
-  )
-
-  const reviewedDetections = useMemo(
-    () => detections.filter((d) => d.reviewStatus !== 'pending'),
-    [detections],
-  )
-
-  const latestNextPageToken = useMemo(
-    () => syncJobs.find((job) => job.status === 'completed' && job.nextPageToken)?.nextPageToken ?? null,
-    [syncJobs],
-  )
-
   const prefillCustomFromDirectory = (svc: DirectoryService) => {
     setSourceTag('directory')
-    setPendingDetectionId(null)
     setName(svc.name)
     setVendor(svc.name)
     setPlanName('')
@@ -454,7 +354,7 @@ export function ImportSubscriptionPage() {
         description: res.error?.message || 'Unable to synchronize subscription status right now.',
         variant: res.error?.code === 'RATE_LIMITED' ? 'warning' : 'error',
       })
-      void loadDirectoryAndGmail()
+      void loadDirectory()
       return
     }
     notify({
@@ -462,7 +362,7 @@ export function ImportSubscriptionPage() {
       description: `Checked ${res.data.servicesChecked} service(s), updated ${res.data.statusesUpdated} status(es), flagged ${res.data.conflictsDetected} conflict(s).`,
       variant: res.data.conflictsDetected > 0 || res.data.failuresCount > 0 ? 'warning' : 'success',
     })
-    void loadDirectoryAndGmail()
+    void loadDirectory()
   }
 
   const toggleServiceSelection = (serviceId: string) => {
@@ -509,7 +409,7 @@ export function ImportSubscriptionPage() {
 
     const evRes = await gmailService.checkServiceEvidence({
       serviceIds: selectedServiceIds,
-      runLiveGmailSearch: gmailAccount?.status === 'connected',
+      runLiveGmailSearch: false,
     })
     setIsImportingSelected(false)
 
@@ -521,8 +421,8 @@ export function ImportSubscriptionPage() {
       title: `Checked ${selectedSvcs.length} service(s)`,
       description:
         importedCount > 0
-          ? `Imported ${importedCount} new subscription(s) and verified Gmail/provider evidence.`
-          : 'Updated Gmail and provider evidence status for selected services.',
+          ? `Imported ${importedCount} new subscription(s) and checked provider integration status.`
+          : 'Updated provider integration status for selected services.',
       variant: 'success',
     })
   }
@@ -531,7 +431,7 @@ export function ImportSubscriptionPage() {
     setIsCheckingEvidence(true)
     const res = await gmailService.checkServiceEvidence({
       serviceIds: filteredDirectory.map((s) => s.id),
-      runLiveGmailSearch: gmailAccount?.status === 'connected',
+      runLiveGmailSearch: false,
     })
     setIsCheckingEvidence(false)
     if (res.error || !res.data) {
@@ -544,8 +444,8 @@ export function ImportSubscriptionPage() {
     }
     setEvidenceResults(res.data.results)
     notify({
-      title: 'Service evidence check complete',
-      description: `Evaluated ${res.data.results.length} service(s) against ${res.data.gmailConnected ? 'connected Gmail & provider adapters' : 'directory & checkout records'}.`,
+      title: 'Service check complete',
+      description: `Evaluated ${res.data.results.length} service(s) against directory & checkout records.`,
       variant: 'success',
     })
   }
@@ -581,237 +481,15 @@ export function ImportSubscriptionPage() {
     const evRes = await gmailService.checkServiceEvidence({
       serviceIds: [svc.id],
       subscriptionId: res.data.id,
-      runLiveGmailSearch: gmailAccount?.status === 'connected',
+      runLiveGmailSearch: false,
     })
     if (evRes.data?.results) {
       setEvidenceResults(evRes.data.results)
     }
     notify({
       title: `${svc.name} (${plan.planName}) tracked`,
-      description: 'Added with regional plan details and checked for Gmail evidence.',
+      description: 'Added with regional plan details to your workspace.',
       variant: 'success',
-    })
-  }
-
-  const handleConnectGmail = () => {
-    setOauthSetupError(null)
-    setConsentModalOpen(true)
-  }
-
-  const confirmAndRedirectGmailOAuth = async () => {
-    setIsConnectingGmail(true)
-    setOauthSetupError(null)
-    if (oauthConfigured) {
-      const redirectUri = `${window.location.origin}${ROUTES.import}`
-      const res = await gmailService.getAuthorizeUrl(redirectUri)
-      if (!res.error && res.data?.authorizeUrl) {
-        window.location.href = res.data.authorizeUrl
-        return
-      }
-      if (res.error?.code !== 'GMAIL_OAUTH_NOT_CONFIGURED') {
-        setIsConnectingGmail(false)
-        setOauthSetupError(
-          res.error?.message || 'Unable to start direct Google OAuth flow.',
-        )
-        return
-      }
-      setOauthConfigured(false)
-    }
-
-    const providers = Array.isArray(user?.app_metadata?.providers)
-      ? user.app_metadata.providers.map(String)
-      : []
-    const hasGoogleIdentity =
-      providers.includes('google') || user?.app_metadata?.provider === 'google'
-
-    const sbOAuthRes = await authService.connectGmailWithSupabaseOAuth(
-      `${ROUTES.import}?tab=gmail`,
-      !hasGoogleIdentity,
-    )
-    setIsConnectingGmail(false)
-    if (sbOAuthRes.error) {
-      setOauthSetupError(sbOAuthRes.error.message)
-      notify({
-        title: 'Gmail OAuth issue',
-        description: sbOAuthRes.error.message,
-        variant: 'warning',
-      })
-    }
-  }
-
-  const expectedRedirectUri =
-    typeof window !== 'undefined' ? `${window.location.origin}${ROUTES.import}` : `${ROUTES.import}`
-
-  const handleCopyRedirectUri = async () => {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return
-    await navigator.clipboard.writeText(expectedRedirectUri)
-    setCopiedRedirectUri(true)
-    setTimeout(() => setCopiedRedirectUri(false), 2000)
-  }
-
-  const handleDisconnectGmail = async () => {
-    const res = await gmailService.disconnect()
-    if (res.error) {
-      notify({ title: 'Disconnect failed', description: res.error.message, variant: 'error' })
-      return
-    }
-    setGmailAccount(null)
-    notify({ title: 'Gmail disconnected', description: 'Read-only access revoked with Google and tokens removed.', variant: 'success' })
-    void loadDirectoryAndGmail()
-  }
-
-  const handleSyncGmail = async (pageToken?: string) => {
-    if (pageToken) {
-      setIsLoadingMoreEmails(true)
-    } else {
-      setIsSyncingGmail(true)
-    }
-    const res = await gmailService.syncNow(pageToken)
-    setIsSyncingGmail(false)
-    setIsLoadingMoreEmails(false)
-    if (res.error || !res.data) {
-      notify({
-        title: 'Gmail sync issue',
-        description: res.error?.message || 'Unable to sync Gmail right now.',
-        variant: 'error',
-      })
-      return
-    }
-    notify({
-      title: pageToken ? 'Loaded older Gmail batch' : 'Gmail scan complete',
-      description: `Scanned ${res.data.messagesScanned} emails and queued ${res.data.detectionsCreated} possible detections for review.`,
-      variant: 'success',
-    })
-    void loadDirectoryAndGmail()
-  }
-
-  const prefillCustomFromDetection = (det: DetectedSubscription) => {
-    setSourceTag('gmail_discovery')
-    setPendingDetectionId(det.id)
-    setName(det.serviceName)
-    setVendor(det.serviceName)
-    setPlanName(det.planName ?? '')
-    setCategory(det.category)
-    setBillingCycle(det.billingCycle ?? 'monthly')
-    setCurrency(det.currency || defaultCurrencyPref)
-    setAmountInput(
-      typeof det.amountCents === 'number'
-        ? (det.amountCents / 100).toFixed(2).replace(/\.00$/, '')
-        : '',
-    )
-    setStatus(det.detectedStatus)
-    setNextBillingDate(det.nextBillingDate || defaultNextBillingDate())
-    setPaymentMethod(det.paymentMethod ?? 'UPI')
-    setPaymentIntegrationStatus('external_only')
-    setNotes(
-      `Discovered from Gmail (${EMAIL_CATEGORY_LABELS[det.emailCategory]}): "${det.subject}"`,
-    )
-    setActiveTab('custom')
-  }
-
-  const handleConfirmDetection = async (det: DetectedSubscription) => {
-    if (det.amountCents === null || !det.nextBillingDate) {
-      notify({
-        title: 'Review details before confirming',
-        description: 'Some billing details were not found in the email. Fill them in and save.',
-        variant: 'info',
-      })
-      prefillCustomFromDetection(det)
-      return
-    }
-
-    setProcessingDetectionId(det.id)
-    const duplicate = findDuplicateSubscription(det, subscriptions)
-
-    if (duplicate) {
-      const updRes = await updateSubscription(duplicate.id, {
-        amountCents: det.amountCents,
-        status: det.detectedStatus,
-        nextBillingDate: det.nextBillingDate,
-        planName: det.planName ?? duplicate.planName,
-        paymentMethod: det.paymentMethod ?? duplicate.paymentMethod,
-      })
-      setProcessingDetectionId(null)
-      if (updRes.error) {
-        notify({ title: 'Update failed', description: updRes.error.message, variant: 'error' })
-        return
-      }
-      await gmailService.updateDetectionReview(det.id, 'confirmed', duplicate.id)
-      await paymentService.appendActivityLog(
-        user?.id ?? null,
-        duplicate.id,
-        'gmail_detection_confirmed',
-        `Updated from Gmail (${EMAIL_CATEGORY_LABELS[det.emailCategory]})`,
-        'gmail_discovery',
-      )
-      notify({
-        title: `Updated ${duplicate.name}`,
-        description: 'Matched existing subscription and applied verified email details.',
-        variant: 'success',
-      })
-      void loadDirectoryAndGmail()
-      return
-    }
-
-    const createRes = await createSubscription({
-      name: det.serviceName,
-      vendor: det.serviceName,
-      planName: det.planName,
-      category: det.category,
-      amountCents: det.amountCents,
-      currency: det.currency || defaultCurrencyPref,
-      billingCycle: det.billingCycle ?? 'monthly',
-      status: det.detectedStatus,
-      nextBillingDate: det.nextBillingDate,
-      paymentMethod: det.paymentMethod,
-      source: 'gmail_discovery',
-      paymentIntegrationStatus: 'external_only',
-      reminderDaysBefore: defaultReminderPref,
-      notes: `Discovered from Gmail (${EMAIL_CATEGORY_LABELS[det.emailCategory]}): ${det.subject}`,
-    })
-    setProcessingDetectionId(null)
-    if (createRes.error || !createRes.data) {
-      notify({
-        title: 'Import failed',
-        description: createRes.error?.message || 'Could not confirm subscription.',
-        variant: 'error',
-      })
-      return
-    }
-
-    await gmailService.updateDetectionReview(det.id, 'confirmed', createRes.data.id)
-    await paymentService.appendActivityLog(
-      user?.id ?? null,
-      createRes.data.id,
-      'gmail_detection_confirmed',
-      `Confirmed from Gmail (${EMAIL_CATEGORY_LABELS[det.emailCategory]})`,
-      'gmail_discovery',
-    )
-    notify({
-      title: `${det.serviceName} confirmed`,
-      description: 'Added to your active Subpilot subscriptions.',
-      variant: 'success',
-    })
-    void loadDirectoryAndGmail()
-  }
-
-  const handleDismissDetection = async (
-    det: DetectedSubscription,
-    action: 'ignored' | 'not_subscription',
-  ) => {
-    setProcessingDetectionId(det.id)
-    const res = await gmailService.updateDetectionReview(det.id, action)
-    setProcessingDetectionId(null)
-    if (res.error) {
-      notify({ title: 'Action failed', description: res.error.message, variant: 'error' })
-      return
-    }
-    setDetections((prev) =>
-      prev.map((item) => (item.id === det.id ? { ...item, reviewStatus: action } : item)),
-    )
-    notify({
-      title: action === 'not_subscription' ? 'Marked as not a subscription' : 'Detection ignored',
-      variant: 'info',
     })
   }
 
@@ -920,15 +598,12 @@ export function ImportSubscriptionPage() {
       return
     }
 
-    if (pendingDetectionId) {
-      await gmailService.updateDetectionReview(pendingDetectionId, 'confirmed', res.data.id)
-    }
     await paymentService.appendActivityLog(
       user?.id ?? null,
       res.data.id,
       'created',
-      `Added via ${sourceTag === 'gmail_discovery' ? 'Gmail Discovery' : sourceTag === 'directory' ? 'Directory' : 'Custom Application Import'}`,
-      sourceTag === 'gmail_discovery' ? 'gmail_discovery' : 'user',
+      `Added via ${sourceTag === 'directory' ? 'Directory' : 'Custom Application Import'}`,
+      'user',
     )
 
     setIsSubmittingCustom(false)
@@ -939,55 +614,17 @@ export function ImportSubscriptionPage() {
         : 'Your subscription is now tracked in your Subpilot workspace.',
       variant: 'success',
     })
-    void loadDirectoryAndGmail()
+    void loadDirectory()
     setActiveTab('workspace')
   }
 
   return (
     <AppLayout
       title="Discover Applications"
-      subtitle="Search global & custom subscription apps, check Gmail discovery & provider integrations, and import into My Applications."
+      subtitle="Search global & custom subscription apps, inspect provider integrations, and import into My Applications."
     >
       <div className="relative space-y-6">
         <SectionAmbientGlow tone="dual" />
-
-        {/* Quick Gmail Connection Banner across Discovery Hub */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/70 px-4 py-3">
-          <div className="flex items-center gap-2.5 text-xs">
-            <MailCheck
-              className={cn(
-                'h-4 w-4 shrink-0',
-                gmailAccount?.status === 'connected' ? 'text-emerald-400' : 'text-primary',
-              )}
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-semibold text-foreground">
-                {gmailAccount?.status === 'connected'
-                  ? `Gmail Connected (Read-Only): ${gmailAccount.email}`
-                  : 'Connect Gmail (Read-Only) for Automatic Status Evidence'}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                {gmailAccount?.status === 'connected'
-                  ? 'Imported services automatically check Gmail billing emails alongside provider adapters.'
-                  : 'Subpilot requests gmail.readonly consent to check receipts & trial emails — never modifies mail.'}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {gmailAccount?.status === 'connected' ? (
-              <Button size="sm" variant="outline" onClick={() => void handleSyncGmail()} isLoading={isSyncingGmail}>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Sync Inbox</span>
-              </Button>
-            ) : (
-              <Button size="sm" onClick={() => void handleConnectGmail()} isLoading={isConnectingGmail} disabled={gmailLoading}>
-                <MailCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Connect Gmail</span>
-              </Button>
-            )}
-          </div>
-        </div>
 
         {/* 3-Tab Switcher */}
         <div
@@ -998,11 +635,6 @@ export function ImportSubscriptionPage() {
           {[
             { id: 'directory' as const, label: `Application Directory (${directoryServices.length})`, icon: Search },
             { id: 'workspace' as const, label: `My Workspace (${subscriptions.length})`, icon: Layers },
-            {
-              id: 'gmail' as const,
-              label: `Gmail Discovery${pendingDetections.length > 0 ? ` (${pendingDetections.length})` : ''}`,
-              icon: MailCheck,
-            },
             { id: 'custom' as const, label: 'Custom Application', icon: Plus },
           ].map((tab) => {
             const Icon = tab.icon
@@ -1162,7 +794,7 @@ export function ImportSubscriptionPage() {
                       variant="outline"
                       onClick={() => {
                         setDirectoryLoading(true)
-                        void loadDirectoryAndGmail()
+                        void loadDirectory()
                       }}
                     >
                       Retry Directory Load
@@ -1191,13 +823,6 @@ export function ImportSubscriptionPage() {
                           (s.serviceId === svc.id ||
                             s.name.toLowerCase() === svc.name.toLowerCase()),
                       )
-                      const matchedDetection = detections.find((d) => {
-                        const haystack = `${d.serviceName} ${d.senderEmail} ${d.subject}`.toLowerCase()
-                        return (
-                          haystack.includes(svc.name.toLowerCase()) ||
-                          haystack.includes(svc.slug.toLowerCase())
-                        )
-                      })
                       return (
                         <div
                           key={svc.id}
@@ -1228,11 +853,6 @@ export function ImportSubscriptionPage() {
                                   <p className="text-sm font-semibold text-foreground">{svc.name}</p>
                                   {svc.isCustomService && <Badge variant="outline">Custom</Badge>}
                                   {alreadyTracked && <Badge variant="success">Imported</Badge>}
-                                  {matchedDetection && (
-                                    <Badge variant="warning" className="text-[10px]">
-                                      Gmail Match
-                                    </Badge>
-                                  )}
                                 </div>
                                 <p className="text-xs text-muted-foreground">
                                   {SUBSCRIPTION_CATEGORY_LABELS[svc.category]} ·{' '}
@@ -1272,15 +892,9 @@ export function ImportSubscriptionPage() {
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <div className="flex flex-wrap items-center gap-1">
                               <Badge
-                                variant={
-                                  svc.supportsDirectPayment
-                                    ? 'success'
-                                    : gmailAccount?.status === 'connected'
-                                      ? 'default'
-                                      : 'secondary'
-                                }
+                                variant={svc.supportsDirectPayment ? 'success' : 'secondary'}
                               >
-                                {describeProviderAdapter(svc, gmailAccount?.status === 'connected').title}
+                                {describeProviderAdapter(svc, false).title}
                               </Badge>
                               <Badge variant="outline" className="text-[10px]">
                                 {PURCHASE_AVAILABILITY_LABELS[svc.purchaseAvailability]}
@@ -1607,315 +1221,6 @@ export function ImportSubscriptionPage() {
           </div>
         )}
 
-        {/* TAB 3: GMAIL DISCOVERY */}
-        {activeTab === 'gmail' && (
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <CardTitle className="type-h4 flex items-center gap-2">
-                      <MailCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-                      Gmail Read-Only Discovery
-                    </CardTitle>
-                    <CardDescription>
-                      Automatically spot billing receipts, renewals, trial notices, and failed payments in your inbox.
-                    </CardDescription>
-                  </div>
-                  {gmailAccount?.status === 'connected' ? (
-                    <Badge variant="success">Connected: {gmailAccount.email}</Badge>
-                  ) : (
-                    <Badge variant="secondary">Not connected</Badge>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-xs leading-relaxed text-muted-foreground">
-                  <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-foreground">
-                    <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-                    Read-Only Privacy Guarantee (`gmail.readonly`)
-                  </p>
-                  <ul className="list-disc space-y-1 pl-4">
-                    <li>
-                      Subpilot requests only Google&apos;s <code className="text-foreground">gmail.readonly</code> scope to detect receipts, invoices, trial endings, cancellations, and billing failures.
-                    </li>
-                    <li>
-                      It can <strong>never send, edit, or delete</strong> emails, and never stores your Gmail password.
-                    </li>
-                    <li>
-                      OAuth tokens are encrypted server-side with AES-256-GCM and every candidate requires your confirmation before becoming a subscription.
-                    </li>
-                  </ul>
-                </div>
-
-                {!oauthConfigured && (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-                    <p className="font-semibold text-foreground">
-                      Google OAuth Server Credentials Pending
-                    </p>
-                    <p className="mt-1 text-muted-foreground">
-                      To enable live Gmail inbox authorization, configure{' '}
-                      <code className="text-foreground">GOOGLE_OAUTH_CLIENT_ID</code> and{' '}
-                      <code className="text-foreground">GOOGLE_OAUTH_CLIENT_SECRET</code> in Supabase Edge Function Secrets and add{' '}
-                      <code className="text-foreground">{`${window.location.origin}${ROUTES.import}`}</code> as an authorized redirect URI.
-                    </p>
-                  </div>
-                )}
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {gmailAccount?.status === 'connected' ? (
-                        <>
-                          <Button onClick={() => void handleSyncGmail()} isLoading={isSyncingGmail}>
-                            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                            <span>Sync Gmail Inbox Now</span>
-                          </Button>
-                          {latestNextPageToken && (
-                            <Button
-                              variant="outline"
-                              onClick={() => void handleSyncGmail(latestNextPageToken)}
-                              isLoading={isLoadingMoreEmails}
-                            >
-                              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                              <span>Scan Older Emails</span>
-                            </Button>
-                          )}
-                          <Button variant="outline" onClick={() => void handleDisconnectGmail()}>
-                            <Link2Off className="h-4 w-4" aria-hidden="true" />
-                            <span>Disconnect Gmail</span>
-                          </Button>
-                          {gmailAccount.lastSyncedAt && (
-                            <span className="text-xs text-muted-foreground">
-                              Last synced: {formatShortDate(gmailAccount.lastSyncedAt)}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <Button
-                          onClick={handleConnectGmail}
-                          isLoading={isConnectingGmail}
-                          disabled={gmailLoading}
-                        >
-                          <MailCheck className="h-4 w-4" aria-hidden="true" />
-                          <span>Connect Gmail (Read-Only)</span>
-                        </Button>
-                      )}
-                    </div>
-              </CardContent>
-            </Card>
-
-            {/* Pending Review Queue */}
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle className="type-h4">
-                      Discovery Review Queue ({pendingDetections.length})
-                    </CardTitle>
-                    <CardDescription>
-                      Unconfirmed detections never create subscriptions automatically. Confirm, edit, ignore, or dismiss below.
-                    </CardDescription>
-                  </div>
-                  {reviewedDetections.length > 0 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setShowReviewedDetections((v) => !v)}
-                    >
-                      {showReviewedDetections
-                        ? 'Hide reviewed'
-                        : `Show ${reviewedDetections.length} reviewed`}
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {pendingDetections.length === 0 ? (
-                  <EmptyState
-                    icon={Inbox}
-                    title="No pending Gmail detections"
-                    description={
-                      gmailAccount?.status === 'connected'
-                        ? 'Click Sync Gmail Inbox Now above to scan recent billing, trial, and receipt messages.'
-                        : 'Connect your Gmail account in read-only mode to discover subscriptions automatically.'
-                    }
-                  />
-                ) : (
-                  pendingDetections.map((det) => {
-                    const duplicate = findDuplicateSubscription(det, subscriptions)
-                    const busy = processingDetectionId === det.id
-                    return (
-                      <div
-                        key={det.id}
-                        className="rounded-xl border border-border bg-surface-elevated/60 p-4 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="flex items-start gap-3">
-                            <ServiceAvatar
-                              name={det.serviceName}
-                              category={det.category}
-                              websiteUrl={det.logoUrl ? undefined : undefined}
-                            />
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-medium uppercase tracking-wider text-primary">
-                                  Possible subscription detected
-                                </span>
-                                <Badge
-                                  variant={
-                                    det.detectionCategoryStatus === 'verified_active'
-                                      ? 'success'
-                                      : det.detectionCategoryStatus === 'likely_active'
-                                        ? 'default'
-                                        : det.detectionCategoryStatus === 'possibly_expired'
-                                          ? 'warning'
-                                          : det.detectionCategoryStatus === 'cancelled'
-                                            ? 'destructive'
-                                            : 'secondary'
-                                  }
-                                >
-                                  {DETECTION_STATUS_CATEGORY_LABELS[det.detectionCategoryStatus]}
-                                </Badge>
-                                <Badge
-                                  variant={
-                                    det.confidence === 'high'
-                                      ? 'success'
-                                      : det.confidence === 'medium'
-                                        ? 'warning'
-                                        : 'secondary'
-                                  }
-                                >
-                                  {det.confidence} confidence ({det.confidenceScore}%)
-                                </Badge>
-                                <Badge variant="secondary">
-                                  {EMAIL_CATEGORY_LABELS[det.emailCategory]}
-                                </Badge>
-                              </div>
-                              <p className="text-sm font-semibold text-foreground">
-                                {det.serviceName}
-                                {det.planName ? ` · ${det.planName}` : ''}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                From {det.senderEmail} · Subject: {det.subject}
-                              </p>
-                              <p className="text-[11px] text-muted-foreground">
-                                Evidence: {formatShortDate(det.evidenceDate)}
-                                {det.lastPaymentDate ? ` · Last paid: ${formatShortDate(det.lastPaymentDate)}` : ''}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="text-right">
-                            <p className="font-mono text-sm font-semibold text-foreground">
-                              {det.amountCents !== null
-                                ? formatCurrencyFromCents(
-                                    det.amountCents,
-                                    det.currency || DEFAULT_CURRENCY,
-                                  )
-                                : 'Amount not detected'}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {det.billingCycle
-                                ? BILLING_CYCLE_LABELS[det.billingCycle]
-                                : 'Cycle unknown'}{' '}
-                              ·{' '}
-                              {det.nextBillingDate
-                                ? `Next: ${formatShortDate(det.nextBillingDate)}`
-                                : 'Date not found'}
-                            </p>
-                          </div>
-                        </div>
-
-                        {duplicate && (
-                          <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
-                            <AlertTriangle className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                            <span>
-                              Possible duplicate of existing <strong>{duplicate.name}</strong> — confirming will update the existing subscription instead of duplicating it.
-                            </span>
-                          </div>
-                        )}
-
-                        {det.rawExcerpt && (
-                          <p className="rounded-lg bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
-                            &ldquo;{det.rawExcerpt}&rdquo;
-                          </p>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <Button
-                            size="sm"
-                            onClick={() => void handleConfirmDetection(det)}
-                            isLoading={busy}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{duplicate ? 'Update Existing' : 'Confirm & Import'}</span>
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => prefillCustomFromDetection(det)}
-                            disabled={busy}
-                          >
-                            Edit &amp; Import
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => void handleDismissDetection(det, 'ignored')}
-                            disabled={busy}
-                          >
-                            Ignore
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => void handleDismissDetection(det, 'not_subscription')}
-                            disabled={busy}
-                          >
-                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Mark as incorrect</span>
-                          </Button>
-                        </div>
-                      </div>
-                    )
-                  })
-                )}
-
-                {showReviewedDetections && reviewedDetections.length > 0 && (
-                  <div className="space-y-2 border-t border-border pt-4">
-                    <p className="text-xs font-semibold text-muted-foreground">Reviewed History</p>
-                    {reviewedDetections.map((det) => (
-                      <div
-                        key={det.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-xs"
-                      >
-                        <span className="font-medium text-foreground">
-                          {det.serviceName} — {det.subject}
-                        </span>
-                        <Badge variant="secondary">{det.reviewStatus}</Badge>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {syncJobs.length > 0 && (
-                  <div className="border-t border-border pt-3">
-                    <p className="mb-2 text-xs font-medium text-muted-foreground">Gmail Sync History</p>
-                    <div className="flex flex-wrap gap-2">
-                      {syncJobs.slice(0, 5).map((job) => (
-                        <Badge key={job.id} variant={job.status === 'failed' ? 'destructive' : 'secondary'}>
-                          {job.status} · {formatShortDate(job.startedAt)}: {job.messagesScanned} scanned,{' '}
-                          {job.detectionsCreated} queued
-                          {job.nextPageToken ? ' (more history)' : ''}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
         {/* TAB 3: CUSTOM SUBSCRIPTION */}
         {activeTab === 'custom' && (
           <Card>
@@ -2193,7 +1498,7 @@ export function ImportSubscriptionPage() {
         onOpenChange={(open) => !open && setImportingService(null)}
         service={importingService}
         plans={servicePlans}
-        gmailConnected={gmailAccount?.status === 'connected'}
+        gmailConnected={false}
         userId={user?.id ?? null}
         defaultCurrency={defaultCurrencyPref}
         defaultReminderDays={defaultReminderPref}
@@ -2211,7 +1516,7 @@ export function ImportSubscriptionPage() {
             description: 'Import request confirmed with evidence provenance.',
             variant: 'success',
           })
-          void loadDirectoryAndGmail()
+          void loadDirectory()
           setActiveTab('workspace')
         }}
         onError={(title, description) => notify({ title, description, variant: 'error' })}
@@ -2224,165 +1529,6 @@ export function ImportSubscriptionPage() {
         existingSubscriptions={subscriptions}
         onSubmit={handleWorkspaceEditSubmit}
       />
-
-      <Modal
-        open={consentModalOpen}
-        onOpenChange={setConsentModalOpen}
-        title="Review Gmail Read-Only Permissions"
-        description="Google Sign-In and Gmail mailbox access are strictly separate permissions. Review what Subpilot requests before continuing to Google."
-      >
-        <div className="space-y-4 text-xs leading-relaxed text-muted-foreground">
-          <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 space-y-2">
-            <p className="font-semibold text-foreground">
-              Requested Scope: <code className="text-primary">gmail.readonly</code>
-            </p>
-            <ul className="list-disc space-y-1.5 pl-4">
-              <li>
-                Read-only search filtered to subscription receipts, renewals, trial reminders, invoices, cancellations, and billing alerts.
-              </li>
-              <li>
-                <strong>Zero write privileges:</strong> Subpilot can never send, alter, delete, or archive emails in your inbox.
-              </li>
-              <li>
-                <strong>Minimal retention:</strong> Only structured billing metadata and short plain-text excerpts are stored — full HTML bodies are never retained.
-              </li>
-              <li>
-                <strong>Encrypted server-side storage:</strong> OAuth refresh tokens stay inside AES-256-GCM encrypted server storage and can be revoked anytime from Import or Settings.
-              </li>
-            </ul>
-          </div>
-
-          {(oauthSetupError || (!oauthConfigured && !supabaseGoogleEnabled && !gmailLoading)) ? (
-            <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-foreground">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 font-semibold text-amber-300">
-                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Google Cloud OAuth Credentials Required</span>
-                </p>
-                <Badge variant="warning">One-Time Setup Needed</Badge>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {oauthSetupError ||
-                  'Google OAuth credentials are not configured in Supabase Edge Function Secrets or Supabase Auth Providers yet. Add your Google Cloud Web Client credentials in Supabase to connect Gmail:'}
-              </p>
-              <div className="space-y-1.5 rounded-lg border border-border bg-background/75 p-2.5 font-mono text-[11px]">
-                <p>
-                  Edge Secrets:{' '}
-                  <span className="text-amber-300">
-                    {(missingOauthSecrets.length > 0
-                      ? missingOauthSecrets
-                      : ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET']
-                    ).join(', ')}
-                  </span>
-                </p>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="truncate text-muted-foreground">
-                    Redirect URI: <strong className="text-foreground">{expectedRedirectUri}</strong>
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2 text-[11px]"
-                    onClick={() => void handleCopyRedirectUri()}
-                  >
-                    {copiedRedirectUri ? (
-                      <>
-                        <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" aria-hidden="true" />
-                        <span>Copy URI</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-                {env.supabaseUrl && (
-                  <p className="truncate text-[10px] text-muted-foreground">
-                    Supabase Auth Callback:{' '}
-                    <strong className="text-foreground">{env.supabaseUrl}/auth/v1/callback</strong>
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <Button asChild type="button" size="sm" variant="outline">
-                  <a
-                    href="https://supabase.com/dashboard/project/lytuedqkvzfaeqqaqnch/settings/functions"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>Supabase Edge Secrets</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                </Button>
-                <Button asChild type="button" size="sm" variant="outline">
-                  <a
-                    href="https://supabase.com/dashboard/project/lytuedqkvzfaeqqaqnch/auth/providers"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>Supabase Auth Providers</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                </Button>
-                <Button asChild type="button" size="sm" variant="outline">
-                  <a
-                    href="https://console.cloud.google.com/apis/credentials"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>Google Cloud Console</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void loadDirectoryAndGmail()}
-                >
-                  <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                  <span>Recheck Setup</span>
-                </Button>
-              </div>
-            </div>
-          ) : !oauthConfigured && supabaseGoogleEnabled ? (
-            <p className="rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-[11px] text-muted-foreground">
-              Continuing opens Google&apos;s explicit <code className="text-foreground">gmail.readonly</code>{' '}
-              consent screen via your active Supabase Google OAuth integration. Adding{' '}
-              <code className="text-foreground">GOOGLE_OAUTH_CLIENT_ID</code> &amp;{' '}
-              <code className="text-foreground">GOOGLE_OAUTH_CLIENT_SECRET</code> in Supabase Edge
-              Secrets additionally enables unattended background refresh.
-            </p>
-          ) : null}
-
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConsentModalOpen(false)}
-              disabled={isConnectingGmail}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void confirmAndRedirectGmailOAuth()}
-              isLoading={isConnectingGmail}
-              disabled={isConnectingGmail || (!oauthConfigured && !supabaseGoogleEnabled && !gmailLoading)}
-            >
-              <MailCheck className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {!oauthConfigured && !supabaseGoogleEnabled && !gmailLoading
-                  ? 'Google OAuth Setup Required'
-                  : 'Continue to Google OAuth'}
-              </span>
-            </Button>
-          </div>
-        </div>
-      </Modal>
     </AppLayout>
   )
 }

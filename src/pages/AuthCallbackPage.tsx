@@ -7,7 +7,6 @@ import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { ROUTES } from '@/lib/constants'
-import { gmailService } from '@/services'
 import { authService } from '@/services/authService'
 import { sanitizeInternalRedirect } from '@/utils/validation'
 
@@ -38,16 +37,15 @@ export function AuthCallbackPage() {
   const code = searchParams.get('code')
   const tokenHash = searchParams.get('token_hash')
   const callbackType = searchParams.get('type')
-  const gmailConsent = searchParams.get('gmail_consent') === '1'
   const nextPath = searchParams.get('next')
 
-  const [exchanging, setExchanging] = useState(() => Boolean(code || tokenHash || gmailConsent))
+  const [exchanging, setExchanging] = useState(() => Boolean(code || tokenHash))
 
   useEffect(() => {
     if (!isConfigured || callbackError || exchangedRef.current) {
       return
     }
-    if (!code && !tokenHash && !gmailConsent) {
+    if (!code && !tokenHash) {
       return
     }
     exchangedRef.current = true
@@ -59,60 +57,6 @@ export function AuthCallbackPage() {
           setExchanging(false)
           return
         }
-        if (gmailConsent) {
-          const providerToken = res.data?.provider_token
-          if (!providerToken) {
-            setCallbackError(
-              'Google did not return read-only Gmail permission. Ensure Gmail API is enabled and grant inbox read-only consent.',
-            )
-            setExchanging(false)
-            return
-          }
-          const storeRes = await gmailService.storeProviderTokens({
-            providerToken,
-            providerRefreshToken: res.data?.provider_refresh_token ?? null,
-          })
-          if (storeRes.error) {
-            setCallbackError(storeRes.error.message)
-            setExchanging(false)
-            return
-          }
-          notify({
-            title: 'Gmail connected (Read-Only)',
-            description: `Connected ${storeRes.data?.email ?? 'Gmail'} cleanly.`,
-            variant: 'success',
-          })
-        }
-        await refreshOnboardingStatus()
-        setExchanging(false)
-      })
-      return
-    }
-
-    if (gmailConsent) {
-      void authService.getSession().then(async (res) => {
-        const providerToken = res.data?.provider_token
-        if (!providerToken) {
-          setCallbackError(
-            'Google did not return read-only Gmail permission. Ensure Gmail API is enabled and grant inbox read-only consent.',
-          )
-          setExchanging(false)
-          return
-        }
-        const storeRes = await gmailService.storeProviderTokens({
-          providerToken,
-          providerRefreshToken: res.data?.provider_refresh_token ?? null,
-        })
-        if (storeRes.error) {
-          setCallbackError(storeRes.error.message)
-          setExchanging(false)
-          return
-        }
-        notify({
-          title: 'Gmail connected (Read-Only)',
-          description: `Connected ${storeRes.data?.email ?? 'Gmail'} cleanly.`,
-          variant: 'success',
-        })
         await refreshOnboardingStatus()
         setExchanging(false)
       })
@@ -133,7 +77,7 @@ export function AuthCallbackPage() {
         setExchanging(false)
       })
     }
-  }, [callbackError, callbackType, code, gmailConsent, isConfigured, notify, refreshOnboardingStatus, tokenHash])
+  }, [callbackError, callbackType, code, isConfigured, refreshOnboardingStatus, tokenHash])
 
   useEffect(() => {
     if (!isConfigured || callbackError || exchanging || isLoading || profileLoading) {
@@ -150,17 +94,12 @@ export function AuthCallbackPage() {
         navigate(ROUTES.onboarding, { replace: true })
         return
       }
-      const target = sanitizeInternalRedirect(
-        nextPath,
-        gmailConsent ? `${ROUTES.import}?tab=gmail` : ROUTES.dashboard,
-      )
-      if (!gmailConsent) {
-        notify({
-          title: 'Signed in',
-          description: 'Welcome to your Subpilot workspace.',
-          variant: 'success',
-        })
-      }
+      const target = sanitizeInternalRedirect(nextPath, ROUTES.dashboard)
+      notify({
+        title: 'Signed in',
+        description: 'Welcome to your Subpilot workspace.',
+        variant: 'success',
+      })
       navigate(target, { replace: true })
       return
     }
@@ -174,7 +113,6 @@ export function AuthCallbackPage() {
     callbackType,
     code,
     exchanging,
-    gmailConsent,
     isConfigured,
     isLoading,
     isRecoveryMode,

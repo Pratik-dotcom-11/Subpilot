@@ -632,7 +632,7 @@ export function DashboardPage() {
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <Button asChild>
-                    <Link to={ROUTES.import}>Explore Services &amp; Connect Gmail</Link>
+                    <Link to={ROUTES.import}>Explore &amp; Import Services</Link>
                   </Button>
                   <Button
                     variant="outline"
