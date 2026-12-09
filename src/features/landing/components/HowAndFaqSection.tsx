@@ -7,15 +7,15 @@ import { MotionSection, MotionStaggerGroup, MotionStaggerItem } from './MotionSe
 const STEPS = [
   {
     number: 'Step 1',
-    title: 'Sign in & connect Gmail.',
+    title: 'Sign in & set preferences.',
     description:
-      'Sign in via Google or email, enter your workspace, and explicitly grant read-only gmail.readonly consent.',
+      'Sign in with email or Google, enter your dark-first Subpilot workspace, and set INR or global currency and reminder rules.',
   },
   {
     number: 'Step 2',
     title: 'Discover & import apps.',
     description:
-      'Search Netflix, Spotify, Prime, ChatGPT & custom apps, review Gmail evidence, and import into My Applications.',
+      'Search Netflix, Spotify, Prime, ChatGPT & custom apps, inspect provider integration support, and import into My Applications.',
   },
   {
     number: 'Step 3',
@@ -27,7 +27,7 @@ const STEPS = [
     number: 'Step 4',
     title: 'Manage payments & AI insights.',
     description:
-      'Pay supported tiers via Razorpay Sandbox, open External Checkout portals, track calendar alerts, and ask Subpilot AI.',
+      'Select imported workspace apps in Payments, pay supported tiers via Razorpay Sandbox or External Checkout, and ask Subpilot AI.',
   },
 ] as const
 
@@ -35,17 +35,17 @@ const FAQ_ITEMS = [
   {
     question: '1. What does Subpilot do?',
     answer:
-      'Subpilot is a subscription discovery, management, and purchasing workspace. It helps you discover recurring services through opt-in Gmail evidence, import applications into one dashboard, compare regional plans, track upcoming renewals, manage supported payments, and analyze spending with Subpilot AI.',
+      'Subpilot is a subscription discovery, management, and purchasing workspace. It lets you import applications from a searchable directory or add custom memberships, compare regional plans, track renewals and health scores, manage workspace payments, and analyze spending with Subpilot AI.',
   },
   {
-    question: '2. Does signing in with Google give Subpilot Gmail access?',
+    question: '2. Does Subpilot ask for third-party subscription passwords?',
     answer:
-      'No. Signing in with Google authenticates your Subpilot account only. Connecting your Gmail inbox is a separate, explicit opt-in consent step using strictly read-only gmail.readonly access, and you can disconnect and revoke it anytime from Settings.',
+      'Never. Subpilot never asks for merchant account passwords and never automates unauthorized access to third-party accounts. Provider status uses authorized integrations or explicit manual/payment confirmations.',
   },
   {
     question: '3. How does Subpilot verify subscription status?',
     answer:
-      'Subpilot uses a prioritized Subscription Intelligence Engine combining supported provider integrations, Gmail receipt/notice evidence, payment history, and your own confirmations — never claiming direct API access where an integration is unavailable.',
+      'Subpilot uses a prioritized Subscription Intelligence Engine combining supported provider integrations, verified payment history, and your own confirmations — never claiming direct API access where an integration is unavailable.',
   },
   {
     question: '4. How accurate are Plan Comparison prices across regions?',

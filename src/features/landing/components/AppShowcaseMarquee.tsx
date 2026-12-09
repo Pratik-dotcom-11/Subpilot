@@ -4,7 +4,7 @@ import {
   CalendarClock,
   CreditCard,
   Globe2,
-  MailCheck,
+  Layers,
   Sparkles,
   Wallet,
 } from 'lucide-react'
@@ -58,23 +58,23 @@ export function AppShowcaseMarquee() {
           </div>
         </div>
 
-        {/* 2. Gmail Discovery & Verification Card */}
+        {/* 2. Workspace Application Import Card */}
         <div className="flex w-[310px] shrink-0 flex-col justify-between rounded-2xl border border-[#8B5CF6]/30 bg-gradient-to-br from-[#1C1631] to-[#121218] p-4 text-white shadow-[0_12px_30px_rgba(124,58,237,0.18)] sm:w-[340px]">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-              <MailCheck className="h-3.5 w-3.5 text-[#4ADE80]" />
-              Gmail Discovery
+              <Layers className="h-3.5 w-3.5 text-[#4ADE80]" />
+              Workspace Import
             </span>
             <span className="rounded-full bg-[#22C55E]/20 px-2 py-0.5 text-[10px] font-semibold text-[#4ADE80]">
-              gmail.readonly
+              23+ Directory Apps
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between">
             <div>
               <p className="font-heading text-sm font-bold text-white">Spotify Premium Duo</p>
-              <p className="text-[11px] text-zinc-400">Receipt matched · Pending review</p>
+              <p className="text-[11px] text-zinc-400">Imported plan · Linked to Payments</p>
             </div>
-            <span className="font-numeric text-base font-bold text-[#4ADE80]">88% match</span>
+            <span className="font-numeric text-base font-bold text-[#4ADE80]">₹149/mo</span>
           </div>
           <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">
             <div className="h-full w-[88%] rounded-full bg-[#22C55E]" />

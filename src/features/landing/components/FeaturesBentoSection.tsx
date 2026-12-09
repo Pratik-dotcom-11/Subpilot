@@ -30,62 +30,62 @@ export function FeaturesBentoSection() {
 
         {/* Clean 6-item bento grid */}
         <MotionStaggerGroup className="mt-8 grid gap-4 lg:grid-cols-12">
-          {/* CAPABILITY 01 — Read-Only Gmail Connection & Subscription Discovery (Signature Highlight) */}
+          {/* CAPABILITY 01 — Universal Application Import & Workspace Management (Signature Highlight) */}
           <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-[#8B5CF6]/35 bg-gradient-to-br from-[#1B1530] via-[#14141C] to-[#121218] p-6 text-white shadow-[0_14px_40px_rgba(124,58,237,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B5CF6]/55 lg:col-span-6">
             <div>
               <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#4ADE80]">
-                01 · GMAIL CONNECTION &amp; DISCOVERY
+                01 · UNIVERSAL APPLICATION IMPORT
               </span>
               <h3 className="mt-1.5 text-xl font-bold tracking-tight text-white">
-                Read-Only Gmail Subscription Discovery
+                Directory &amp; Custom Application Import
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
-                Authorize <code className="text-white">gmail.readonly</code> separately from Google
-                Sign-In. Subpilot parses billing receipts, confirmations, trial alerts, and failures
-                into a confirmation queue — never modifying your inbox or auto-adding unreviewed items.
+                Search 23+ curated apps like Netflix, Spotify, Google One, Adobe, and ChatGPT or
+                add any custom service manually with complete billing intervals, receipts, and
+                duplicate prevention.
               </p>
             </div>
 
             <div className="mt-5 rounded-xl border border-white/10 bg-[#1B1B24]/90 p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold text-white">Gmail Receipt Evidence</p>
-                  <p className="text-[11px] text-[#4ADE80]">Scope: gmail.readonly · Revocable</p>
+                  <p className="text-sm font-bold text-white">Personal Subscription Workspace</p>
+                  <p className="text-[11px] text-[#4ADE80]">User-owned · Supabase RLS isolated</p>
                 </div>
                 <span className="font-numeric text-xs font-semibold rounded-full bg-[#22C55E]/15 px-2.5 py-1 text-[#4ADE80]">
-                  9 Email Signals
+                  23+ Services
                 </span>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-zinc-300">
                 <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
-                  Receipts &amp; Invoices
+                  Searchable Directory
                 </div>
                 <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
-                  Trial Ending Notices
+                  Custom App Import
                 </div>
                 <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
-                  Billing Failures
+                  Duplicate Detection
                 </div>
                 <div className="rounded-lg border border-white/[0.06] bg-black/30 px-2.5 py-1.5">
-                  Plan Changes &amp; Cancels
+                  Private Receipt Vault
                 </div>
               </div>
             </div>
           </MotionStaggerItem>
 
-          {/* CAPABILITY 02 — Application Import Directory & Status Intelligence */}
+          {/* CAPABILITY 02 — Provider Integration & Status Intelligence */}
           <MotionStaggerItem className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#121218] p-6 shadow-[0_8px_28px_rgba(0,0,0,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.16] lg:col-span-6">
             <div>
               <span className="font-numeric text-[11px] font-semibold tracking-wider text-[#A78BFA]">
                 02 · DIRECTORY &amp; STATUS INTELLIGENCE
               </span>
               <h3 className="mt-1.5 text-xl font-bold tracking-tight text-white">
-                Application Import Directory &amp; Status Engine
+                Provider Adapters &amp; Status Engine
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-[#9A9AA8]">
-                Search curated apps like Netflix, Spotify, YouTube Premium, ChatGPT, and Notion or
-                add custom services. A prioritized engine combines provider status, Gmail evidence,
-                and payment records without ever faking unavailable APIs.
+                A modular Subscription Intelligence Engine combines verified provider integrations,
+                payment history, and user confirmations with clear provenance — never faking
+                unavailable APIs.
               </p>
             </div>
 
@@ -96,8 +96,8 @@ export function FeaturesBentoSection() {
                   <p className="mt-0.5 font-semibold text-white">Netflix · IN</p>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-zinc-500">Evidence</span>
-                  <p className="mt-0.5 font-semibold text-[#4ADE80]">Gmail Verified</p>
+                  <span className="text-[10px] uppercase text-zinc-500">Source</span>
+                  <p className="mt-0.5 font-semibold text-[#4ADE80]">User Confirmed</p>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase text-zinc-500">Checkout</span>
@@ -106,7 +106,7 @@ export function FeaturesBentoSection() {
               </div>
               <div className="mt-3 flex items-center justify-between border-t border-white/[0.07] pt-2.5 text-[11px] text-zinc-400">
                 <span className="inline-flex items-center gap-1">
-                  <CreditCard className="h-3 w-3 text-[#38BDF8]" /> Priority: Provider &gt; Gmail &gt; Manual
+                  <CreditCard className="h-3 w-3 text-[#38BDF8]" /> Priority: Provider &gt; History &gt; Manual
                 </span>
                 <span className="rounded bg-[#22C55E]/15 px-2 py-0.5 font-semibold text-[#4ADE80]">
                   86% Confidence

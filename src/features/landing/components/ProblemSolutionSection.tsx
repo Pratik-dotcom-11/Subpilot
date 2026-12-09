@@ -99,8 +99,8 @@ export function ProblemSolutionSection() {
               <span className="font-editorial font-semibold italic text-[#4ADE80]">control.</span>
             </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-[#9A9AA8]">
-              Subpilot connects read-only Gmail discovery, a searchable application directory,
-              regional plan comparison, status intelligence, and verified payment tracking in one
+              Subpilot brings a searchable application directory, custom service imports, regional
+              plan comparison, status intelligence, and verified payment tracking together in one
               platform.
             </p>
           </div>
@@ -176,7 +176,7 @@ export function ProblemSolutionSection() {
               {[
                 {
                   name: 'Figma Pro',
-                  meta: 'Professional · Next renewal Dec 18 · Gmail evidence',
+                  meta: 'Professional · Next renewal Dec 18 · User confirmed',
                   price: '₹1,200',
                   badge: 'Active',
                   tone: 'text-[#4ADE80]',

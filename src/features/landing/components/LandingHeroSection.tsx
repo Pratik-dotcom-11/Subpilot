@@ -68,8 +68,8 @@ export function LandingHeroSection() {
               transition={{ duration: 0.52, delay: 0.14, ease: ANIMATION_EASING.easeOut }}
               className="mx-auto mt-4 max-w-xl text-xs leading-relaxed text-[#9A9AA8] sm:text-sm"
             >
-              Discover your subscriptions through Gmail, explore available plans, monitor renewals
-              and manage supported payments — all from one place.
+              Import your subscriptions, explore available plans, monitor renewals and manage supported
+              payments — all from one place.
             </motion.p>
 
             <motion.div
@@ -150,7 +150,7 @@ export function LandingHeroSection() {
                 <div className="flex flex-1 flex-col justify-between rounded-xl border border-white/[0.08] bg-[#14141A] p-3">
                   <div>
                     <div className="mb-2.5 flex items-center justify-between text-[11px] font-medium text-zinc-200">
-                      <span>My Applications · Gmail Sync</span>
+                      <span>My Applications · Provider Sync</span>
                       <ArrowUpRight className="h-3.5 w-3.5 text-zinc-500" aria-hidden="true" />
                     </div>
 
@@ -158,7 +158,7 @@ export function LandingHeroSection() {
                     <div className="rounded-xl bg-gradient-to-br from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] p-3 text-white shadow-[0_10px_24px_rgba(124,58,237,0.34)]">
                       <div className="flex items-center justify-between text-[9px]">
                         <span className="rounded-full bg-white/15 px-2 py-0.5 font-medium text-white">
-                          Gmail Evidence
+                          Provider Evidence
                         </span>
                         <span className="font-numeric font-semibold text-white/90">Active</span>
                       </div>
@@ -250,10 +250,10 @@ export function LandingHeroSection() {
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <div>
-                      <span className="mb-1 block text-[9px] text-zinc-400">Gmail Status</span>
+                      <span className="mb-1 block text-[9px] text-zinc-400">Workspace</span>
                       <div className="h-5 overflow-hidden rounded-full border border-white/[0.06] bg-[#1A1A22] p-0.5">
                         <div className="flex h-full w-full items-center justify-center rounded-full bg-[#22C55E] text-[9px] font-semibold text-[#052E16]">
-                          Read-Only
+                          Verified
                         </div>
                       </div>
                     </div>
@@ -291,7 +291,7 @@ export function LandingHeroSection() {
                       {/* User Message */}
                       <div className="flex justify-end">
                         <div className="max-w-[82%] rounded-xl rounded-tr-sm bg-[#7C3AED] px-2.5 py-1.5 text-white shadow-[0_4px_14px_rgba(124,58,237,0.3)]">
-                          Compare my INR plans &amp; recent Gmail detections
+                          Compare my INR plans &amp; upcoming renewals
                         </div>
                       </div>
 
@@ -302,7 +302,7 @@ export function LandingHeroSection() {
                         </span>
                         <div className="rounded-xl rounded-tl-sm border border-white/[0.06] bg-[#1A1A22] px-2.5 py-2 text-zinc-300">
                           <p className="text-zinc-200">
-                            Found 3 signals across Gmail &amp; Regional Plans:
+                            Found 3 signals across Workspace &amp; Regional Plans:
                           </p>
                           <ul className="mt-1 space-y-0.5 text-[9px] text-zinc-400">
                             <li>• Streaming Plus — Low value (32/100 · ₹499)</li>

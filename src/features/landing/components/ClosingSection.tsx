@@ -176,10 +176,9 @@ export function ClosingSection() {
         {legalTopic === 'privacy' ? (
           <p className="text-sm leading-relaxed text-muted-foreground">
             Subpilot stores only the subscription records, masked payment labels, and preferences
-            you explicitly confirm. Connecting Gmail uses strictly opt-in read-only OAuth (
-            <code>gmail.readonly</code>) encrypted server-side and revocable anytime. Authenticated
-            tables in Supabase PostgreSQL are protected by Row Level Security (RLS), and full data
-            export or permanent deletion is available in Settings.
+            you explicitly save. Authenticated tables in Supabase PostgreSQL are protected by Row
+            Level Security (RLS), and full data export or permanent deletion is available anytime
+            in Settings.
           </p>
         ) : (
           <p className="text-sm leading-relaxed text-muted-foreground">

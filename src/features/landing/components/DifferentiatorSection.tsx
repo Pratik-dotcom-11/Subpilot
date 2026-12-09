@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Check, Info, KeyRound, Lock, MailCheck, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Check, Info, KeyRound, Lock, ShieldCheck, Sparkles } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ANIMATION_EASING, ANIMATION_TIMING, MotionReveal } from '@/animations'
@@ -93,8 +93,8 @@ export function DifferentiatorSection() {
             by design.
           </h2>
           <p className="type-body-lg mt-3 text-[#9A9AA8]">
-            Combine provider adapters, read-only Gmail evidence, regional plan comparison, and
-            value scoring — without compromising account security.
+            Combine provider adapters, regional plan comparison, payment history, and value scoring
+            — without compromising account security.
           </p>
         </div>
 
@@ -193,7 +193,7 @@ export function DifferentiatorSection() {
             <div className="mt-4 flex items-start gap-2 rounded-xl border border-white/[0.07] bg-[#17171F] p-3 text-[11px] leading-relaxed text-zinc-400">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A78BFA]" aria-hidden="true" />
               <p>
-                Status priority resolves authoritative providers ahead of Gmail receipts and manual
+                Status priority resolves authoritative providers ahead of payment records and manual
                 updates — and Health Scores reflect only the details you record.
               </p>
             </div>
@@ -307,9 +307,9 @@ export function DifferentiatorSection() {
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
-              icon: MailCheck,
-              title: 'Read-Only Gmail OAuth',
-              desc: 'Separate from login via gmail.readonly, encrypted token storage, and instant revoke.',
+              icon: Sparkles,
+              title: 'Zero Password Scraping',
+              desc: 'Never collects third-party merchant passwords; uses modular adapters and explicit records.',
               tone: 'text-[#4ADE80]',
             },
             {
