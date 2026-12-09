@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Plus, Send, Sparkles, SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ANIMATION_EASING, VIEWPORT_ONCE } from '@/animations'
+import heroFractalBg from '@/assets/hero-fractal-bg.jpg'
 import { useAuth } from '@/hooks/useAuth'
 import { ROUTES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -43,9 +44,21 @@ export function LandingHeroSection() {
     <section className="relative px-2.5 pb-12 pt-2.5 sm:px-5 sm:pb-16 sm:pt-4">
       {/* Studio Dark Rounded Hero Frame matching reference layout */}
       <div className="relative mx-auto max-w-[1280px]">
-        <div className="relative overflow-hidden rounded-[26px] border border-white/[0.08] bg-gradient-to-b from-[#111116] via-[#15151C] to-[#1A1A22] px-4 pb-36 pt-24 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)] sm:rounded-[38px] sm:px-10 sm:pb-52 sm:pt-28 lg:pb-64">
+        <div className="relative overflow-hidden rounded-[26px] border border-white/[0.08] bg-[#0D0D13] px-4 pb-36 pt-24 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)] sm:rounded-[38px] sm:px-10 sm:pb-52 sm:pt-28 lg:pb-64">
+          {/* Blended 3D Fractal Surface inside Dark Studio Panel */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
+            <img
+              src={heroFractalBg}
+              alt=""
+              className="h-full w-full scale-[1.03] object-cover object-center opacity-[0.46] brightness-[0.84] contrast-[1.08] saturate-[0.95]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#0D0D13]/80 via-[#101018]/35 to-[#0B0B10]/92" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_62%_48%_at_50%_38%,rgba(11,11,16,0.68),transparent_80%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_92%_85%_at_50%_50%,transparent_48%,rgba(10,10,15,0.82)_100%)]" />
+          </div>
+
           {/* Layered Animated Ambient Lighting & Floating Luminous Particles */}
-          <HeroGlow />
+          <HeroGlow className="opacity-80 mix-blend-screen" />
           <FloatingParticles />
 
           {/* Centered Display Headline + Subtitle + Single Luminous CTA */}
