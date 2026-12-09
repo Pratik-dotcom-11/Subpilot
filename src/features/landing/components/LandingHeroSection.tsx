@@ -67,10 +67,10 @@ export function LandingHeroSection() {
               initial={prefersReduced ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.56, ease: ANIMATION_EASING.easeOut }}
-              className="font-heading text-[clamp(1.75rem,5.2vw,4.15rem)] font-medium leading-[1.08] tracking-[-0.03em] text-white"
+              className="font-heading text-[clamp(2.45rem,6.2vw,4.95rem)] font-bold leading-[1.04] tracking-normal text-white"
             >
               <span className="block">Every subscription.</span>
-              <span className="block bg-gradient-to-b from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent">
+              <span className="block pb-1 bg-gradient-to-b from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent">
                 One intelligent platform.
               </span>
             </motion.h1>
