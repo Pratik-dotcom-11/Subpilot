@@ -1,7 +1,7 @@
 // Supabase Edge Function: payment-webhook
 // Verifies Razorpay HMAC-SHA256 webhook signatures, prevents duplicate delivery via
-// `payment_webhook_events`, enforces valid payment state transitions across Part F
-// statuses ('processing', 'successful', 'failed', 'refunded'), and audits history.
+// `payment_webhook_events`, enforces valid payment state transitions across all lifecycle
+// states, synchronizes orders/sessions/authorizations/subscriptions, and writes audit logs.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -36,14 +36,17 @@ function constantTimeEqual(a: string, b: string): boolean {
 }
 
 const ALLOWED_TRANSITIONS: Record<string, readonly string[]> = {
-  upcoming: ['due', 'pending', 'processing', 'successful', 'completed', 'failed', 'cancelled'],
-  due: ['pending', 'processing', 'successful', 'completed', 'failed', 'cancelled'],
-  pending: ['processing', 'successful', 'completed', 'failed', 'cancelled'],
+  created: ['checkout_initiated', 'pending', 'unverified', 'cancelled', 'failed'],
+  checkout_initiated: ['pending', 'processing', 'successful', 'failed', 'cancelled', 'unverified'],
+  upcoming: ['due', 'created', 'checkout_initiated', 'pending', 'processing', 'successful', 'completed', 'failed', 'cancelled', 'unverified'],
+  due: ['created', 'checkout_initiated', 'pending', 'processing', 'successful', 'completed', 'failed', 'cancelled', 'unverified'],
+  pending: ['processing', 'successful', 'completed', 'failed', 'cancelled', 'unverified'],
   processing: ['successful', 'completed', 'failed', 'cancelled'],
+  unverified: ['successful', 'failed', 'cancelled', 'pending'],
   successful: ['refunded'],
   completed: ['refunded'],
-  failed: ['pending', 'processing'],
-  cancelled: ['pending'],
+  failed: ['created', 'checkout_initiated', 'pending', 'processing'],
+  cancelled: ['created', 'checkout_initiated', 'pending'],
   refunded: [],
 }
 
@@ -92,6 +95,7 @@ Deno.serve(async (req: Request) => {
       : typeof refundEntity?.payment_id === 'string'
         ? refundEntity.payment_id
         : ''
+  const refundId = typeof refundEntity?.id === 'string' ? refundEntity.id : ''
   const orderId = typeof paymentEntity?.order_id === 'string' ? paymentEntity.order_id : ''
   const errorDesc =
     typeof paymentEntity?.error_description === 'string' ? paymentEntity.error_description : null
@@ -104,7 +108,7 @@ Deno.serve(async (req: Request) => {
     event_id: dedupEventId,
     event_type: eventType,
     signature_verified: true,
-    payload_summary: { orderId, paymentId, eventType },
+    payload_summary: { orderId, paymentId, refundId, eventType },
   })
 
   if (dedupError?.code === '23505') {
@@ -112,9 +116,17 @@ Deno.serve(async (req: Request) => {
   }
 
   const txQuery = orderId
-    ? admin.from('payment_transactions').select('id, user_id, subscription_id, status').eq('provider_order_id', orderId).maybeSingle()
+    ? admin
+        .from('payment_transactions')
+        .select('id, user_id, subscription_id, order_id, session_id, authorization_id, status')
+        .eq('provider_order_id', orderId)
+        .maybeSingle()
     : paymentId
-      ? admin.from('payment_transactions').select('id, user_id, subscription_id, status').eq('provider_payment_id', paymentId).maybeSingle()
+      ? admin
+          .from('payment_transactions')
+          .select('id, user_id, subscription_id, order_id, session_id, authorization_id, status')
+          .eq('provider_payment_id', paymentId)
+          .maybeSingle()
       : null
 
   if (txQuery) {
@@ -128,7 +140,11 @@ Deno.serve(async (req: Request) => {
         nextStatus = 'successful'
       } else if (eventType === 'payment.failed') {
         nextStatus = 'failed'
-      } else if (eventType === 'refund.created' || eventType === 'payment.refunded') {
+      } else if (
+        eventType === 'refund.created' ||
+        eventType === 'refund.processed' ||
+        eventType === 'payment.refunded'
+      ) {
         nextStatus = 'refunded'
       }
 
@@ -138,15 +154,65 @@ Deno.serve(async (req: Request) => {
           .from('payment_transactions')
           .update({
             status: nextStatus,
-            verification_source: 'razorpay_verified',
+            verification_source: 'payment_provider_verified',
             provider_signature_verified: true,
             provider_payment_id: paymentId || null,
             ...(nextStatus === 'successful' ? { paid_at: nowIso, failure_reason: null } : {}),
             ...(nextStatus === 'failed'
               ? { failure_reason: errorDesc || 'Payment failed at provider.' }
               : {}),
+            ...(nextStatus === 'refunded'
+              ? { refund_status: 'processed', refund_reference: refundId || paymentId || null }
+              : {}),
           })
           .eq('id', tx.id)
+
+        if (tx.order_id) {
+          await admin
+            .from('subscription_orders')
+            .update({ status: nextStatus })
+            .eq('id', tx.order_id)
+        }
+        if (tx.session_id) {
+          await admin
+            .from('merchant_checkout_sessions')
+            .update({
+              state: nextStatus,
+              ...(nextStatus === 'successful' || nextStatus === 'refunded'
+                ? { completed_at: nowIso }
+                : {}),
+            })
+            .eq('id', tx.session_id)
+        }
+        if (tx.authorization_id && (nextStatus === 'successful' || nextStatus === 'failed')) {
+          await admin
+            .from('payment_authorizations')
+            .update({
+              mandate_status: nextStatus === 'successful' ? 'active' : 'failed',
+              mandate_reference: paymentId || orderId || null,
+              failure_reason: nextStatus === 'failed' ? errorDesc || 'Provider failed payment.' : null,
+            })
+            .eq('id', tx.authorization_id)
+        }
+
+        await admin.from('payment_audit_logs').insert({
+          user_id: tx.user_id,
+          transaction_id: tx.id,
+          order_id: tx.order_id,
+          session_id: tx.session_id,
+          subscription_id: tx.subscription_id,
+          event_type: `webhook_${eventType.replace(/\./g, '_')}`,
+          previous_status: tx.status,
+          new_status: nextStatus,
+          actor: 'webhook',
+          summary:
+            nextStatus === 'successful'
+              ? `Webhook verified payment ${paymentId || orderId}`
+              : nextStatus === 'failed'
+                ? errorDesc || 'Webhook reported payment failure.'
+                : `Webhook updated transaction state to ${nextStatus}`,
+          metadata: { orderId, paymentId, refundId, eventType, nextStatus },
+        })
 
         if (tx.subscription_id) {
           if (nextStatus === 'successful') {

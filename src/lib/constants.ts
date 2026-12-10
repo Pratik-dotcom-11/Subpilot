@@ -5,6 +5,7 @@ import type {
   ImportanceLevel,
   PaymentIntegrationStatus,
   PaymentTransactionStatus,
+  PaymentVerificationSource,
   ProviderIntegrationState,
   PurchaseAvailability,
   SatisfactionLevel,
@@ -132,6 +133,8 @@ export const PAYMENT_INTEGRATION_LABELS: Record<PaymentIntegrationStatus, string
 }
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentTransactionStatus, string> = {
+  created: 'Created',
+  checkout_initiated: 'Checkout initiated',
   upcoming: 'Upcoming',
   due: 'Due',
   pending: 'Pending',
@@ -141,6 +144,26 @@ export const PAYMENT_STATUS_LABELS: Record<PaymentTransactionStatus, string> = {
   failed: 'Failed',
   cancelled: 'Cancelled',
   refunded: 'Refunded',
+  unverified: 'Unverified',
+}
+
+export const PAYMENT_VERIFICATION_SOURCE_LABELS: Record<PaymentVerificationSource, string> = {
+  merchant_verified: 'Merchant verified',
+  payment_provider_verified: 'Payment provider verified',
+  razorpay_verified: 'Payment provider verified',
+  external_unverified: 'External checkout with unverified result',
+  manual_user_record: 'Manually recorded',
+  gmail_detected: 'Gmail evidence',
+}
+
+export const MERCHANT_INTEGRATION_LEVEL_LABELS: Record<
+  'A_direct_authorized' | 'B_official_hosted_checkout' | 'C_official_external_page' | 'D_manual_tracking',
+  string
+> = {
+  A_direct_authorized: 'Level A · Direct authorized checkout',
+  B_official_hosted_checkout: 'Level B · Official hosted checkout / payment link',
+  C_official_external_page: 'Level C · Official external subscription page',
+  D_manual_tracking: 'Level D · Manual tracking only',
 }
 
 export const SUBSCRIPTION_CATEGORY_LABELS: Record<SubscriptionCategory, string> = {

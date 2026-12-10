@@ -75,6 +75,8 @@ export type EvidenceStatus =
 export type PaymentMethodType = 'card' | 'upi' | 'netbanking' | 'wallet'
 
 export type PaymentTransactionStatus =
+  | 'created'
+  | 'checkout_initiated'
   | 'upcoming'
   | 'due'
   | 'pending'
@@ -84,8 +86,27 @@ export type PaymentTransactionStatus =
   | 'failed'
   | 'cancelled'
   | 'refunded'
+  | 'unverified'
 
-export type PaymentVerificationSource = 'razorpay_verified' | 'manual_user_record' | 'unverified'
+export type PaymentVerificationSource =
+  | 'merchant_verified'
+  | 'payment_provider_verified'
+  | 'razorpay_verified'
+  | 'external_unverified'
+  | 'manual_user_record'
+  | 'gmail_detected'
+
+export type MerchantIntegrationLevel =
+  | 'A_direct_authorized'
+  | 'B_official_hosted_checkout'
+  | 'C_official_external_page'
+  | 'D_manual_tracking'
+
+export type MerchantCheckoutMode =
+  | 'embedded_gateway'
+  | 'hosted_redirect'
+  | 'external_portal'
+  | 'manual_only'
 
 export type SubscriptionCategory =
   | 'entertainment'
@@ -457,6 +478,12 @@ export interface PaymentTransactionRecord {
   id: string
   subscriptionId: string | null
   subscriptionName?: string
+  orderId?: string | null
+  sessionId?: string | null
+  merchantIntegrationId?: string | null
+  authorizationId?: string | null
+  merchantName?: string | null
+  planName?: string | null
   paymentMethodId: string | null
   amountCents: number
   currency: string
@@ -465,6 +492,8 @@ export interface PaymentTransactionRecord {
   provider: string | null
   providerOrderId: string | null
   providerPaymentId: string | null
+  refundStatus?: string | null
+  refundReference?: string | null
   dueDate: string | null
   paidAt: string | null
   sessionExpiresAt?: string | null
@@ -477,6 +506,134 @@ export interface PaymentTransactionRecord {
   notes: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface PaymentProviderRecord {
+  id: string
+  slug: string
+  name: string
+  providerType: 'gateway_direct' | 'merchant_hosted' | 'external_portal' | 'manual'
+  regions: string[]
+  supportedMethods: string[]
+  supportsRecurringMandates: boolean
+  supportsWebhooks: boolean
+  supportsRefunds: boolean
+  isSandbox: boolean
+  isActive: boolean
+  complianceNotes: string | null
+}
+
+export interface MerchantIntegrationRecord {
+  id: string
+  serviceId: string | null
+  merchantSlug: string
+  merchantName: string
+  providerId: string | null
+  integrationLevel: MerchantIntegrationLevel
+  checkoutMode: MerchantCheckoutMode
+  supportsOfficialApi: boolean
+  supportsPartnerCheckout: boolean
+  supportsHostedLinks: boolean
+  supportsPaymentVerification: boolean
+  supportsWebhooks: boolean
+  supportsRefundStatus: boolean
+  supportsSubscriptionSync: boolean
+  supportsManagementLink: boolean
+  supportsRecurringMandate: boolean
+  officialCheckoutUrl: string | null
+  managementPortalUrl: string | null
+  supportedRegions: string[]
+  pricingSourceLabel: string
+  integrationLimitations: string[]
+  complianceStatus: string
+  lastVerifiedAt: string
+}
+
+export interface SubscriptionOrderRecord {
+  id: string
+  subscriptionId: string | null
+  serviceId: string | null
+  planId: string | null
+  merchantIntegrationId: string | null
+  orderReference: string
+  merchantName: string
+  planName: string
+  billingCycle: BillingCycle
+  expectedAmountCents: number
+  taxAmountCents: number
+  feeAmountCents: number
+  totalAmountCents: number
+  currency: string
+  pricingSource: string
+  pricingVerifiedAt: string | null
+  isRecurring: boolean
+  renewalTermsSummary: string | null
+  integrationLevel: MerchantIntegrationLevel
+  checkoutProvider: string
+  status: PaymentTransactionStatus
+  explicitConfirmationAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MerchantCheckoutSessionRecord {
+  id: string
+  orderId: string
+  merchantIntegrationId: string | null
+  providerSlug: string
+  integrationLevel: MerchantIntegrationLevel
+  providerSessionId: string | null
+  checkoutUrl: string | null
+  state: PaymentTransactionStatus | 'expired'
+  idempotencyKey: string
+  expiresAt: string | null
+  completedAt: string | null
+  errorCode: string | null
+  errorMessage: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PaymentAuthorizationRecord {
+  id: string
+  subscriptionId: string | null
+  merchantIntegrationId: string | null
+  paymentMethodId: string | null
+  authorizationType: 'one_time_checkout' | 'recurring_mandate'
+  mandateStatus:
+    | 'pending_authorization'
+    | 'authorized'
+    | 'active'
+    | 'paused'
+    | 'revoked'
+    | 'failed'
+    | 'expired'
+    | 'unsupported'
+  mandateReference: string | null
+  provider: string
+  billingInterval: string | null
+  maxAmountCents: number | null
+  currency: string
+  nextPaymentDate: string | null
+  authorizedAt: string
+  revokedAt: string | null
+  failureReason: string | null
+  consentSummary: string
+}
+
+export interface PaymentAuditLogRecord {
+  id: string
+  transactionId: string | null
+  orderId: string | null
+  sessionId: string | null
+  subscriptionId: string | null
+  eventType: string
+  previousStatus: string | null
+  newStatus: string | null
+  actor: 'system' | 'webhook' | 'provider_api' | 'merchant_api' | 'user'
+  summary: string
+  metadata: Record<string, unknown>
+  createdAt: string
 }
 
 export interface SubscriptionActivityLog {

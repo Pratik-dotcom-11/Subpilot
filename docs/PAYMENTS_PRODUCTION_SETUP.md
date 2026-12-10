@@ -64,4 +64,27 @@ Register the following webhook endpoint in the Razorpay Dashboard (for both Test
 
 - Duplicate deliveries sharing `(provider, event_id)` (using `X-Razorpay-Event-Id` or deterministic `${eventType}:${paymentId || orderId}`) hit the unique index on `public.payment_webhook_events` (`23505`) and return `{ "duplicate": true, "processed": true }` (`200 OK`) without re-mutating state.
 - Payment transitions are guarded by `ALLOWED_TRANSITIONS` so settled (`successful`, `completed`) or `refunded` transactions cannot revert backwards to `pending` or `failed`.
-- Every verified checkout and webhook state change appends an immutable audit entry to `public.subscription_activity_logs`.
+- Every verified checkout and webhook state change appends immutable audit entries to `public.payment_audit_logs` and `public.subscription_activity_logs`.
+
+---
+
+## 5. Merchant Capability Registry (`public.merchant_integrations`)
+
+Subpilot classifies every directory merchant honestly across four integration levels:
+
+| Level | `integration_level` Value | Checkout Behavior | Verification Source |
+| :--- | :--- | :--- | :--- |
+| **Level A** | `A_direct_authorized` | Creates `subscription_orders`, `merchant_checkout_sessions`, and `payment_authorizations`, then opens official Razorpay India Sandbox Checkout (`Subpilot Pro`). | `payment_provider_verified` |
+| **Level B** | `B_official_hosted_checkout` | Redirects to a verified merchant-hosted payment session URL; awaits authoritative confirmation. | `merchant_verified` (only after webhook/API confirmation) or `external_unverified` |
+| **Level C** | `C_official_external_page` | Opens the official merchant website (`Spotify`, `Netflix`, `YouTube Premium`, `Amazon Prime`, `Google One`, `Microsoft 365`, `Adobe Creative Cloud`, `Notion`, `ChatGPT Plus`, etc.). | `external_unverified` or `manual_user_record` |
+| **Level D** | `D_manual_tracking` | Custom user-added services without a verified checkout portal. | `manual_user_record` |
+
+---
+
+## 6. Legal & RBI Payment Aggregator Compliance Safeguards
+
+Before ever collecting, holding, escrow-routing, or settling funds on behalf of third-party merchants:
+
+1. **Merchant-Direct Default**: Subpilot strictly routes external merchants directly to their official portals (`C_official_external_page`). Subpilot's Razorpay gateway **rejects** checkout requests for any service whose `payment_integration_status !== 'direct_razorpay'` (`400 EXTERNAL_PAYMENT_ONLY`).
+2. **RBI PA / PG Guidelines**: Aggregating or settling consumer funds across multiple third-party merchants in India requires either an RBI-authorized Payment Aggregator (PA) arrangement, approved Razorpay Route / Partner Linked Account KYC per merchant, escrow compliance, and signed commercial reseller/distribution contracts.
+3. **Zero Credential Harvesting**: Subpilot never collects third-party merchant passwords, PINs, CVVs, or raw PAN card numbers, and never scrapes private merchant checkout pages.

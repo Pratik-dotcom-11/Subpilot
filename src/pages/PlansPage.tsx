@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  CreditCard,
   ExternalLink,
   GitCompareArrows,
   Globe2,
@@ -33,6 +34,7 @@ import {
   type RegionCode,
 } from '@/features/import/planComparison'
 import { REGION_LABELS } from '@/features/import/providerAdapters'
+import { MerchantPurchaseFlowModal } from '@/features/payments'
 import { useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
 import { useNotifications } from '@/hooks/useNotifications'
@@ -47,6 +49,8 @@ import { cn } from '@/lib/utils'
 import { gmailService, intelligenceService, paymentService } from '@/services'
 import type {
   DirectoryService,
+  MerchantIntegrationRecord,
+  PaymentMethodRecord,
   SelectOption,
   ServicePlanRecord,
 } from '@/types'
@@ -110,6 +114,10 @@ export function PlansPage() {
   )
   const [services, setServices] = useState<DirectoryService[]>([])
   const [plans, setPlans] = useState<ServicePlanRecord[]>([])
+  const [merchantIntegrations, setMerchantIntegrations] = useState<MerchantIntegrationRecord[]>([])
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRecord[]>([])
+  const [purchaseTargetPlan, setPurchaseTargetPlan] = useState<ServicePlanRecord | null>(null)
+  const [purchaseFlowOpen, setPurchaseFlowOpen] = useState(false)
   const [isLoadingData, setIsLoadingData] = useState(true)
   const [defaultRegion, setDefaultRegion] = useState<RegionCode>('IN')
   const [regionFilter, setRegionFilter] = useState<string>('IN')
@@ -142,15 +150,19 @@ export function PlansPage() {
 
   const loadCatalogue = useCallback(async () => {
     setIsLoadingData(true)
-    const [svcRes, planRes, prefRes] = await Promise.all([
+    const [svcRes, planRes, prefRes, intRes, methRes] = await Promise.all([
       gmailService.listDirectoryServices(),
       gmailService.listServicePlans(undefined, true),
       intelligenceService.getPreferences(user?.id ?? null, user?.email ?? ''),
+      paymentService.listMerchantIntegrations(),
+      paymentService.listPaymentMethods(user?.id ?? null),
     ])
     const svcList = svcRes.data ?? []
     const planList = planRes.data ?? []
     setServices(svcList)
     setPlans(planList)
+    setMerchantIntegrations(intRes.data ?? [])
+    setPaymentMethods(methRes.data ?? [])
 
     if (prefRes.data) {
       const detected = detectDefaultUserRegion(
@@ -701,12 +713,24 @@ export function PlansPage() {
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           <Button
                             size="sm"
-                            className="flex-1"
+                            variant={plan.supportsDirectCheckout ? 'default' : 'outline'}
+                            disabled={plan.pricingUnavailable}
+                            onClick={() => {
+                              setPurchaseTargetPlan(plan)
+                              setPurchaseFlowOpen(true)
+                            }}
+                          >
+                            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{plan.supportsDirectCheckout ? 'Purchase' : 'Checkout'}</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
                             isLoading={trackingPlanId === plan.id}
                             onClick={() => void handleTrackOrSwitchPlan(plan)}
                           >
                             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{isTracked ? 'Tracked' : 'Track Plan'}</span>
+                            <span>{isTracked ? 'Tracked' : 'Track'}</span>
                           </Button>
                           <Button
                             size="sm"
@@ -1178,6 +1202,41 @@ export function PlansPage() {
             </Card>
           </div>
         )}
+        {/* Merchant-Direct Purchase Flow Modal */}
+        {(() => {
+          const svc = purchaseTargetPlan ? serviceMap.get(purchaseTargetPlan.serviceId) ?? null : null
+          const matchedIntegration = purchaseTargetPlan
+            ? merchantIntegrations.find((m) => m.serviceId === purchaseTargetPlan.serviceId) ?? null
+            : null
+          const matchedSub = svc
+            ? subscriptions.find(
+                (s) =>
+                  !s.archivedAt &&
+                  (s.serviceId === svc.id || s.name.toLowerCase() === svc.name.toLowerCase()),
+              ) ?? null
+            : null
+          const svcPlans = svc
+            ? plans.filter((p) => p.serviceId === svc.id && p.isActive)
+            : purchaseTargetPlan
+              ? [purchaseTargetPlan]
+              : []
+          return (
+            <MerchantPurchaseFlowModal
+              open={purchaseFlowOpen}
+              onOpenChange={setPurchaseFlowOpen}
+              userId={user?.id ?? null}
+              subscription={matchedSub}
+              initialPlan={purchaseTargetPlan}
+              availablePlans={svcPlans}
+              merchantName={svc?.name}
+              merchantLogoUrl={svc?.logoUrl}
+              merchantWebsiteUrl={svc?.officialBillingUrl ?? svc?.websiteUrl}
+              merchantIntegration={matchedIntegration}
+              paymentMethods={paymentMethods}
+              userEmail={user?.email ?? undefined}
+            />
+          )
+        })()}
       </div>
     </AppLayout>
   )

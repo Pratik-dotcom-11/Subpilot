@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -327,6 +327,182 @@ export type Database = {
           },
         ]
       }
+      merchant_checkout_sessions: {
+        Row: {
+          checkout_url: string | null
+          completed_at: string | null
+          created_at: string
+          error_code: string | null
+          error_message: string | null
+          expires_at: string | null
+          id: string
+          idempotency_key: string
+          integration_level: string
+          merchant_integration_id: string | null
+          metadata: NonNullable<Json>
+          order_id: string
+          provider_session_id: string | null
+          provider_slug: string
+          state: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkout_url?: string | null
+          completed_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          expires_at?: string | null
+          id?: string
+          idempotency_key: string
+          integration_level: string
+          merchant_integration_id?: string | null
+          metadata?: NonNullable<Json>
+          order_id: string
+          provider_session_id?: string | null
+          provider_slug: string
+          state?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          checkout_url?: string | null
+          completed_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          expires_at?: string | null
+          id?: string
+          idempotency_key?: string
+          integration_level?: string
+          merchant_integration_id?: string | null
+          metadata?: NonNullable<Json>
+          order_id?: string
+          provider_session_id?: string | null
+          provider_slug?: string
+          state?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchant_checkout_sessions_merchant_integration_id_fkey"
+            columns: ["merchant_integration_id"]
+            isOneToOne: false
+            referencedRelation: "merchant_integrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merchant_checkout_sessions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      merchant_integrations: {
+        Row: {
+          checkout_mode: string
+          compliance_status: string
+          created_at: string
+          id: string
+          integration_level: string
+          integration_limitations: string[]
+          last_verified_at: string
+          management_portal_url: string | null
+          merchant_name: string
+          merchant_slug: string
+          official_checkout_url: string | null
+          pricing_source_label: string
+          provider_id: string | null
+          service_id: string | null
+          supported_regions: string[]
+          supports_hosted_links: boolean
+          supports_management_link: boolean
+          supports_official_api: boolean
+          supports_partner_checkout: boolean
+          supports_payment_verification: boolean
+          supports_recurring_mandate: boolean
+          supports_refund_status: boolean
+          supports_subscription_sync: boolean
+          supports_webhooks: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkout_mode: string
+          compliance_status?: string
+          created_at?: string
+          id?: string
+          integration_level: string
+          integration_limitations?: string[]
+          last_verified_at?: string
+          management_portal_url?: string | null
+          merchant_name: string
+          merchant_slug: string
+          official_checkout_url?: string | null
+          pricing_source_label?: string
+          provider_id?: string | null
+          service_id?: string | null
+          supported_regions?: string[]
+          supports_hosted_links?: boolean
+          supports_management_link?: boolean
+          supports_official_api?: boolean
+          supports_partner_checkout?: boolean
+          supports_payment_verification?: boolean
+          supports_recurring_mandate?: boolean
+          supports_refund_status?: boolean
+          supports_subscription_sync?: boolean
+          supports_webhooks?: boolean
+          updated_at?: string
+        }
+        Update: {
+          checkout_mode?: string
+          compliance_status?: string
+          created_at?: string
+          id?: string
+          integration_level?: string
+          integration_limitations?: string[]
+          last_verified_at?: string
+          management_portal_url?: string | null
+          merchant_name?: string
+          merchant_slug?: string
+          official_checkout_url?: string | null
+          pricing_source_label?: string
+          provider_id?: string | null
+          service_id?: string | null
+          supported_regions?: string[]
+          supports_hosted_links?: boolean
+          supports_management_link?: boolean
+          supports_official_api?: boolean
+          supports_partner_checkout?: boolean
+          supports_payment_verification?: boolean
+          supports_recurring_mandate?: boolean
+          supports_refund_status?: boolean
+          supports_subscription_sync?: boolean
+          supports_webhooks?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchant_integrations_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "payment_providers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merchant_integrations_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: true
+            referencedRelation: "subscription_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_preferences: {
         Row: {
           created_at: string
@@ -398,6 +574,173 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_audit_logs: {
+        Row: {
+          actor: string
+          created_at: string
+          event_type: string
+          id: string
+          metadata: NonNullable<Json>
+          new_status: string | null
+          order_id: string | null
+          previous_status: string | null
+          session_id: string | null
+          subscription_id: string | null
+          summary: string
+          transaction_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          created_at?: string
+          event_type: string
+          id?: string
+          metadata?: NonNullable<Json>
+          new_status?: string | null
+          order_id?: string | null
+          previous_status?: string | null
+          session_id?: string | null
+          subscription_id?: string | null
+          summary: string
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          actor?: string
+          created_at?: string
+          event_type?: string
+          id?: string
+          metadata?: NonNullable<Json>
+          new_status?: string | null
+          order_id?: string | null
+          previous_status?: string | null
+          session_id?: string | null
+          subscription_id?: string | null
+          summary?: string
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_audit_logs_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_audit_logs_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "merchant_checkout_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_audit_logs_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_audit_logs_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "payment_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_authorizations: {
+        Row: {
+          authorization_type: string
+          authorized_at: string
+          billing_interval: string | null
+          consent_summary: string
+          created_at: string
+          currency: string
+          failure_reason: string | null
+          id: string
+          mandate_reference: string | null
+          mandate_status: string
+          max_amount_cents: number | null
+          merchant_integration_id: string | null
+          next_payment_date: string | null
+          payment_method_id: string | null
+          provider: string
+          revoked_at: string | null
+          subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          authorization_type: string
+          authorized_at?: string
+          billing_interval?: string | null
+          consent_summary: string
+          created_at?: string
+          currency?: string
+          failure_reason?: string | null
+          id?: string
+          mandate_reference?: string | null
+          mandate_status?: string
+          max_amount_cents?: number | null
+          merchant_integration_id?: string | null
+          next_payment_date?: string | null
+          payment_method_id?: string | null
+          provider?: string
+          revoked_at?: string | null
+          subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          authorization_type?: string
+          authorized_at?: string
+          billing_interval?: string | null
+          consent_summary?: string
+          created_at?: string
+          currency?: string
+          failure_reason?: string | null
+          id?: string
+          mandate_reference?: string | null
+          mandate_status?: string
+          max_amount_cents?: number | null
+          merchant_integration_id?: string | null
+          next_payment_date?: string | null
+          payment_method_id?: string | null
+          provider?: string
+          revoked_at?: string | null
+          subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_authorizations_merchant_integration_id_fkey"
+            columns: ["merchant_integration_id"]
+            isOneToOne: false
+            referencedRelation: "merchant_integrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_authorizations_payment_method_id_fkey"
+            columns: ["payment_method_id"]
+            isOneToOne: false
+            referencedRelation: "payment_methods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_authorizations_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_methods: {
         Row: {
           brand: string | null
@@ -447,9 +790,62 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_providers: {
+        Row: {
+          compliance_notes: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          is_sandbox: boolean
+          name: string
+          provider_type: string
+          regions: string[]
+          slug: string
+          supported_methods: string[]
+          supports_recurring_mandates: boolean
+          supports_refunds: boolean
+          supports_webhooks: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          compliance_notes?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_sandbox?: boolean
+          name: string
+          provider_type: string
+          regions?: string[]
+          slug: string
+          supported_methods?: string[]
+          supports_recurring_mandates?: boolean
+          supports_refunds?: boolean
+          supports_webhooks?: boolean
+          updated_at?: string
+        }
+        Update: {
+          compliance_notes?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_sandbox?: boolean
+          name?: string
+          provider_type?: string
+          regions?: string[]
+          slug?: string
+          supported_methods?: string[]
+          supports_recurring_mandates?: boolean
+          supports_refunds?: boolean
+          supports_webhooks?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payment_transactions: {
         Row: {
           amount_cents: number
+          authorization_id: string | null
           created_at: string
           currency: string
           due_date: string | null
@@ -458,16 +854,23 @@ export type Database = {
           idempotency_key: string
           mandate_authorized: boolean
           mandate_reference: string | null
+          merchant_integration_id: string | null
+          merchant_name: string | null
           notes: string | null
+          order_id: string | null
           paid_at: string | null
           payment_method_id: string | null
           payment_method_snapshot: string | null
+          plan_name: string | null
           provider: string
           provider_order_id: string | null
           provider_payment_id: string | null
           provider_signature_verified: boolean
           receipt_url: string | null
+          refund_reference: string | null
+          refund_status: string | null
           session_expires_at: string | null
+          session_id: string | null
           status: string
           subscription_id: string | null
           updated_at: string
@@ -477,6 +880,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_cents: number
+          authorization_id?: string | null
           created_at?: string
           currency?: string
           due_date?: string | null
@@ -485,16 +889,23 @@ export type Database = {
           idempotency_key: string
           mandate_authorized?: boolean
           mandate_reference?: string | null
+          merchant_integration_id?: string | null
+          merchant_name?: string | null
           notes?: string | null
+          order_id?: string | null
           paid_at?: string | null
           payment_method_id?: string | null
           payment_method_snapshot?: string | null
+          plan_name?: string | null
           provider?: string
           provider_order_id?: string | null
           provider_payment_id?: string | null
           provider_signature_verified?: boolean
           receipt_url?: string | null
+          refund_reference?: string | null
+          refund_status?: string | null
           session_expires_at?: string | null
+          session_id?: string | null
           status?: string
           subscription_id?: string | null
           updated_at?: string
@@ -503,6 +914,7 @@ export type Database = {
         }
         Update: {
           amount_cents?: number
+          authorization_id?: string | null
           created_at?: string
           currency?: string
           due_date?: string | null
@@ -511,16 +923,23 @@ export type Database = {
           idempotency_key?: string
           mandate_authorized?: boolean
           mandate_reference?: string | null
+          merchant_integration_id?: string | null
+          merchant_name?: string | null
           notes?: string | null
+          order_id?: string | null
           paid_at?: string | null
           payment_method_id?: string | null
           payment_method_snapshot?: string | null
+          plan_name?: string | null
           provider?: string
           provider_order_id?: string | null
           provider_payment_id?: string | null
           provider_signature_verified?: boolean
           receipt_url?: string | null
+          refund_reference?: string | null
+          refund_status?: string | null
           session_expires_at?: string | null
+          session_id?: string | null
           status?: string
           subscription_id?: string | null
           updated_at?: string
@@ -529,10 +948,38 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "payment_transactions_authorization_id_fkey"
+            columns: ["authorization_id"]
+            isOneToOne: false
+            referencedRelation: "payment_authorizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_transactions_merchant_integration_id_fkey"
+            columns: ["merchant_integration_id"]
+            isOneToOne: false
+            referencedRelation: "merchant_integrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_transactions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_orders"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "payment_transactions_payment_method_id_fkey"
             columns: ["payment_method_id"]
             isOneToOne: false
             referencedRelation: "payment_methods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_transactions_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "merchant_checkout_sessions"
             referencedColumns: ["id"]
           },
           {
@@ -1103,6 +1550,120 @@ export type Database = {
           },
         ]
       }
+      subscription_orders: {
+        Row: {
+          billing_cycle: string
+          checkout_provider: string
+          created_at: string
+          currency: string
+          expected_amount_cents: number
+          explicit_confirmation_at: string | null
+          fee_amount_cents: number
+          id: string
+          integration_level: string
+          is_recurring: boolean
+          merchant_integration_id: string | null
+          merchant_name: string
+          order_reference: string
+          plan_id: string | null
+          plan_name: string
+          pricing_source: string
+          pricing_verified_at: string | null
+          renewal_terms_summary: string | null
+          service_id: string | null
+          status: string
+          subscription_id: string | null
+          tax_amount_cents: number
+          total_amount_cents: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_cycle: string
+          checkout_provider: string
+          created_at?: string
+          currency?: string
+          expected_amount_cents: number
+          explicit_confirmation_at?: string | null
+          fee_amount_cents?: number
+          id?: string
+          integration_level: string
+          is_recurring?: boolean
+          merchant_integration_id?: string | null
+          merchant_name: string
+          order_reference: string
+          plan_id?: string | null
+          plan_name: string
+          pricing_source?: string
+          pricing_verified_at?: string | null
+          renewal_terms_summary?: string | null
+          service_id?: string | null
+          status?: string
+          subscription_id?: string | null
+          tax_amount_cents?: number
+          total_amount_cents: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          billing_cycle?: string
+          checkout_provider?: string
+          created_at?: string
+          currency?: string
+          expected_amount_cents?: number
+          explicit_confirmation_at?: string | null
+          fee_amount_cents?: number
+          id?: string
+          integration_level?: string
+          is_recurring?: boolean
+          merchant_integration_id?: string | null
+          merchant_name?: string
+          order_reference?: string
+          plan_id?: string | null
+          plan_name?: string
+          pricing_source?: string
+          pricing_verified_at?: string | null
+          renewal_terms_summary?: string | null
+          service_id?: string | null
+          status?: string
+          subscription_id?: string | null
+          tax_amount_cents?: number
+          total_amount_cents?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_orders_merchant_integration_id_fkey"
+            columns: ["merchant_integration_id"]
+            isOneToOne: false
+            referencedRelation: "merchant_integrations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_orders_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "service_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_orders_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_orders_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       subscription_price_history: {
         Row: {
           created_at: string
@@ -1661,3 +2222,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

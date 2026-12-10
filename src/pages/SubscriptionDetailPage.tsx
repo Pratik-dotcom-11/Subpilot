@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { getEvidenceStatusBadge } from '@/features/import/providerAdapters'
+import { MerchantPurchaseFlowModal, getPaymentVerificationSourceInfo } from '@/features/payments'
 import { PriceHistorySection } from '@/features/price-intelligence'
 import { SubscriptionFormModal, useSubscriptions } from '@/features/subscriptions'
 import { useAuth } from '@/hooks/useAuth'
@@ -47,6 +48,8 @@ import { cn } from '@/lib/utils'
 import { gmailService, paymentService, subscriptionService } from '@/services'
 import type {
   CreateSubscriptionInput,
+  MerchantIntegrationRecord,
+  PaymentMethodRecord,
   PaymentTransactionRecord,
   ServicePlanRecord,
   SubscriptionActivityLog,
@@ -84,6 +87,9 @@ export function SubscriptionDetailPage() {
   const [evidenceLogs, setEvidenceLogs] = useState<SubscriptionEvidenceRecord[]>([])
   const [subPayments, setSubPayments] = useState<PaymentTransactionRecord[]>([])
   const [availablePlans, setAvailablePlans] = useState<ServicePlanRecord[]>([])
+  const [merchantIntegrations, setMerchantIntegrations] = useState<MerchantIntegrationRecord[]>([])
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRecord[]>([])
+  const [purchaseFlowOpen, setPurchaseFlowOpen] = useState(false)
   const [extrasLoading, setExtrasLoading] = useState(true)
   const [extrasError, setExtrasError] = useState<string | null>(null)
   const [switchingPlanId, setSwitchingPlanId] = useState<string | null>(null)
@@ -119,13 +125,15 @@ export function SubscriptionDetailPage() {
     if (!subscriptionId) return
     setExtrasLoading(true)
     setExtrasError(null)
-    const [actRes, evRes, txRes, plansRes] = await Promise.all([
+    const [actRes, evRes, txRes, plansRes, intRes, methRes] = await Promise.all([
       paymentService.listActivityLogs(user?.id ?? null, subscriptionId),
       gmailService.listSubscriptionEvidence(user?.id ?? null, subscriptionId),
       paymentService.listTransactions(user?.id ?? null),
       subscriptionServiceId
         ? gmailService.listServicePlans(subscriptionServiceId)
         : Promise.resolve({ data: [] as ServicePlanRecord[], error: null }),
+      paymentService.listMerchantIntegrations(),
+      paymentService.listPaymentMethods(user?.id ?? null),
     ])
 
     setActivityLogs(actRes.data ?? [])
@@ -134,6 +142,8 @@ export function SubscriptionDetailPage() {
       (txRes.data ?? []).filter((tx) => tx.subscriptionId === subscriptionId),
     )
     setAvailablePlans(plansRes.data ?? [])
+    setMerchantIntegrations(intRes.data ?? [])
+    setPaymentMethods(methRes.data ?? [])
     const firstErr = txRes.error?.message || plansRes.error?.message || actRes.error?.message || null
     setExtrasError(firstErr)
     setExtrasLoading(false)
@@ -754,9 +764,15 @@ export function SubscriptionDetailPage() {
                 Verified Razorpay transactions and manually recorded payments for {subscription.name}.
               </CardDescription>
             </div>
-            <Button asChild variant="outline" size="sm">
-              <Link to={ROUTES.payments}>Open Payments</Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" onClick={() => setPurchaseFlowOpen(true)}>
+                <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Purchase / Renew</span>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to={ROUTES.payments}>Open Payments</Link>
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-2 text-xs">
             {extrasLoading ? (
@@ -788,13 +804,10 @@ export function SubscriptionDetailPage() {
                       >
                         {PAYMENT_STATUS_LABELS[tx.status] ?? tx.status}
                       </Badge>
-                      <Badge
-                        variant={tx.verificationSource === 'razorpay_verified' ? 'success' : 'outline'}
-                      >
-                        {tx.verificationSource === 'razorpay_verified'
-                          ? 'Gateway Verified'
-                          : 'Manual Record'}
-                      </Badge>
+                      {(() => {
+                        const src = getPaymentVerificationSourceInfo(tx.verificationSource)
+                        return <Badge variant={src.badgeVariant}>{src.label}</Badge>
+                      })()}
                       {tx.paymentMethodSnapshot && (
                         <span className="text-muted-foreground">{tx.paymentMethodSnapshot}</span>
                       )}
@@ -1103,6 +1116,21 @@ export function SubscriptionDetailPage() {
             This removes your tracking record only and does not cancel external billing.
           </p>
         </Modal>
+        <MerchantPurchaseFlowModal
+          open={purchaseFlowOpen}
+          onOpenChange={setPurchaseFlowOpen}
+          userId={user?.id ?? null}
+          subscription={subscription}
+          availablePlans={availablePlans}
+          merchantIntegration={
+            subscription.serviceId
+              ? merchantIntegrations.find((m) => m.serviceId === subscription.serviceId) ?? null
+              : null
+          }
+          paymentMethods={paymentMethods}
+          userEmail={user?.email ?? undefined}
+          onCompleted={() => void loadSubscriptionExtras()}
+        />
       </div>
     </AppLayout>
   )
