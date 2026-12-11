@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { MotionStaggerGroup, MotionStaggerItem } from '@/animations'
 import {
   DropdownSelect,
   EmptyState,
@@ -813,7 +814,7 @@ export function ImportSubscriptionPage() {
                     }
                   />
                 ) : (
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  <MotionStaggerGroup className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {filteredDirectory.map((svc) => {
                       const plansForSvc = servicePlans.filter((p) => p.serviceId === svc.id)
                       const isSelected = selectedServiceIds.includes(svc.id)
@@ -824,10 +825,10 @@ export function ImportSubscriptionPage() {
                             s.name.toLowerCase() === svc.name.toLowerCase()),
                       )
                       return (
+                        <MotionStaggerItem key={svc.id}>
                         <div
-                          key={svc.id}
                           className={cn(
-                            'flex flex-col justify-between gap-3 rounded-xl border bg-surface-elevated/60 p-4 transition-colors',
+                            'flex h-full flex-col justify-between gap-3 rounded-xl border bg-surface-elevated/60 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none',
                             isSelected
                               ? 'border-primary/70 ring-1 ring-primary/30'
                               : 'border-border hover:border-border-strong',
@@ -921,9 +922,10 @@ export function ImportSubscriptionPage() {
                             </div>
                           </div>
                         </div>
+                        </MotionStaggerItem>
                       )
                     })}
-                  </div>
+                  </MotionStaggerGroup>
                 )}
               </CardContent>
             </Card>
@@ -1042,14 +1044,12 @@ export function ImportSubscriptionPage() {
                     }
                   />
                 ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <MotionStaggerGroup className="grid gap-3 md:grid-cols-2">
                     {filteredWorkspaceSubs.map((sub) => {
                       const busy = workspaceBusyId === sub.id
                       return (
-                        <div
-                          key={sub.id}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 p-4"
-                        >
+                        <MotionStaggerItem key={sub.id}>
+                        <div className="flex h-full flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated/60 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md motion-reduce:transform-none">
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-start gap-2.5">
                               <ServiceAvatar
@@ -1160,9 +1160,10 @@ export function ImportSubscriptionPage() {
                             </Button>
                           </div>
                         </div>
+                        </MotionStaggerItem>
                       )
                     })}
-                  </div>
+                  </MotionStaggerGroup>
                 )}
 
                 {subSyncJobs.length > 0 && (

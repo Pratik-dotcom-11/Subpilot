@@ -9,6 +9,7 @@ import {
   Sun,
   User as UserIcon,
 } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Modal } from '@/components/common'
@@ -36,6 +37,7 @@ interface NavbarProps {
 }
 
 export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
+  const prefersReducedMotion = useReducedMotion()
   const { resolvedTheme, toggleTheme } = useTheme()
   const { user, signOut, isConfigured } = useAuth()
   const { notify } = useNotifications()
@@ -68,7 +70,12 @@ export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/85 px-4 backdrop-blur-sm sm:px-6">
+      <motion.header
+        initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+        className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/85 px-4 backdrop-blur-sm sm:px-6"
+      >
         <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="ghost"
@@ -200,7 +207,7 @@ export function Navbar({ title, subtitle, onOpenMobileMenu }: NavbarProps) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </header>
+      </motion.header>
 
       <GlobalSearchModal open={searchOpen} onOpenChange={setSearchOpen} />
 

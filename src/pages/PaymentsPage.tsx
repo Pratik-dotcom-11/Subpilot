@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { MotionStaggerGroup, MotionStaggerItem } from '@/animations'
 import {
   DropdownSelect,
   EmptyState,
@@ -640,6 +641,14 @@ export function PaymentsPage() {
     )
   }
 
+  const renderTransactionList = (transactions: PaymentTransactionRecord[]) => (
+    <MotionStaggerGroup className="space-y-2.5">
+      {transactions.map((tx) => (
+        <MotionStaggerItem key={tx.id}>{renderTransactionRow(tx)}</MotionStaggerItem>
+      ))}
+    </MotionStaggerGroup>
+  )
+
   return (
     <AppLayout
       title="Payments"
@@ -939,7 +948,7 @@ export function PaymentsPage() {
                   description="Clear active filters or initiate a plan checkout from Plans / Upcoming to create verified payment records."
                 />
               ) : (
-                filteredAllTransactions.map(renderTransactionRow)
+                renderTransactionList(filteredAllTransactions)
               )}
 
               {orders.length > 0 && (
@@ -995,7 +1004,7 @@ export function PaymentsPage() {
                   description="Completed Razorpay Sandbox checkouts and manual payment records appear here."
                 />
               ) : (
-                completedTransactions.map(renderTransactionRow)
+                renderTransactionList(completedTransactions)
               )}
             </CardContent>
           </Card>
@@ -1018,8 +1027,10 @@ export function PaymentsPage() {
                   description="When you open an external merchant portal or have a pending Razorpay order, it appears here for tracking."
                 />
               ) : (
-                pendingTransactions.map((tx) => (
-                  <div key={tx.id} className="space-y-2">
+                <MotionStaggerGroup className="space-y-3">
+                {pendingTransactions.map((tx) => (
+                  <MotionStaggerItem key={tx.id}>
+                  <div className="space-y-2">
                     {renderTransactionRow(tx)}
                     {tx.provider === 'external' && (
                       <div className="flex flex-wrap items-center justify-end gap-2 px-1">
@@ -1045,7 +1056,9 @@ export function PaymentsPage() {
                       </div>
                     )}
                   </div>
-                ))
+                  </MotionStaggerItem>
+                ))}
+                </MotionStaggerGroup>
               )}
             </CardContent>
           </Card>
@@ -1085,7 +1098,7 @@ export function PaymentsPage() {
                       </Button>
                     </div>
                   ))}
-                  {failedTransactions.map(renderTransactionRow)}
+                  {renderTransactionList(failedTransactions)}
                 </>
               )}
             </CardContent>
@@ -1109,7 +1122,7 @@ export function PaymentsPage() {
                   description="Dismissed or cancelled checkout attempts will appear here."
                 />
               ) : (
-                cancelledTransactions.map(renderTransactionRow)
+                renderTransactionList(cancelledTransactions)
               )}
             </CardContent>
           </Card>
@@ -1132,7 +1145,7 @@ export function PaymentsPage() {
                   description="Click any verified Razorpay payment in Completed or All Transactions to query live refund status from Razorpay."
                 />
               ) : (
-                refundedTransactions.map(renderTransactionRow)
+                renderTransactionList(refundedTransactions)
               )}
             </CardContent>
           </Card>

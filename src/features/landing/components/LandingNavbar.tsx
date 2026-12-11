@@ -1,4 +1,5 @@
 import { ArrowUpRight, Menu, X } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import logoUrl from '@/assets/subpilot-logo.svg'
@@ -16,6 +17,7 @@ const NAV_LINKS = [
 ] as const
 
 export function LandingNavbar() {
+  const prefersReducedMotion = useReducedMotion()
   const { user } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -33,7 +35,12 @@ export function LandingNavbar() {
   }
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-4 sm:px-8 sm:pt-5">
+    <motion.header
+      initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+      className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pt-4 sm:px-8 sm:pt-5"
+    >
       <div
         className={cn(
           'pointer-events-auto mx-auto flex h-14 max-w-[1220px] items-center justify-between gap-4 rounded-2xl px-4 transition-all duration-300 sm:px-6',
@@ -112,8 +119,15 @@ export function LandingNavbar() {
       </div>
 
       {/* Mobile Dropdown Drawer */}
-      {mobileMenuOpen && (
-        <div className="pointer-events-auto mx-auto mt-2 max-w-[1260px] rounded-2xl border border-white/[0.1] bg-[#121218]/95 p-4 backdrop-blur-xl shadow-2xl md:hidden">
+      <AnimatePresence initial={false}>
+        {mobileMenuOpen && (
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: -6, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.99 }}
+          transition={{ duration: prefersReducedMotion ? 0.12 : 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="pointer-events-auto mx-auto mt-2 max-w-[1260px] origin-top rounded-2xl border border-white/[0.1] bg-[#121218]/95 p-4 backdrop-blur-xl shadow-2xl md:hidden"
+        >
           <div className="grid gap-1.5 text-sm text-zinc-200">
             {NAV_LINKS.map((item) => (
               <button
@@ -155,8 +169,9 @@ export function LandingNavbar() {
               )}
             </div>
           </div>
-        </div>
-      )}
-    </header>
+        </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.header>
   )
 }

@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'framer-motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { MotionPage } from '@/animations'
@@ -89,9 +90,11 @@ export function AppLayout({
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <MotionPage key={location.pathname} className="mx-auto w-full max-w-7xl">
-            <ErrorBoundary>{children}</ErrorBoundary>
-          </MotionPage>
+          <AnimatePresence mode="wait" initial={false}>
+            <MotionPage key={location.pathname} className="mx-auto w-full max-w-7xl">
+              <ErrorBoundary>{children}</ErrorBoundary>
+            </MotionPage>
+          </AnimatePresence>
         </main>
       </div>
     </div>

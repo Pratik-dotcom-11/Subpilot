@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { MotionStaggerGroup, MotionStaggerItem } from '@/animations'
 import {
   CardSkeleton,
   DataTable,
@@ -698,17 +699,15 @@ export function SubscriptionsPage() {
             description="Try clearing your search or adjusting the category, billing cycle, or status filters."
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <MotionStaggerGroup className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {paginatedRows.map((sub) => {
               const monthlyCents = normalizeToMonthlyCents(sub.amountCents, sub.billingCycle)
               const evBadge = getEvidenceStatusBadge(sub.evidenceStatus)
               const verificationLabel =
                 STATUS_SOURCE_LABELS[sub.statusSource ?? 'manually_entered']
               return (
-                <Card
-                  key={sub.id}
-                  className="group flex flex-col justify-between transition-all hover:border-primary/35"
-                >
+                <MotionStaggerItem key={sub.id}>
+                <Card className="group flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md motion-reduce:transform-none">
                   <CardContent className="space-y-4 pt-5">
                     <div className="flex items-start justify-between gap-2">
                       <Link
@@ -802,9 +801,10 @@ export function SubscriptionsPage() {
                     </div>
                   </CardContent>
                 </Card>
+                </MotionStaggerItem>
               )
             })}
-          </div>
+          </MotionStaggerGroup>
         )}
 
         {filteredAndSorted.length > PAGE_SIZE && (

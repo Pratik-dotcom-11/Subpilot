@@ -1,14 +1,14 @@
 import type { Transition } from 'framer-motion'
 
 export const ANIMATION_TIMING = {
-  micro: 0.26,
-  button: 0.28,
-  dropdown: 0.32,
-  pop: 0.42,
-  card: 0.62,
-  page: 0.68,
-  startup: 0.85,
-  staggerStep: 0.11,
+  micro: 0.18,
+  button: 0.2,
+  dropdown: 0.22,
+  pop: 0.32,
+  card: 0.46,
+  page: 0.48,
+  startup: 0.64,
+  staggerStep: 0.075,
 } as const
 
 export const ANIMATION_EASING = {
