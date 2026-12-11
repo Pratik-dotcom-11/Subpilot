@@ -176,7 +176,7 @@ Subpilot/
 
 | Command | Purpose | Latest Result |
 | :--- | :--- | :--- |
-| `npm test` | Runs all 11 test suites (`tests/*.test.ts`) | **37 / 37 passing** |
+| `npm test` | Runs all 11 test suites (`tests/*.test.ts`) | **55 / 55 passing** |
 | `npm run lint` | Runs `oxlint` across `src/` and `tests/` | **0 warnings, 0 errors** |
 | `npm run build` | Typechecks (`tsc -b`) and builds production bundle (`vite build`) | **Passing** |
 
