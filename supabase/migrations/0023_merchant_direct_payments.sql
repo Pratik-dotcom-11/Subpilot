@@ -458,6 +458,20 @@ drop policy if exists payment_audit_logs_insert on public.payment_audit_logs;
 create policy payment_audit_logs_insert on public.payment_audit_logs
   for insert to authenticated with check ((select auth.uid()) = user_id);
 
+-- Table privileges make these APIs reachable; RLS above still limits each
+-- user's rows. Keep the public catalog read-only and payment records scoped to
+-- the authenticated owner.
+grant select on public.payment_providers, public.merchant_integrations
+  to anon, authenticated;
+
+grant select, insert, update, delete on
+  public.subscription_orders,
+  public.merchant_checkout_sessions,
+  public.payment_authorizations
+  to authenticated;
+
+grant select, insert on public.payment_audit_logs to authenticated;
+
 -- Updated-at triggers for new mutable tables
 do $$
 begin
